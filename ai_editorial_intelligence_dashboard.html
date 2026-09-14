@@ -63,27 +63,27 @@
 
             <!-- Navigation -->
             <nav class="mt-4 space-y-1">
-                <a href="#" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
+                <a href="#media" data-view="media" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
                     <i data-lucide="folder-open" class="w-5 h-5 flex-shrink-0 lg:mr-3"></i>
                     <span class="hidden lg:block">Project Media</span>
                 </a>
-                <a href="#" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
+                <a href="#pipeline" data-view="pipeline" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
                     <i data-lucide="activity" class="w-5 h-5 flex-shrink-0 lg:mr-3"></i>
                     <span class="hidden lg:block">Analysis Pipeline</span>
                 </a>
-                <a href="#" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
+                <a href="#brief" data-view="brief" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
                     <i data-lucide="book-open" class="w-5 h-5 flex-shrink-0 lg:mr-3"></i>
                     <span class="hidden lg:block">Hidden Brief</span>
                 </a>
-                <a href="#" onclick="showState('ready')" class="active-nav group flex items-center px-4 py-2.5 text-sm font-medium transition-colors" id="nav-treatments">
+                <a href="#treatments" data-view="treatments" onclick="showView('treatments')" class="active-nav group flex items-center px-4 py-2.5 text-sm font-medium transition-colors" id="nav-treatments">
                     <i data-lucide="sparkles" class="w-5 h-5 flex-shrink-0 lg:mr-3 text-indigo-400"></i>
                     <span class="hidden lg:block">Treatments</span>
                 </a>
-                <a href="#" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
+                <a href="#blueprint" data-view="blueprint" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
                     <i data-lucide="layers" class="w-5 h-5 flex-shrink-0 lg:mr-3"></i>
                     <span class="hidden lg:block">Edit Blueprint</span>
                 </a>
-                <a href="#" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
+                <a href="#export" data-view="export" class="group flex items-center px-4 py-2.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 transition-colors">
                     <i data-lucide="download-cloud" class="w-5 h-5 flex-shrink-0 lg:mr-3"></i>
                     <span class="hidden lg:block">Export</span>
                 </a>
@@ -242,6 +242,35 @@
                 </button>
             </div>
 
+            <section id="view-pipeline" class="p-6 max-w-6xl mx-auto space-y-6 hidden">
+                <header class="flex items-start justify-between gap-4">
+                    <div><h1 class="text-2xl font-bold text-white mb-2">Analysis Pipeline</h1><p class="text-sm text-zinc-400">Run the local Qwen media analysis stages before generating editorial treatments.</p></div>
+                    <button id="run-pipeline" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium">Run Analysis</button>
+                </header>
+                <div id="pipeline-list" class="space-y-3"></div>
+                <div id="pipeline-message" class="text-sm text-zinc-500"></div>
+            </section>
+
+            <section id="view-blueprint" class="p-6 max-w-6xl mx-auto space-y-6 hidden">
+                <header class="flex items-start justify-between gap-4">
+                    <div><h1 class="text-2xl font-bold text-white mb-2">Edit Blueprint</h1><p id="blueprint-subtitle" class="text-sm text-zinc-400">Select a treatment to generate a structured edit plan.</p></div>
+                    <button id="export-blueprint" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-sm font-medium border pane-border">Export JSON</button>
+                </header>
+                <div id="blueprint-empty" class="border border-dashed pane-border rounded-xl p-12 text-center text-zinc-500">No blueprint generated yet. Choose a treatment first.</div>
+                <div id="blueprint-content" class="hidden space-y-5">
+                    <div id="timeline" class="bg-zinc-950 border pane-border rounded-xl p-5 space-y-4"></div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="blueprint-stats"></div>
+                </div>
+            </section>
+
+            <section id="view-generic" class="p-6 max-w-6xl mx-auto hidden">
+                <div class="bg-zinc-950 border pane-border rounded-xl p-10 text-center">
+                    <i data-lucide="construction" class="w-10 h-10 text-indigo-400 mx-auto mb-4"></i>
+                    <h1 id="generic-title" class="text-2xl font-bold text-white mb-2"></h1>
+                    <p class="text-sm text-zinc-400">This workspace is ready for project data and will be connected to the local backend.</p>
+                </div>
+            </section>
+
         </main>
     </div>
 
@@ -298,19 +327,126 @@
         </div>
     </aside>
 
-    <!-- UI State Simulation Script (For demonstration purposes) -->
     <script>
         lucide.createIcons();
+
+        const pipelineStages = [
+            { name: 'Import media', detail: '42 assets indexed', state: 'completed' },
+            { name: 'Probe technical metadata', detail: 'Resolution, codecs, and duration', state: 'completed' },
+            { name: 'Transcribe with Whisper', detail: 'Speaker turns and timecodes', state: 'completed' },
+            { name: 'Detect scenes', detail: 'Shot boundaries and visual embeddings', state: 'active' },
+            { name: 'Qwen editorial analysis', detail: 'Motifs, tone, and recommendations', state: 'pending' }
+        ];
+        let selectedTreatment = { id: 'trt_02', name: 'Narrative Focus', tone: 'Dialogue, Emotion, Pacing' };
+        let pipelineTimer;
 
         function showState(stateName) {
             document.getElementById('state-ready').classList.add('hidden');
             document.getElementById('state-loading').classList.add('hidden');
             document.getElementById('state-empty').classList.add('hidden');
-            
             document.getElementById(`state-${stateName}`).classList.remove('hidden');
         }
 
-        // Add a floating dev-tools widget to toggle states for testing the UI Contract
+        function showView(view) {
+            document.querySelectorAll('[id^="view-"]').forEach((element) => element.classList.add('hidden'));
+            document.querySelectorAll('[id^="state-"]').forEach((element) => element.classList.add('hidden'));
+            document.querySelectorAll('[data-view]').forEach((link) => link.classList.remove('active-nav'));
+            const activeLink = document.querySelector(`[data-view="${view}"]`);
+            if (activeLink) activeLink.classList.add('active-nav');
+            if (view === 'treatments') {
+                showState('ready');
+            } else if (view === 'pipeline' || view === 'blueprint') {
+                document.getElementById(`view-${view}`).classList.remove('hidden');
+                if (view === 'pipeline') renderPipeline();
+                if (view === 'blueprint') renderBlueprint();
+            } else {
+                document.getElementById('view-generic').classList.remove('hidden');
+                document.getElementById('generic-title').textContent = view[0].toUpperCase() + view.slice(1);
+            }
+        }
+
+        function renderPipeline() {
+            document.getElementById('pipeline-list').innerHTML = pipelineStages.map((stage, index) => {
+                const styles = {
+                    completed: ['border-emerald-500/30', 'bg-emerald-500', 'check'],
+                    active: ['border-amber-500/50', 'bg-amber-500', 'loader-2'],
+                    pending: ['pane-border', 'bg-zinc-700', 'circle']
+                }[stage.state];
+                return `<div class="flex items-center gap-4 rounded-xl border ${styles[0]} bg-zinc-950 p-4">
+                    <div class="w-9 h-9 rounded-full ${styles[1]} flex items-center justify-center text-zinc-950">
+                        <i data-lucide="${styles[2]}" class="w-4 h-4 ${stage.state === 'active' ? 'animate-spin' : ''}"></i>
+                    </div>
+                    <div class="flex-1"><div class="flex justify-between"><h3 class="text-sm font-medium text-zinc-200">${index + 1}. ${stage.name}</h3><span class="text-xs uppercase tracking-wider ${stage.state === 'completed' ? 'text-emerald-400' : stage.state === 'active' ? 'text-amber-400' : 'text-zinc-600'}">${stage.state}</span></div><p class="text-xs text-zinc-500 mt-1">${stage.detail}</p>
+                    ${stage.state === 'active' ? '<div class="h-1 bg-zinc-800 rounded-full mt-3 overflow-hidden"><div class="h-full bg-amber-500 rounded-full w-3/5"></div></div>' : ''}</div>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function runPipeline() {
+            clearInterval(pipelineTimer);
+            pipelineStages.forEach((stage, index) => stage.state = index < 3 ? 'completed' : index === 3 ? 'active' : 'pending');
+            renderPipeline();
+            document.getElementById('pipeline-message').textContent = 'Analysis is running locally. You can continue reviewing project media.';
+            pipelineTimer = setInterval(() => {
+                const activeIndex = pipelineStages.findIndex((stage) => stage.state === 'active');
+                if (activeIndex < 0) return clearInterval(pipelineTimer);
+                pipelineStages[activeIndex].state = 'completed';
+                if (pipelineStages[activeIndex + 1]) pipelineStages[activeIndex + 1].state = 'active';
+                renderPipeline();
+                if (activeIndex === pipelineStages.length - 1) {
+                    clearInterval(pipelineTimer);
+                    document.getElementById('pipeline-message').textContent = 'Analysis complete. Treatments are ready to generate.';
+                }
+            }, 1400);
+        }
+
+        function selectTreatment(id, name, tone) {
+            selectedTreatment = { id, name, tone };
+            document.getElementById('blueprint-subtitle').textContent = `${name} selected. Qwen generated a structured edit plan from the analyzed media.`;
+            showView('blueprint');
+        }
+
+        function renderBlueprint() {
+            if (!selectedTreatment) return;
+            const clips = [
+                ['A-ROLL', 'Interview: Leticia on the creative process', '00:00 - 00:18', 'indigo'],
+                ['B-ROLL', 'Wide landscape establishing shot', '00:18 - 00:26', 'emerald'],
+                ['A-ROLL', 'Interview: the turning point', '00:26 - 00:52', 'indigo'],
+                ['B-ROLL', 'Hands, tools, and ambient details', '00:52 - 01:04', 'fuchsia'],
+                ['AUDIO', 'Music resolve and natural room tone', '01:04 - 01:18', 'amber']
+            ];
+            document.getElementById('blueprint-empty').classList.add('hidden');
+            document.getElementById('blueprint-content').classList.remove('hidden');
+            document.getElementById('timeline').innerHTML = `<div class="flex items-center justify-between mb-4"><h2 class="text-sm font-bold text-zinc-200">Timeline structure</h2><span class="text-xs text-zinc-500 font-mono">01:18 total duration</span></div>${clips.map((clip) => `<div class="flex gap-3 items-center"><span class="w-16 text-[10px] font-bold text-${clip[3]}-400">${clip[0]}</span><div class="h-10 flex-1 rounded-lg bg-${clip[3]}-500/15 border border-${clip[3]}-500/30 px-3 flex items-center justify-between"><span class="text-xs text-zinc-200">${clip[1]}</span><span class="text-[10px] font-mono text-zinc-500">${clip[2]}</span></div></div>`).join('')}`;
+            document.getElementById('blueprint-stats').innerHTML = [['42', 'Analyzed shots'], ['3', 'Narrative beats'], ['92%', 'Model confidence']].map((stat) => `<div class="bg-zinc-950 border pane-border rounded-xl p-4"><div class="text-xl font-bold text-white">${stat[0]}</div><div class="text-xs text-zinc-500 mt-1">${stat[1]}</div></div>`).join('');
+        }
+
+        function exportBlueprint() {
+            const payload = { treatment: selectedTreatment, generatedAt: new Date().toISOString(), stages: pipelineStages, clips: 5 };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `${selectedTreatment.id}-blueprint.json`;
+            link.click();
+            URL.revokeObjectURL(link.href);
+        }
+
+        document.querySelectorAll('[data-view]').forEach((link) => link.addEventListener('click', (event) => {
+            event.preventDefault();
+            showView(link.dataset.view);
+        }));
+        document.getElementById('run-pipeline').addEventListener('click', runPipeline);
+        document.getElementById('export-blueprint').addEventListener('click', exportBlueprint);
+        document.querySelectorAll('#state-ready button').forEach((button, index) => {
+            const treatments = [
+                ['trt_01', 'The Kinetic Cut', 'Energy, Motion, Rhythm'],
+                ['trt_02', 'Narrative Focus', 'Dialogue, Emotion, Pacing'],
+                ['trt_03', 'Atmospheric', 'Sound Design, B-Roll, Mood']
+            ];
+            button.addEventListener('click', () => selectTreatment(...treatments[index]));
+        });
+
         const devTools = document.createElement('div');
         devTools.className = "fixed bottom-4 right-4 bg-zinc-800 border border-zinc-700 p-2 rounded-lg flex gap-2 shadow-2xl z-50 xl:right-80";
         devTools.innerHTML = `
@@ -320,6 +456,7 @@
             <button onclick="showState('ready')" class="text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded transition">Ready</button>
         `;
         document.body.appendChild(devTools);
+        renderPipeline();
     </script>
 </body>
 </html>
