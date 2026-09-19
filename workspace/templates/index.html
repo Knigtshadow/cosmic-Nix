@@ -30,35 +30,6 @@
                     boxShadow: {
                         'apple': '0 4px 24px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0,0,0,0.5)',
                         'glow': '0 0 20px rgba(10, 132, 255, 0.4)'
-                    },
-                    animation: {
-                        'fade-in': 'fadeIn 0.5s ease-out',
-                        'slide-in': 'slideIn 0.3s ease-out',
-                        'pulse-glow': 'pulseGlow 2s ease-in-out infinite',
-                        'float': 'float 3s ease-in-out infinite',
-                        'shimmer': 'shimmer 2s linear infinite',
-                    },
-                    keyframes: {
-                        fadeIn: {
-                            '0%': { opacity: '0', transform: 'translateY(10px)' },
-                            '100%': { opacity: '1', transform: 'translateY(0)' },
-                        },
-                        slideIn: {
-                            '0%': { opacity: '0', transform: 'translateX(-20px)' },
-                            '100%': { opacity: '1', transform: 'translateX(0)' },
-                        },
-                        pulseGlow: {
-                            '0%, 100%': { boxShadow: '0 0 20px rgba(10, 132, 255, 0.4)' },
-                            '50%': { boxShadow: '0 0 40px rgba(10, 132, 255, 0.8)' },
-                        },
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-10px)' },
-                        },
-                        shimmer: {
-                            '0%': { backgroundPosition: '-200% 0' },
-                            '100%': { backgroundPosition: '200% 0' },
-                        },
                     }
                 }
             }
@@ -145,50 +116,6 @@
         .custom-font-inter { font-family: 'Inter', sans-serif; }
         .custom-font-mono { font-family: 'JetBrains Mono', monospace; }
         .custom-font-serif { font-family: Georgia, serif; }
-
-        /* Modern CSS5 Enhancements */
-        .gradient-shimmer {
-            background: linear-gradient(90deg, 
-                rgba(255,255,255,0) 0%, 
-                rgba(255,255,255,0.1) 50%, 
-                rgba(255,255,255,0) 100%
-            );
-            background-size: 200% 100%;
-            animation: shimmer 2s linear infinite;
-        }
-
-        .glass-morph {
-            background: rgba(28, 28, 30, 0.55);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-        }
-
-        .hover-lift {
-            transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
-        }
-        .hover-lift:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
-        }
-
-        .focus-ring {
-            transition: all 0.2s ease;
-        }
-        .focus-ring:focus-visible {
-            outline: 2px solid #0A84FF;
-            outline-offset: 2px;
-        }
-
-        /* Reduced motion preference */
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-            }
-        }
     </style>
 </head>
 <body class="h-full text-apple-text flex overflow-hidden selection:bg-apple-accent/40 custom-font-inter" id="app-body">
@@ -200,17 +127,17 @@
 
     <!-- LEFT SIDEBAR -->
     <aside class="w-80 glass-panel border-r border-apple-border flex flex-col z-40 shrink-0 relative shadow-2xl">
-        <div class="p-5 border-b border-apple-border flex items-center justify-between animate-fade-in">
+        <div class="p-5 border-b border-apple-border flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-b from-blue-500 to-indigo-600 flex items-center justify-center shadow-glow animate-pulse-glow">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-b from-blue-500 to-indigo-600 flex items-center justify-center shadow-glow">
                     <i data-lucide="aperture" class="w-5 h-5 text-white"></i>
                 </div>
                 <div>
-                    <h1 class="text-sm font-semibold tracking-tight animate-fade-in">Editorial Studio</h1>
-                    <p class="text-[11px] text-apple-muted font-mono animate-fade-in" style="animation-delay: 0.1s">Vision AI Engine v5.1</p>
+                    <h1 class="text-sm font-semibold tracking-tight">Editorial Studio</h1>
+                    <p class="text-[11px] text-apple-muted font-mono">Vision AI Engine v5.1</p>
                 </div>
             </div>
-            <button onclick="toggleShortcutsModal()" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-apple-muted hover:text-white transition focus-ring" title="Keyboard Shortcuts (?)">
+            <button onclick="toggleShortcutsModal()" class="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-apple-muted hover:text-white transition" title="Keyboard Shortcuts (?)">
                 <i data-lucide="command" class="w-4 h-4"></i>
             </button>
         </div>
@@ -376,7 +303,7 @@
         </div>
 
         <!-- CANVAS PAN/ZOOM WRAPPER -->
-        <div id="canvas-wrapper" class="animate-fade-in">
+        <div id="canvas-wrapper">
             <div id="canvas-viewport">
                 <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(circle, #ffffff 1px, transparent 1px); background-size: 40px 40px;"></div>
                 
@@ -387,7 +314,7 @@
         </div>
 
         <!-- BOTTOM TIMELINE DOCK -->
-        <div class="mt-auto z-40 glass-panel border-t border-apple-border pb-1 pt-2 px-3 relative shadow-[0_-10px_40px_rgba(0,0,0,0.5)] animate-fade-in" style="animation-delay: 0.2s">
+        <div class="mt-auto z-40 glass-panel border-t border-apple-border pb-1 pt-2 px-3 relative shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
             <div class="flex justify-between items-center mb-2 px-2">
                 <span class="text-[10px] font-bold text-apple-muted uppercase tracking-widest flex items-center gap-1.5">
                     <i data-lucide="git-merge" class="w-3 h-3"></i> NLE Sequence Tracker
@@ -412,7 +339,7 @@
     </main>
 
     <!-- ANIMATIC PLAYER FULLSCREEN OVERLAY -->
-    <div id="animatic-player" class="fixed inset-0 bg-black/95 z-[100] hidden flex-col items-center justify-center backdrop-blur-3xl animate-fade-in">
+    <div id="animatic-player" class="fixed inset-0 bg-black/95 z-[100] hidden flex-col items-center justify-center backdrop-blur-3xl">
         <button onclick="stopAnimatic()" class="absolute top-8 right-8 text-white/50 hover:text-white bg-white/10 p-2 rounded-full transition">
             <i data-lucide="x" class="w-6 h-6"></i>
         </button>
@@ -466,50 +393,6 @@
 
     <script>
         lucide.createIcons();
-
-        // Vue.js-like reactive state (lightweight enhancement)
-        const reactiveState = {
-            _listeners: new Map(),
-            _state: {},
-            
-            set(key, value) {
-                this._state[key] = value;
-                this._notify(key, value);
-            },
-            
-            get(key) {
-                return this._state[key];
-            },
-            
-            watch(key, callback) {
-                if (!this._listeners.has(key)) {
-                    this._listeners.set(key, []);
-                }
-                this._listeners.get(key).push(callback);
-            },
-            
-            _notify(key, value) {
-                const listeners = this._listeners.get(key) || [];
-                listeners.forEach(cb => cb(value));
-            }
-        };
-
-        // Initialize reactive state
-        reactiveState.set('zoom', 1);
-        reactiveState.set('panX', 0);
-        reactiveState.set('panY', 0);
-        reactiveState.set('isReelMode', false);
-        reactiveState.set('nodeCounter', 0);
-        reactiveState.set('actCounter', 0);
-        reactiveState.set('isPlayingAnimatic', false);
-        reactiveState.set('animSpeed', 2000);
-        reactiveState.set('hasVideoLoaded', false);
-        reactiveState.set('videoDuration', 14.5);
-
-        // Watch for changes (demo)
-        reactiveState.watch('zoom', (val) => {
-            console.log(`Zoom changed to: ${val}`);
-        });
 
         const state = {
             zoom: 1, panX: 0, panY: 0,
