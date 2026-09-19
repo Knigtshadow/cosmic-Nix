@@ -1086,6 +1086,9 @@
             const file = e.target.files[0];
             if(!file) return;
             
+            // Upload video to backend
+            uploadVideoToBackend(file);
+            
             const videoPreview = document.getElementById('video-preview');
             const prompt = document.getElementById('video-upload-prompt');
             const analyzeBtn = document.getElementById('btn-analyze-video');
@@ -1103,6 +1106,33 @@
             videoActionsBox.classList.remove('hidden');
             
             showToast("Video ingested successfully. Ready for transcription & analysis.", "success");
+        }
+
+        async function uploadVideoToBackend(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const response = await fetch('/api/video/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showToast(`Video uploaded: ${data.filename}`, "success");
+                    // Reload video library if it exists
+                    if (typeof loadVideoLibrary === 'function') {
+                        loadVideoLibrary();
+                    }
+                } else {
+                    showToast(`Upload failed: ${data.error || 'Unknown error'}`, "error");
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showToast(`Upload failed: ${error.message}`, "error");
+            }
         }
 
         // NEW: Generate Script automatically from uploaded video
