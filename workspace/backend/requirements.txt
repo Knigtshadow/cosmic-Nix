@@ -1,0 +1,6 @@
+# Video Editor AI - Flask Backend Dependencies
+# Install: pip install -r backend/requirements.txt
+
+Flask>=3.0.0
+ffmpeg-python>=0.2.0
+Werkzeug>=3.0.0
