@@ -186,7 +186,7 @@ if __name__ == "__main__":
     print("-" * 40)
     
     # Test metadata extraction
-    test_path = "demo_test/test_sample.mp4"
+    test_path = "demo_test/VID-20260913-WA0069.mp4"
     if os.path.exists(test_path):
         metadata = get_video_metadata(test_path)
         print(f"Video: {metadata['filename']}")
@@ -195,4 +195,4 @@ if __name__ == "__main__":
         print(f"Codec: {metadata['video_stream']['codec_name']}")
     else:
         print(f"Test video not found: {test_path}")
-        print("Create one with: create_test_video('demo_test/test_sample.mp4')")
+        print("Create one with: create_test_video('demo_test/VID-20260913-WA0069.mp4')")

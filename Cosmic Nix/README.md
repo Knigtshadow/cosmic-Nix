@@ -1,4 +1,4 @@
-# Video Editor AI
+# Cosmic Nix
 
 A web-based video editing application with AI-powered features.
 

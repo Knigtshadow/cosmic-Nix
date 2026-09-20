@@ -206,12 +206,25 @@ class Database:
             )
             """,
             
-            # System settings
+            # System settings (key-value store, one row per key)
             """
             CREATE TABLE IF NOT EXISTS system_settings (
-                id INTEGER PRIMARY KEY CHECK(id = 1),
-                key TEXT NOT NULL UNIQUE,
+                key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
+            )
+            """,
+            # Project versions (for history/undo)
+            """
+            CREATE TABLE IF NOT EXISTS project_versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                version_number INTEGER NOT NULL,
+                description TEXT DEFAULT '',
+                state TEXT NOT NULL,
+                created_at TEXT DEFAULT (datetime('now')),
+                project_name TEXT NOT NULL,
+                project_settings TEXT DEFAULT '{}',
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
             )
             """
         ]
@@ -395,6 +408,8 @@ class Database:
             kwargs['effects'] = json.dumps(kwargs['effects'])
         if 'keyframes' in kwargs and isinstance(kwargs['keyframes'], list):
             kwargs['keyframes'] = json.dumps(kwargs['keyframes'])
+        if 'settings' in kwargs and isinstance(kwargs['settings'], dict):
+            kwargs['settings'] = json.dumps(kwargs['settings'])
         
         return self.update('clips', kwargs, 'id = ?', (clip_id,))
     
@@ -604,7 +619,7 @@ class Database:
     def set_setting(self, key: str, value: str):
         """Set system setting"""
         self.cursor.execute(
-            'INSERT OR REPLACE INTO system_settings (id, key, value) VALUES (1, ?, ?)',
+            'INSERT OR REPLACE INTO system_settings (key, value) VALUES (?, ?)',
             (key, value)
         )
         self.conn.commit()
