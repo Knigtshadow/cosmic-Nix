@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-black">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Editor AI - Pro Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            blue: '#0A84FF',
+                            red: '#FF453A',
+                            green: '#28BC4E',
+                            orange: '#FF9F1C',
+                            muted: '#86868B',
+                            text: '#F5F5F7'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; overflow: hidden; user-select: none; color: #F5F5F7; }
+        
+        .dot-grid {
+            background-color: #000000;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        /* Glassmorphism Core */
+        .glass-panel {
+            background: rgba(28, 28, 30, 0.65);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+
+        /* Form Elements */
+        .pro-input {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            color: #F5F5F7;
+            font-size: 11px;
+            padding: 4px 8px;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .pro-input:focus { border-color: #0A84FF; background: rgba(10, 132, 255, 0.1); }
+        .pro-label { font-size: 10px; color: #86868B; display: block; margin-bottom: 2px; }
+
+        /* Nodes */
+        .workflow-node {
+            position: absolute;
+            background: rgba(28, 28, 30, 0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+            z-index: 20;
+            min-width: 160px;
+        }
+        .workflow-node:hover { border-color: rgba(255, 255, 255, 0.2); }
+        /* Port Container & Ports */
+        .port-container { position: absolute; width: 16px; height: 16px; transform: translateY(-50%); cursor: crosshair; z-index: 40; display: flex; align-items: center; justify-content: center;}
+        .port-container.in { left: -8px; }
+        .port-container.out { right: -8px; }
+        .node-port { width: 10px; height: 10px; border-radius: 50%; background: #1c1c1e; border: 2px solid; pointer-events: none; transition: all 0.2s; box-shadow: 0 0 5px currentColor; }
+        .port-container:hover .node-port { transform: scale(1.6); box-shadow: 0 0 12px currentColor; background: currentColor; }
+        
+        /* Wires */
+        .wire-path { fill: none; stroke-width: 3px; stroke-linecap: round; opacity: 0.9; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); filter: drop-shadow(0 0 5px rgba(10, 132, 255, 0.6)); cursor: pointer; pointer-events: stroke; }
+        .wire-path.connected { stroke: #0A84FF; filter: drop-shadow(0 0 10px rgba(10, 132, 255, 0.9)); }
+        .wire-path:hover { stroke-width: 5px; stroke: #fff !important; filter: drop-shadow(0 0 15px #ffffff); opacity: 1; }
+        
+        .active-wire { fill: none; stroke: #FF9F1C; stroke-width: 3px; stroke-dasharray: 8 8; animation: dash-flow 1s linear infinite; filter: drop-shadow(0 0 8px rgba(255, 159, 28, 0.8)); pointer-events: none; }
+        @keyframes dash-flow { to { stroke-dashoffset: -16; } }
+        
+        /* Timeline */
+        .track-lane { height: 32px; border-bottom: 1px solid rgba(255,255,255,0.05); position: relative; background: rgba(0,0,0,0.2); }
+        .track-lane:nth-child(even) { background: rgba(255,255,255,0.01); }
+        .tl-clip {
+            position: absolute; height: 26px; top: 3px; border-radius: 4px; 
+            font-size: 10px; padding: 2px 6px; display: flex; align-items: center;
+            overflow: hidden; cursor: col-resize; box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .tl-clip::before { content: ''; position: absolute; inset: 0; cursor: grab; z-index: 1; }
+        .tl-clip.video { background: rgba(10, 132, 255, 0.2); border-color: rgba(10, 132, 255, 0.5); }
+        .tl-clip.audio { background: rgba(40, 188, 78, 0.2); border-color: rgba(40, 188, 78, 0.5); }
+        .tl-clip.text { background: rgba(255, 159, 28, 0.2); border-color: rgba(255, 159, 28, 0.5); }
+        .tl-clip.selected { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+        
+        .playhead-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #FF453A; z-index: 50; pointer-events: none; }
+        .playhead-cap { position: absolute; top: 0; left: -4px; width: 9px; height: 12px; background: #FF453A; clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); cursor: ew-resize; pointer-events: auto; z-index: 51; }
+
+        /* Custom Keyframe Icon */
+        .kf-diamond { width: 10px; height: 10px; border: 1px solid #86868B; transform: rotate(45deg); cursor: pointer; transition: all 0.2s; }
+        .kf-diamond.active { background: #0A84FF; border-color: #0A84FF; }
+        .kf-diamond:hover { border-color: #fff; }
+
+        /* Range Slider Styling */
+        input[type=range] { -webkit-appearance: none; background: transparent; height: 12px; width: 100%; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 12px; width: 12px; border-radius: 50%; background: #fff; cursor: pointer; margin-top: -4px; box-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: rgba(255,255,255,0.1); border-radius: 2px; }
+        input[type=range]:focus { outline: none; }
+        
+        .marker-flag { position: absolute; top: 0; color: #28BC4E; transform: translateX(-50%); cursor: pointer; }
+
+        .context-menu {
+            position: absolute; z-index: 9999; background: rgba(28, 28, 30, 0.95);
+            backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+            padding: 4px; min-width: 180px; display: none; text-align: left;
+        }
+        .context-menu-item {
+            padding: 6px 12px; font-size: 11px; color: #F5F5F7; cursor: pointer;
+            border-radius: 4px; display: flex; align-items: center; gap: 8px; transition: background 0.1s;
+        }
+        .context-menu-item:hover { background: #0A84FF; color: white; }
+        .context-menu-divider { height: 1px; background: rgba(255, 255, 255, 0.1); margin: 4px 0; }
+        
+        #minimap {
+            position: absolute; bottom: 16px; right: 16px; width: 160px; height: 100px;
+            background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px; z-index: 40; overflow: hidden; backdrop-filter: blur(10px);
+        }
+        #minimap-viewport {
+            position: absolute; border: 1px solid #0A84FF; background: rgba(10, 132, 255, 0.1);
+            box-sizing: border-box; pointer-events: none;
+        }
+        .minimap-node { position: absolute; background: rgba(255,255,255,0.5); border-radius: 1px; }
+    
+/* === FUTURE EDITOR EXPANSION === */
+.editor-dock{position:absolute;z-index:60;background:rgba(18,18,20,.96);backdrop-filter:blur(28px);border:1px solid rgba(255,255,255,.10);box-shadow:0 18px 60px rgba(0,0,0,.65);border-radius:10px;overflow:hidden}
+.workspace-strip{height:30px;background:#09090b;border-bottom:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:2px;padding:0 8px;font-size:9px;flex-shrink:0}
+.workspace-tab{height:22px;padding:0 10px;border-radius:4px;color:#86868b;display:flex;align-items:center;gap:5px;cursor:pointer}.workspace-tab:hover,.workspace-tab.active{background:rgba(10,132,255,.15);color:#fff}.workspace-tab.active{box-shadow:inset 0 -1px #0a84ff}
+.tool-btn{height:25px;min-width:25px;padding:0 7px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);border-radius:4px;color:#aaa;font-size:9px;display:inline-flex;align-items:center;justify-content:center;gap:5px}.tool-btn:hover{background:rgba(255,255,255,.09);color:#fff}.tool-btn.active{color:#0a84ff;background:rgba(10,132,255,.12);border-color:rgba(10,132,255,.35)}
+.scope-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;background:#080809}.scope{height:110px;border:1px solid rgba(255,255,255,.07);border-radius:5px;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 50%,rgba(10,132,255,.08),transparent 60%),repeating-linear-gradient(0deg,transparent 0 15px,rgba(255,255,255,.04) 16px),repeating-linear-gradient(90deg,transparent 0 20px,rgba(255,255,255,.035) 21px)}.scope:after{content:'';position:absolute;inset:10px;background:linear-gradient(170deg,transparent 35%,rgba(10,132,255,.5) 36%,transparent 38%),linear-gradient(25deg,transparent 48%,rgba(40,188,78,.45) 49%,transparent 51%);filter:blur(.3px)}
+.wheel{width:76px;height:76px;border-radius:50%;background:conic-gradient(#f44,#ff0,#4f4,#0ff,#44f,#f4f,#f44);position:relative;box-shadow:inset 0 0 0 18px #151518,0 0 0 1px rgba(255,255,255,.08)}.wheel:after{content:'';position:absolute;width:28px;height:28px;left:24px;top:24px;border-radius:50%;background:#0b0b0d;border:1px solid rgba(255,255,255,.12)}
+.meter{height:96px;width:7px;background:#050505;border:1px solid rgba(255,255,255,.08);border-radius:5px;position:relative;overflow:hidden}.meter>i{position:absolute;bottom:0;left:0;right:0;height:68%;background:linear-gradient(to top,#28bc4e 0 55%,#ff9f1c 70%,#ff453a)}
+.ai-chip{border:1px solid rgba(10,132,255,.3);background:rgba(10,132,255,.08);color:#8ec5ff;border-radius:999px;padding:2px 7px;font-size:8px}
+.panel-section{border-bottom:1px solid rgba(255,255,255,.06);padding:9px}.panel-title{font-size:9px;text-transform:uppercase;letter-spacing:.08em;color:#86868b;font-weight:700;margin-bottom:7px}
+.caption-track{position:absolute;left:360px;top:132px;width:340px;height:24px;border:1px solid rgba(191,90,242,.45);background:rgba(191,90,242,.18);border-radius:4px;color:#eee;font-size:9px;padding:4px 7px}
+.keyframe-lane{position:absolute;left:0;right:0;bottom:0;height:18px;background:rgba(10,132,255,.035);border-top:1px solid rgba(255,255,255,.04)}.kf{position:absolute;width:7px;height:7px;transform:rotate(45deg);background:#0a84ff;border:1px solid #fff;top:5px}
+.menu-pop{position:fixed;top:27px;z-index:1000;min-width:190px;background:rgba(25,25,27,.98);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:4px;box-shadow:0 16px 50px rgba(0,0,0,.75);display:none}.menu-pop.show{display:block}.menu-row{padding:6px 9px;font-size:10px;color:#ddd;display:flex;justify-content:space-between;gap:20px;border-radius:4px;cursor:pointer}.menu-row:hover{background:#0a84ff;color:white}.menu-key{color:#777;font-family:monospace}
+
+</style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <!-- APPLICATION MENU BAR -->
+    <nav class="h-7 bg-[#050505] border-b border-white/5 flex items-center px-2 text-[11px] text-brand-text/70 z-50 shrink-0 w-full">
+        <div class="flex items-center gap-0.5">
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">File</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Edit</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Composition</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Layer</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Effect</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Tools</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">View</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Window</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Preferences</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition">Help</div>
+        </div>
+        <div class="ml-auto flex items-center gap-3 pr-2">
+            <div class="flex items-center gap-1.5 px-2 py-0.5 rounded text-[9px] text-brand-muted hover:text-white cursor-pointer transition">
+                <div class="w-1.5 h-1.5 rounded-full bg-brand-green shadow-[0_0_5px_#28BC4E]"></div>
+                Local AI Engine Active
+            </div>
+            <div class="w-px h-3 bg-white/10"></div>
+            <div class="text-[10px] text-brand-blue cursor-pointer hover:text-blue-400 transition">Workspace: Default</div>
+        </div>
+    </nav>
+
+    <!-- TOP BAR -->
+    <header class="h-12 glass-panel border-b-0 flex items-center justify-between px-4 z-40 shrink-0">
+        <!-- Playback Controls -->
+        <div class="flex items-center gap-2">
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-white" onclick="togglePlay()"><i data-lucide="play" id="play-icon" class="w-4 h-4 fill-current"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-brand-muted"><i data-lucide="skip-back" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-brand-muted"><i data-lucide="skip-forward" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-brand-muted"><i data-lucide="repeat" class="w-4 h-4"></i></button>
+            <div class="ml-4 font-mono text-sm tracking-wider text-brand-blue" id="main-timecode">00:00:14:12</div>
+            <div class="font-mono text-xs text-brand-muted">/ 00:01:30:00</div>
+        </div>
+
+        <!-- Canvas Tools -->
+        <div class="flex items-center bg-black/40 rounded-lg p-1 border border-white/5">
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-blue" title="Move (V)"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Razor (C)"><i data-lucide="scissors" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Text (T)"><i data-lucide="type" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Shape (S)"><i data-lucide="hexagon" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Transition"><i data-lucide="split" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="3D Camera"><i data-lucide="video" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Hand (H)"><i data-lucide="hand" class="w-4 h-4"></i></button>
+        </div>
+
+        <!-- Window Controls -->
+        <div class="flex items-center gap-3">
+            <button class="text-xs text-brand-muted hover:text-white flex items-center gap-1"><i data-lucide="maximize" class="w-3.5 h-3.5"></i> Safe Margins</button>
+            <button class="px-3 py-1 bg-brand-blue hover:bg-blue-500 text-white text-xs font-semibold rounded transition shadow-[0_0_10px_rgba(10,132,255,0.3)]" onclick="showExport()">Export</button>
+        </div>
+    </header>
+
+
+<!-- FUTURE EDITOR WORKSPACE STRIP -->
+<div class="workspace-strip" id="workspace-strip">
+  <span class="text-[9px] text-brand-muted mr-2">WORKSPACE</span>
+  <button class="workspace-tab active" data-workspace="edit"><i data-lucide="scissors" class="w-3 h-3"></i>Edit</button>
+  <button class="workspace-tab" data-workspace="color"><i data-lucide="palette" class="w-3 h-3"></i>Color</button>
+  <button class="workspace-tab" data-workspace="fusion"><i data-lucide="nodes" class="w-3 h-3"></i>Fusion</button>
+  <button class="workspace-tab" data-workspace="audio"><i data-lucide="audio-lines" class="w-3 h-3"></i>Fairlight</button>
+  <button class="workspace-tab" data-workspace="motion"><i data-lucide="key-round" class="w-3 h-3"></i>Motion</button>
+  <button class="workspace-tab" data-workspace="deliver"><i data-lucide="send" class="w-3 h-3"></i>Deliver</button>
+  <span class="ml-auto flex items-center gap-2"><span class="ai-chip"><i data-lucide="sparkles" class="w-2.5 h-2.5 inline"></i> AI Copilot Ready</span><button class="tool-btn" id="toggle-ai"><i data-lucide="bot" class="w-3 h-3"></i>AI</button><button class="tool-btn" id="toggle-scopes"><i data-lucide="activity" class="w-3 h-3"></i>Scopes</button><button class="tool-btn" id="toggle-effects"><i data-lucide="wand-2" class="w-3 h-3"></i>Effects</button></span>
+</div>
+<!-- ADVANCED FLOATING PANELS -->
+<div id="scopes-panel" class="editor-dock hidden" style="left:50%;top:74px;width:610px;transform:translateX(-50%);">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">VIDEO SCOPES</span><button class="text-brand-muted hover:text-white" data-close="scopes-panel">×</button></div>
+  <div class="scope-grid"><div class="scope"><span class="absolute top-1 left-2 text-[8px] text-brand-muted">WAVEFORM</span></div><div class="scope"><span class="absolute top-1 left-2 text-[8px] text-brand-muted">PARADE</span></div><div class="scope"><span class="absolute top-1 left-2 text-[8px] text-brand-muted">VECTORSCOPE</span></div></div>
+</div>
+<div id="effects-panel" class="editor-dock hidden" style="right:292px;top:74px;width:290px;height:370px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">EFFECTS & PRESETS</span><button class="text-brand-muted hover:text-white" data-close="effects-panel">×</button></div>
+  <div class="p-2"><input class="pro-input w-full" placeholder="Search effects, transitions, presets..."></div>
+  <div class="p-2 space-y-1 text-[10px] overflow-y-auto h-[315px]">
+    <div class="panel-title">Video Effects</div><div class="tool-btn w-full justify-start">Gaussian Blur <span class="ml-auto">FX</span></div><div class="tool-btn w-full justify-start">Glow <span class="ml-auto">FX</span></div><div class="tool-btn w-full justify-start">Chromatic Aberration <span class="ml-auto">FX</span></div><div class="tool-btn w-full justify-start">Directional Blur <span class="ml-auto">FX</span></div>
+    <div class="panel-title mt-3">Transitions</div><div class="tool-btn w-full justify-start">Cross Dissolve</div><div class="tool-btn w-full justify-start">Film Burn</div><div class="tool-btn w-full justify-start">Morph / Flow</div>
+    <div class="panel-title mt-3">Presets</div><div class="tool-btn w-full justify-start">Cinematic Grade</div><div class="tool-btn w-full justify-start">Social Punch</div><div class="tool-btn w-full justify-start">Film Emulation</div>
+  </div>
+</div>
+<div id="ai-panel" class="editor-dock hidden" style="right:16px;top:74px;width:320px;height:430px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold flex gap-2 items-center"><i data-lucide="sparkles" class="w-3 h-3 text-brand-blue"></i> AI EDITOR</span><button class="text-brand-muted hover:text-white" data-close="ai-panel">×</button></div>
+  <div class="p-3 space-y-3 overflow-y-auto h-[390px]"><div class="bg-white/5 rounded p-2 text-[10px] text-brand-muted">Analyze the sequence, suggest pacing, identify dead air, match shots, generate captions, build a grade, or prepare a first-pass edit.</div><div class="flex flex-wrap gap-1"><button class="tool-btn ai-action">Analyze Sequence</button><button class="tool-btn ai-action">Find Best Takes</button><button class="tool-btn ai-action">Auto Reframe</button><button class="tool-btn ai-action">Generate Captions</button><button class="tool-btn ai-action">Match Color</button><button class="tool-btn ai-action">Remove Silence</button></div><div class="border border-white/5 rounded p-2"><div class="panel-title">AI Analysis</div><div class="grid grid-cols-2 gap-2 text-[9px]"><span>Dialogue coverage</span><b class="text-brand-green">94%</b><span>Cut rhythm</span><b class="text-brand-blue">Dynamic</b><span>Color consistency</span><b class="text-brand-orange">Needs pass</b><span>Audio peaks</span><b class="text-brand-red">3 alerts</b></div></div><textarea class="pro-input w-full h-20 resize-none" placeholder="Tell the AI what you want to change..."></textarea><button class="w-full py-2 bg-brand-blue rounded text-[10px] font-bold" id="ai-run">Run AI Action</button></div>
+</div>
+<div id="color-panel" class="editor-dock hidden" style="left:300px;bottom:285px;width:700px;height:310px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">COLOR PAGE / PRIMARY GRADE</span><button class="text-brand-muted hover:text-white" data-close="color-panel">×</button></div>
+  <div class="grid grid-cols-[250px_1fr] h-[272px]"><div class="p-3 border-r border-white/5"><div class="panel-title">Color Wheels</div><div class="flex justify-between"><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">LIFT</span></div><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">GAMMA</span></div><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">GAIN</span></div></div></div><div class="p-3"><div class="grid grid-cols-2 gap-3"><div><div class="panel-title">Primaries</div><label class="pro-label">Temperature</label><input type="range" min="-100" max="100" value="-8"><label class="pro-label">Tint</label><input type="range" min="-100" max="100" value="4"><label class="pro-label">Contrast</label><input type="range" min="-100" max="100" value="18"><label class="pro-label">Pivot</label><input type="range" min="0" max="100" value="50"></div><div><div class="panel-title">Curves / Qualifier</div><div class="h-32 border border-white/10 rounded bg-black/30 relative"><div class="absolute inset-4 border-l border-b border-white/10"></div><div class="absolute left-5 bottom-5 w-[80%] h-[80%] border-t border-brand-blue rotate-[-32deg] origin-bottom-left opacity-70"></div></div><div class="flex gap-1 mt-2"><button class="tool-btn active">Y</button><button class="tool-btn">R</button><button class="tool-btn">G</button><button class="tool-btn">B</button><button class="tool-btn">HSL</button></div></div></div></div></div>
+</div>
+<div id="audio-panel" class="editor-dock hidden" style="right:16px;bottom:285px;width:330px;height:300px;"><div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">FAIRLIGHT MIXER</span><button class="text-brand-muted" data-close="audio-panel">×</button></div><div class="flex h-[260px] p-3 gap-4"><div class="flex-1 flex justify-around"><div class="flex flex-col items-center"><span class="text-[8px]">A1</span><div class="meter my-2"><i></i></div><input type="range" min="0" max="100" value="72" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px] text-brand-green">-2.4 dB</span></div><div class="flex flex-col items-center"><span class="text-[8px]">A2</span><div class="meter my-2"><i style="height:45%"></i></div><input type="range" min="0" max="100" value="58" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px]">-6.1 dB</span></div><div class="flex flex-col items-center"><span class="text-[8px]">MSTR</span><div class="meter my-2"><i style="height:60%"></i></div><input type="range" min="0" max="100" value="65" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px]">-3.2 dB</span></div></div></div></div>
+<div id="deliver-panel" class="editor-dock hidden" style="left:50%;top:74px;width:620px;transform:translateX(-50%);"><div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">DELIVER / RENDER QUEUE</span><button class="text-brand-muted" data-close="deliver-panel">×</button></div><div class="p-3 space-y-2"><div class="flex items-center gap-2"><span class="text-[9px] text-brand-muted">PRESET</span><select class="pro-input flex-1"><option>YouTube 4K H.264</option><option>Master ProRes 422</option><option>Instagram 1080x1920</option><option>Broadcast UHD</option></select><button class="tool-btn active">Add to Queue</button></div><div class="border border-white/5 rounded p-2"><div class="flex justify-between text-[9px]"><span>AI_Commercial_V1</span><span class="text-brand-green">Ready</span></div><div class="h-1.5 bg-black rounded mt-2 overflow-hidden"><div class="h-full w-[68%] bg-brand-blue"></div></div><div class="flex justify-between text-[8px] text-brand-muted mt-1"><span>H.264 • 3840×2160 • 23.976</span><span>68%</span></div></div></div></div>
+<div id="captions-overlay" class="editor-dock hidden" style="left:340px;bottom:285px;width:390px;height:245px;"><div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">CAPTIONS / TRANSCRIPT</span><button class="text-brand-muted" data-close="captions-overlay">×</button></div><div class="p-3"><div class="flex gap-1 mb-2"><button class="tool-btn active">Transcript</button><button class="tool-btn">Captions</button><button class="tool-btn">Text Styles</button></div><div class="space-y-2 text-[9px]"><div class="bg-brand-blue/10 border border-brand-blue/20 rounded p-2">00:14.12 &nbsp; <b>We are building the future of video.</b></div><div class="bg-white/5 rounded p-2">00:17.06 &nbsp; One timeline, one creative workspace.</div><div class="bg-white/5 rounded p-2">00:20.11 &nbsp; From edit to color to compositing.</div></div></div></div>
+
+    <!-- MAIN MIDDLE SECTION -->
+    <div class="flex-1 flex overflow-hidden relative">
+        
+        <!-- LEFT COLUMN: Media & Metadata -->
+        <aside class="w-[280px] glass-panel border-r border-white/5 flex flex-col z-30 shrink-0">
+            <!-- Media Browser -->
+            <div class="flex-1 flex flex-col border-b border-white/5">
+                <div class="h-10 px-3 flex items-center justify-between border-b border-white/5">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted">Project Media</span>
+                    <div class="flex gap-1">
+                        <button class="p-1 hover:bg-white/10 rounded"><i data-lucide="search" class="w-3.5 h-3.5"></i></button>
+                        <button class="p-1 hover:bg-white/10 rounded"><i data-lucide="folder-plus" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+                <div class="p-2 border-b border-white/5 space-y-2">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3 h-3 absolute left-2 top-1.5 text-brand-muted"></i>
+                        <input type="text" placeholder="Search project..." class="w-full bg-black/40 border border-white/10 rounded text-[10px] pl-6 py-1 text-white focus:outline-none focus:border-brand-blue">
+                    </div>
+                    <div class="flex gap-1 overflow-x-auto no-scrollbar">
+                        <span class="px-2 py-0.5 bg-brand-blue/20 text-brand-blue border border-brand-blue/30 rounded text-[9px] cursor-pointer whitespace-nowrap">All</span>
+                        <span class="px-2 py-0.5 bg-white/5 text-brand-muted hover:text-white rounded text-[9px] cursor-pointer whitespace-nowrap">Video</span>
+                        <span class="px-2 py-0.5 bg-white/5 text-brand-muted hover:text-white rounded text-[9px] cursor-pointer whitespace-nowrap">Audio</span>
+                        <span class="px-2 py-0.5 bg-white/5 text-brand-muted hover:text-white rounded text-[9px] cursor-pointer whitespace-nowrap">Comps</span>
+                    </div>
+                </div>
+                <!-- Bins -->
+                <div class="p-2 space-y-1 text-xs text-brand-text">
+                    <div class="flex items-center gap-2 p-1.5 hover:bg-white/5 rounded cursor-pointer"><i data-lucide="folder" class="w-4 h-4 text-brand-blue fill-brand-blue/20"></i> Videos (12)</div>
+                    <div class="flex items-center gap-2 p-1.5 hover:bg-white/5 rounded cursor-pointer"><i data-lucide="folder" class="w-4 h-4 text-brand-green fill-brand-green/20"></i> Audio (5)</div>
+                    <div class="flex items-center gap-2 p-1.5 hover:bg-white/5 rounded cursor-pointer"><i data-lucide="folder" class="w-4 h-4 text-brand-orange fill-brand-orange/20"></i> Assets (8)</div>
+                </div>
+                <!-- Thumbnails Grid -->
+                <div class="flex-1 overflow-y-auto p-2 grid grid-cols-2 gap-2 content-start">
+                    <!-- Clip 1 -->
+                    <div class="bg-black/50 border border-white/10 rounded hover:border-brand-blue cursor-grab group relative overflow-hidden h-20" draggable="true">
+                        <div class="absolute inset-0 bg-gradient-to-br from-blue-900/40 to-slate-900 flex items-center justify-center">
+                            <i data-lucide="play" class="w-6 h-6 text-white/50 group-hover:text-white transition"></i>
+                        </div>
+                        <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded">A001_C005.mp4</div>
+                        <div class="absolute top-1 right-1 text-[9px] font-mono bg-brand-blue/80 text-white px-1 rounded">00:15</div>
+                    </div>
+                    <!-- Clip 2 -->
+                    <div class="bg-black/50 border border-white/10 rounded hover:border-brand-blue cursor-grab group relative overflow-hidden h-20" draggable="true">
+                        <div class="absolute inset-0 bg-gradient-to-br from-emerald-900/40 to-slate-900 flex items-center justify-center">
+                            <i data-lucide="play" class="w-6 h-6 text-white/50 group-hover:text-white transition"></i>
+                        </div>
+                        <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded truncate w-11/12">Drone_Shot.mov</div>
+                    </div>
+                    <!-- Clip Audio -->
+                    <div class="bg-black/50 border border-white/10 rounded hover:border-brand-blue cursor-grab group relative overflow-hidden h-20" draggable="true">
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <i data-lucide="music" class="w-6 h-6 text-brand-green/50"></i>
+                        </div>
+                        <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded">Ambient_Track.wav</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Metadata Panel -->
+            <div class="h-1/3 bg-black/20 p-3 flex flex-col gap-2 overflow-y-auto">
+                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted border-b border-white/5 pb-2">Metadata</span>
+                <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
+                    <span class="text-brand-muted">File</span><span class="text-brand-text truncate">A001_C005.mp4</span>
+                    <span class="text-brand-muted">Resolution</span><span class="text-brand-text">3840 x 2160</span>
+                    <span class="text-brand-muted">FPS</span><span class="text-brand-text">23.976</span>
+                    <span class="text-brand-muted">Codec</span><span class="text-brand-text">Apple ProRes 422</span>
+                    <span class="text-brand-muted">Duration</span><span class="text-brand-text">00:00:15:00</span>
+                    <span class="text-brand-muted">Audio</span><span class="text-brand-text">48kHz / 24-bit</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER WORKSPACE: Node Canvas -->
+        <main id="canvas-viewport" class="flex-1 relative dot-grid overflow-hidden cursor-grab active:cursor-grabbing">
+            
+            <!-- Floating Preview Monitor (Draggable) -->
+            <div id="preview-monitor" class="absolute top-6 right-6 w-[420px] glass-panel rounded-xl overflow-hidden shadow-2xl z-40 border border-white/10 flex flex-col">
+                <div class="h-8 bg-white/5 flex items-center justify-between px-3 cursor-move border-b border-white/5" id="preview-header">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="monitor-play" class="w-3.5 h-3.5 text-brand-blue"></i>
+                        <span class="text-[11px] font-semibold text-brand-text tracking-wide">Program</span>
+                    </div>
+                    <div class="flex gap-1">
+                        <button class="w-2.5 h-2.5 rounded-full bg-brand-muted hover:bg-brand-red transition"></button>
+                    </div>
+                </div>
+                <!-- Video Area Placeholder -->
+                <div class="aspect-video bg-[#050505] relative flex flex-col items-center justify-center overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent z-10 pointer-events-none"></div>
+                    <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop" class="absolute inset-0 w-full h-full object-cover opacity-60" alt="Preview Frame">
+                    
+                    <!-- Center Overlay Info -->
+                    <div class="z-20 text-center">
+                        <p class="text-xs font-mono text-white/50 bg-black/50 px-2 rounded mb-1 border border-white/10">V1: A001_C005.mp4</p>
+                        <h2 class="text-3xl font-bold tracking-tight text-white drop-shadow-lg" style="font-family: 'Inter', sans-serif;">AI EDITORIAL</h2>
+                    </div>
+
+                    <!-- Safe Margins Mockup -->
+                    <div class="absolute inset-[5%] border border-white/20 border-dashed z-20 pointer-events-none hidden" id="safe-margins"></div>
+                    <div class="absolute inset-[10%] border border-brand-red/30 border-dashed z-20 pointer-events-none hidden" id="safe-margins-action"></div>
+                </div>
+                <!-- Player Controls -->
+                <div class="h-10 bg-[#121214] flex items-center justify-between px-3 text-brand-muted">
+                    <span class="font-mono text-[10px]">Fit (42%)</span>
+                    <div class="flex gap-3">
+                        <i data-lucide="skip-back" class="w-4 h-4 hover:text-white cursor-pointer"></i>
+                        <i data-lucide="play" class="w-4 h-4 hover:text-white cursor-pointer fill-current text-brand-text"></i>
+                        <i data-lucide="skip-forward" class="w-4 h-4 hover:text-white cursor-pointer"></i>
+                    </div>
+                    <span class="font-mono text-[10px] text-brand-blue">00:00:14:12</span>
+                </div>
+            </div>
+
+            <!-- SVG Wiring Layer -->
+            <svg id="svg-wiring-layer" class="absolute inset-0 w-[10000px] h-[10000px] pointer-events-none z-10 transform-origin-top-left">
+                <g id="completed-wires"></g>
+                <path id="active-drag-wire" class="active-wire hidden" d=""></path>
+            </svg>
+
+            <!-- Zoom/Pan Container -->
+            <div id="canvas-content" class="absolute inset-0 w-[10000px] h-[10000px] transform-origin-top-left">
+                <!-- Nodes generated here -->
+            </div>
+
+            <div id="minimap">
+                <div id="minimap-content" class="relative w-full h-full"></div>
+                <div id="minimap-viewport"></div>
+            </div>
+
+            <div id="canvas-context-menu" class="context-menu">
+                <div class="context-menu-item" onclick="spawnMockNode('text', contextX, contextY, 'Text Layer')"><i data-lucide="type" class="w-3 h-3"></i> New Text</div>
+                <div class="context-menu-item" onclick="spawnMockNode('3d', contextX, contextY, '3D Camera')"><i data-lucide="video" class="w-3 h-3"></i> New Camera</div>
+                <div class="context-menu-item" onclick="spawnMockNode('null', contextX, contextY, 'Null Object')"><i data-lucide="box" class="w-3 h-3"></i> New Null</div>
+                <div class="context-menu-item" onclick="spawnMockNode('solid', contextX, contextY, 'Solid Layer')"><i data-lucide="square" class="w-3 h-3"></i> New Solid</div>
+                <div class="context-menu-divider"></div>
+                <div class="context-menu-item"><i data-lucide="settings" class="w-3 h-3"></i> Composition Settings</div>
+            </div>
+
+            <div id="node-context-menu" class="context-menu">
+                <div class="context-menu-item"><i data-lucide="layers" class="w-3 h-3"></i> Pre-compose...</div>
+                <div class="context-menu-item"><i data-lucide="clock" class="w-3 h-3"></i> Time Remapping</div>
+                <div class="context-menu-divider"></div>
+                <div class="context-menu-item"><i data-lucide="maximize" class="w-3 h-3"></i> Transform > Fit to Comp</div>
+                <div class="context-menu-item"><i data-lucide="blend" class="w-3 h-3"></i> Layer Styles</div>
+                <div class="context-menu-divider"></div>
+                <div class="context-menu-item text-brand-red"><i data-lucide="trash-2" class="w-3 h-3"></i> Delete Layer</div>
+            </div>
+        </main>
+
+        <!-- RIGHT COLUMN: Effect Controls -->
+        <aside class="w-[280px] glass-panel border-l border-white/5 flex flex-col z-30 shrink-0">
+            <div class="h-10 px-3 flex items-center border-b border-white/5 bg-[#151515]">
+                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Effect Controls
+                </span>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-3 space-y-4" id="properties-content">
+                <!-- Video Transform -->
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
+                            <span class="text-[11px] font-semibold text-brand-text">Transform</span>
+                        </div>
+                        <i data-lucide="rotate-ccw" class="w-3 h-3 text-brand-muted hover:text-white"></i>
+                    </div>
+                    <div class="p-2 space-y-3">
+                        <!-- Prop Row -->
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active" title="Toggle Animation"></div>
+                            <span class="pro-label w-16 mb-0">Position</span>
+                            <div class="flex gap-1 flex-1">
+                                <input type="number" value="960" class="pro-input w-full text-center">
+                                <input type="number" value="540" class="pro-input w-full text-center">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond" title="Toggle Animation"></div>
+                            <span class="pro-label w-16 mb-0">Scale</span>
+                            <div class="flex gap-1 flex-1 items-center">
+                                <input type="number" value="100" class="pro-input w-12 text-right">
+                                <span class="text-[10px] text-brand-muted">%</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond" title="Toggle Animation"></div>
+                            <span class="pro-label w-16 mb-0">Rotation</span>
+                            <div class="flex gap-1 flex-1 items-center">
+                                <input type="number" value="0.0" class="pro-input w-12 text-right">
+                                <span class="text-[10px] text-brand-muted">°</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active" title="Toggle Animation"></div>
+                            <span class="pro-label w-16 mb-0">Opacity</span>
+                            <input type="range" value="100" class="flex-1 accent-brand-blue">
+                            <span class="text-[10px] text-brand-text w-6 text-right">100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
+                            <span class="text-[11px] font-semibold text-brand-text">Text Properties</span>
+                        </div>
+                    </div>
+                    <div class="p-2 space-y-3">
+                        <div>
+                            <span class="pro-label">Font Family</span>
+                            <select class="pro-input w-full"><option>Inter</option><option>Helvetica Neue</option><option>Bebas Neue</option></select>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="flex-1">
+                                <span class="pro-label">Size</span>
+                                <input type="number" value="72" class="pro-input w-full">
+                            </div>
+                            <div class="flex-1">
+                                <span class="pro-label">Tracking</span>
+                                <input type="number" value="50" class="pro-input w-full">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
+                            <span class="text-[11px] font-semibold text-brand-text">3D Camera</span>
+                        </div>
+                    </div>
+                    <div class="p-2 space-y-3">
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active" title="Toggle Animation"></div>
+                            <span class="pro-label w-16 mb-0">Z-Position</span>
+                            <input type="number" value="-1500" class="pro-input flex-1 text-center">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond" title="Toggle Animation"></div>
+                            <span class="pro-label w-16 mb-0">Depth of Field</span>
+                            <input type="checkbox" checked class="accent-brand-blue">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lumetri / Color -->
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" checked class="accent-brand-blue">
+                            <span class="text-[11px] font-semibold text-brand-text">Lumetri Color</span>
+                        </div>
+                    </div>
+                    <div class="p-2 space-y-2">
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="pro-label">Temperature</span><span class="text-[10px] font-mono text-brand-muted">-15</span></div>
+                            <input type="range" min="-100" max="100" value="-15" class="accent-brand-orange">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="pro-label">Contrast</span><span class="text-[10px] font-mono text-brand-muted">20</span></div>
+                            <input type="range" min="-100" max="100" value="20" class="accent-brand-text">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1"><span class="pro-label">Saturation</span><span class="text-[10px] font-mono text-brand-muted">110</span></div>
+                            <input type="range" min="0" max="200" value="110" class="accent-brand-blue">
+                        </div>
+                    </div>
+                </div>
+
+                 <!-- Basic FX -->
+                 <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-brand-text">Add Effect</span>
+                        <i data-lucide="plus" class="w-3 h-3 text-brand-muted"></i>
+                    </div>
+                    <div class="p-2 space-y-2 text-xs">
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue"> Gaussian Blur</label>
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" checked class="accent-brand-blue"> Glow</label>
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue"> Film Grain</label>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- BOTTOM TIMELINE SECTION -->
+    <div class="h-[260px] glass-panel border-t border-white/5 flex flex-col shrink-0 z-40 bg-[#0b0c10]/90">
+        
+        <!-- Timeline Toolbar -->
+        <div class="h-8 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between">
+            <div class="flex items-center gap-4 text-xs font-semibold text-brand-muted">
+                <span class="text-white bg-white/10 px-2 py-0.5 rounded cursor-pointer">Sequence 01</span>
+                <span class="hover:text-white cursor-pointer">AI Draft Cut</span>
+                <button class="flex items-center gap-1 text-brand-blue hover:text-blue-400 ml-4"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Polish Edit</button>
+            </div>
+            <!-- Zoom slider -->
+            <div class="flex items-center gap-2">
+                <i data-lucide="minus" class="w-3 h-3 text-brand-muted"></i>
+                <input type="range" class="w-24 accent-brand-muted" value="50">
+                <i data-lucide="plus" class="w-3 h-3 text-brand-muted"></i>
+            </div>
+        </div>
+
+        <div class="flex-1 flex relative overflow-hidden">
+            <!-- Track Headers -->
+            <div class="w-20 bg-[#121214] border-r border-white/5 flex flex-col shrink-0 z-20">
+                <div class="h-6 bg-black/50 border-b border-white/5 text-[9px] text-brand-muted flex items-center px-2">Tracks</div>
+                <!-- Video Tracks -->
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-muted"><span class="font-bold text-white">V3</span> <div class="flex gap-1"><i data-lucide="eye" class="w-3 h-3"></i></div></div>
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-muted"><span class="font-bold text-white">V2</span> <div class="flex gap-1"><i data-lucide="eye" class="w-3 h-3"></i></div></div>
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-blue"><span class="font-bold">V1</span> <div class="flex gap-1"><i data-lucide="eye" class="w-3 h-3"></i></div></div>
+                
+                <!-- Divider -->
+                <div class="h-1 bg-black w-full border-b border-white/5"></div>
+                
+                <!-- Audio Tracks -->
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-green"><span class="font-bold">A1</span> <div class="flex gap-1"><span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer">M</span><span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer">S</span></div></div>
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-muted"><span class="font-bold text-white">A2</span> <div class="flex gap-1"><span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer">M</span><span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer">S</span></div></div>
+            </div>
+
+            <!-- Timeline Canvas -->
+            <div class="flex-1 overflow-x-auto relative" id="timeline-area">
+                <!-- Ruler -->
+                <div class="h-6 bg-black/50 border-b border-white/5 relative overflow-hidden" id="timeline-ruler">
+                    <!-- Tick marks -->
+                    <div class="absolute inset-0" style="background-image: repeating-linear-gradient(to right, rgba(255,255,255,0.1) 0px, transparent 1px, transparent 100px); background-position: 0 100%; background-size: 100px 6px; background-repeat: repeat-x;"></div>
+                    <div class="absolute inset-0" style="background-image: repeating-linear-gradient(to right, rgba(255,255,255,0.05) 0px, transparent 1px, transparent 10px); background-position: 0 100%; background-size: 10px 3px; background-repeat: repeat-x;"></div>
+                    <!-- Timecodes -->
+                    <span class="absolute top-1 left-0 text-[9px] font-mono text-brand-muted px-1">00:00</span>
+                    <span class="absolute top-1 left-[100px] text-[9px] font-mono text-brand-muted px-1">00:05</span>
+                    <span class="absolute top-1 left-[200px] text-[9px] font-mono text-brand-muted px-1">00:10</span>
+                    <span class="absolute top-1 left-[300px] text-[9px] font-mono text-brand-muted px-1">00:15</span>
+                    
+                    <!-- Marker Mock -->
+                    <i data-lucide="flag" class="w-3 h-3 marker-flag" style="left: 150px;"></i>
+                    <i data-lucide="flag" class="w-3 h-3 marker-flag text-brand-orange" style="left: 320px;"></i>
+                </div>
+
+                <!-- Lanes Container -->
+                <div class="relative w-[2000px]">
+                    <!-- V3 -->
+                    <div class="track-lane">
+                        <div class="tl-clip text" style="left: 120px; width: 150px;"><i data-lucide="type" class="w-3 h-3 mr-1"></i> MAIN TITLE</div>
+                    </div>
+                    <!-- V2 -->
+                    <div class="track-lane">
+                        <div class="tl-clip video selected" style="left: 200px; width: 80px;"><i data-lucide="image" class="w-3 h-3 mr-1"></i> B-Roll_02</div>
+                    </div>
+                    <!-- V1 -->
+                    <div class="track-lane">
+                        <div class="tl-clip video" style="left: 0px; width: 140px; background: linear-gradient(90deg, rgba(10,132,255,0.2) 90%, rgba(255,255,255,0.1) 100%);">
+                            <i data-lucide="video" class="w-3 h-3 mr-1"></i> Intro_Shot.mp4
+                        </div>
+                        <div class="tl-clip video" style="left: 140px; width: 220px;">
+                            <i data-lucide="video" class="w-3 h-3 mr-1"></i> Interview_Main.mov
+                        </div>
+                    </div>
+                    <div class="h-1 w-full bg-black/50"></div> <!-- Divider space -->
+                    <!-- A1 -->
+                    <div class="track-lane">
+                        <div class="tl-clip audio" style="left: 0px; width: 360px; display: flex; flex-direction: column; padding:0; justify-content: flex-end;">
+                            <span class="absolute top-0.5 left-1 z-10 text-[8px] text-white/70 font-mono">Sync_Audio_Mic1.wav</span>
+                            <!-- Mock waveform -->
+                            <div class="w-full h-4 opacity-50" style="background-image: repeating-linear-gradient(to right, #28BC4E 0px, #28BC4E 1px, transparent 1px, transparent 3px); background-size: 100% 100%;"></div>
+                        </div>
+                    </div>
+                    <!-- A2 -->
+                    <div class="track-lane">
+                        <div class="tl-clip audio" style="left: 50px; width: 400px; padding:0; display: flex; flex-direction: column; justify-content: flex-end; border-color: rgba(255,159,28,0.5);">
+                            <span class="absolute top-0.5 left-1 z-10 text-[8px] text-white/70 font-mono">Cinematic_Riser_SFX.wav</span>
+                            <div class="w-full h-3 opacity-30" style="background-image: repeating-linear-gradient(to right, #FF9F1C 0px, #FF9F1C 1px, transparent 1px, transparent 2px);"></div>
+                        </div>
+                    </div>
+
+                    <!-- Playhead -->
+                    <div id="playhead" class="absolute top-0 bottom-0 z-50" style="left: 284px;">
+                        <div class="playhead-cap"></div>
+                        <div class="playhead-line"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Audio Mixer (Right panel in bottom) -->
+            <div class="w-32 bg-[#121214] border-l border-white/5 flex p-2 gap-2 shrink-0">
+                <!-- Master Fader -->
+                <div class="flex-1 flex flex-col items-center">
+                    <span class="text-[9px] font-bold text-brand-muted mb-2">MASTER</span>
+                    <div class="w-1.5 flex-1 bg-black rounded-full relative overflow-hidden border border-white/5 mb-2">
+                        <div class="absolute bottom-0 left-0 w-full h-[70%] bg-gradient-to-t from-brand-green via-brand-orange to-brand-red"></div>
+                    </div>
+                    <span class="text-[9px] font-mono">0.0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATUS BAR -->
+    <footer class="h-6 bg-black border-t border-white/5 flex items-center justify-between px-3 text-[10px] text-brand-muted z-50 shrink-0">
+        <div class="flex items-center gap-4">
+            <span>Proj: <strong class="text-white font-normal">AI_Commercial_V1</strong></span>
+            <span>Selection: <strong class="text-white font-normal">V2: B-Roll_02 (00:00:04:00)</strong></span>
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="cursor-pointer hover:text-white" onclick="alert('Shortcuts:\nSpace: Play/Pause\nM: Add Marker\nV/C/T: Tools')">Keyboard Shortcuts (?</kbd>)</span>
+            <span>Zoom: 100%</span>
+        </div>
+    </footer>
+
+    <!-- EXPORT MODAL -->
+    <div id="export-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
+        <div class="w-[500px] glass-panel rounded-xl border border-white/10 shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-white/5 flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white">Export Sequence</h2>
+                <i data-lucide="x" class="w-5 h-5 text-brand-muted hover:text-white cursor-pointer" onclick="closeExport()"></i>
+            </div>
+            <div class="p-5 flex gap-5">
+                <!-- Settings -->
+                <div class="flex-1 space-y-4">
+                    <div>
+                        <span class="pro-label">Format</span>
+                        <select class="pro-input w-full"><option>H.264 (.mp4)</option><option>HEVC (.mp4)</option><option>Apple ProRes 422</option></select>
+                    </div>
+                    <div>
+                        <span class="pro-label">Resolution</span>
+                        <select class="pro-input w-full"><option>4K UHD (3840x2160)</option><option>1080p HD</option><option>Vertical 9:16 (1080x1920)</option></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <span class="pro-label">Frame Rate</span>
+                            <select class="pro-input w-full"><option>23.976 fps</option><option>30 fps</option><option>60 fps</option></select>
+                        </div>
+                        <div>
+                            <span class="pro-label">Quality</span>
+                            <select class="pro-input w-full"><option>High</option><option>Medium</option><option>Low</option></select>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="pro-label">Estimated File Size</span>
+                        <span class="text-xs font-mono text-brand-blue">142 MB</span>
+                    </div>
+                </div>
+                <!-- Thumbnail -->
+                <div class="w-[180px] flex flex-col gap-2">
+                    <span class="pro-label">Preview</span>
+                    <div class="aspect-video bg-[#050505] rounded border border-white/10 relative overflow-hidden flex items-center justify-center">
+                        <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=300&auto=format&fit=crop" class="w-full h-full object-cover opacity-60">
+                        <span class="absolute text-[8px] bg-black/60 px-1 rounded bottom-1 right-1">3840x2160</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Progress Bar (Hidden initially) -->
+            <div id="export-progress" class="hidden px-5 pb-2">
+                <div class="flex justify-between text-[10px] text-brand-muted mb-1"><span id="export-status">Encoding audio...</span><span><span id="export-pct">0</span>%</span></div>
+                <div class="h-1.5 w-full bg-black rounded-full overflow-hidden border border-white/10"><div id="export-bar" class="h-full bg-brand-blue w-0 transition-all duration-200"></div></div>
+            </div>
+            <div class="px-5 py-4 border-t border-white/5 bg-black/40 flex justify-end gap-3">
+                <button class="px-4 py-1.5 rounded text-xs font-medium text-brand-muted hover:bg-white/5 hover:text-white transition" onclick="closeExport()">Cancel</button>
+                <button class="px-6 py-1.5 rounded text-xs font-bold bg-brand-blue hover:bg-blue-500 text-white transition shadow-[0_0_15px_rgba(10,132,255,0.4)]" onclick="startExport()" id="export-btn">Export Video</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="fixed bottom-10 right-4 flex flex-col gap-2 z-[9999] pointer-events-none"></div>
+
+    <script>
+        lucide.createIcons();
+
+        // --- GLOBAL STATE ---
+        const state = {
+            panX: -4500, panY: -4800, zoom: 1,
+            isPanning: false, startX: 0, startY: 0,
+            nodes: [], connections: [],
+            playheadX: 284, isPlaying: false,
+            safeMargins: false,
+            // Wiring State
+            isWiring: false, wireStartNode: null, wireStartPort: null
+        };
+
+        let contextX = 0, contextY = 0; // For spawning nodes via menu
+
+        // --- COMPOSITING LOGIC ENGINE ---
+        // Rules defining what can connect to what based on professional NLE/VFX workflows
+        const nodeRules = {
+            'media': { allowed: ['fx', 'transition', 'color', 'media'], desc: 'A-Roll/B-Roll' },
+            'text': { allowed: ['fx', 'transition', 'color'], desc: 'Typography' },
+            'fx': { allowed: ['fx', 'transition', 'color'], desc: 'Visual Effects' },
+            'color': { allowed: ['fx', 'transition'], desc: 'Color Grading' },
+            'audio': { allowed: ['audio_fx', 'media'], desc: 'SFX / Score' },
+            '3d': { allowed: ['media', 'text', 'solid'], desc: '3D Camera/Light' },
+            'null': { allowed: ['media', 'text', '3d', 'solid', 'null'], desc: 'Null Controller' },
+            'solid': { allowed: ['fx', 'transition', 'color'], desc: 'Solid Layer' },
+            'transition': { allowed: ['media', 'text'], desc: 'Transition' }
+        };
+
+        function getNodeColor(type) {
+            switch(type) {
+                case 'media': return '#0A84FF'; // Blue
+                case 'text': return '#FF9F1C'; // Orange
+                case 'fx': return '#BF5AF2'; // Purple
+                case 'color': return '#FF375F'; // Pink/Red
+                case '3d': return '#32ADE6'; // Cyan
+                case 'null': return '#8E8E93'; // Gray
+                case 'audio': return '#28BC4E'; // Green
+                case 'solid': return '#E5E5EA'; // White-ish
+                case 'transition': return '#FFD60A'; // Yellow
+                default: return '#ffffff';
+            }
+        }
+
+        function validateConnection(sourceType, targetType) {
+            return nodeRules[sourceType] && nodeRules[sourceType].allowed.includes(targetType);
+        }
+
+        function getConnectionErrorMessage(sourceType, targetType) {
+            if (sourceType === 'audio' && ['fx', 'color', '3d', 'solid'].includes(targetType)) {
+                return "Audio layers cannot receive visual effects or 3D transforms.";
+            }
+            if (['fx', 'color'].includes(sourceType) && ['null', 'audio'].includes(targetType)) {
+                return "Visual effects cannot be applied to Null objects or Audio tracks.";
+            }
+            if (sourceType === '3d' && ['fx', 'audio', 'color'].includes(targetType)) {
+                return "Cameras and Lights control 3D space. They do not accept 2D filters.";
+            }
+            if (targetType === 'null' && sourceType !== 'null') {
+                return "Nulls are controllers (Parents). You link layers TO Nulls, not the other way around.";
+            }
+            return `Cannot route ${nodeRules[sourceType]?.desc || sourceType} into ${nodeRules[targetType]?.desc || targetType}. Invalid compositing flow.`;
+        }
+
+        const els = {
+            viewport: document.getElementById('canvas-viewport'),
+            content: document.getElementById('canvas-content'),
+            svgLayer: document.getElementById('completed-wires'),
+            playhead: document.getElementById('playhead'),
+            timecode: document.getElementById('main-timecode'),
+            playIcon: document.getElementById('play-icon'),
+            previewWindow: document.getElementById('preview-monitor'),
+            previewHeader: document.getElementById('preview-header')
+        };
+
+        const canvasMenu = document.getElementById('canvas-context-menu');
+        const nodeMenu = document.getElementById('node-context-menu');
+
+        function hideContextMenus() {
+            canvasMenu.style.display = 'none';
+            nodeMenu.style.display = 'none';
+        }
+
+        document.addEventListener('click', hideContextMenus);
+
+        els.viewport.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            hideContextMenus();
+            
+            const targetNode = e.target.closest('.workflow-node');
+            
+            // Calculate coordinates for node spawning factoring in pan/zoom
+            const rect = els.viewport.getBoundingClientRect();
+            contextX = (e.clientX - rect.left - state.panX) / state.zoom;
+            contextY = (e.clientY - rect.top - state.panY) / state.zoom;
+
+            if (targetNode) {
+                nodeMenu.style.left = `${e.clientX}px`;
+                nodeMenu.style.top = `${e.clientY}px`;
+                nodeMenu.style.display = 'block';
+            } else {
+                canvasMenu.style.left = `${e.clientX}px`;
+                canvasMenu.style.top = `${e.clientY}px`;
+                canvasMenu.style.display = 'block';
+            }
+        });
+
+        function updateMinimap() {
+            const mapContent = document.getElementById('minimap-content');
+            const mapViewport = document.getElementById('minimap-viewport');
+            
+            // Assuming canvas is 10000x10000, minimap is 160x100
+            const scaleX = 160 / 10000;
+            const scaleY = 100 / 10000;
+
+            // Sync nodes to minimap (debounced in real app, simplified here)
+            mapContent.innerHTML = '';
+            document.querySelectorAll('.workflow-node').forEach(node => {
+                const x = parseFloat(node.style.left);
+                const y = parseFloat(node.style.top);
+                const dot = document.createElement('div');
+                dot.className = 'minimap-node';
+                dot.style.left = `${x * scaleX}px`;
+                dot.style.top = `${y * scaleY}px`;
+                dot.style.width = '4px'; dot.style.height = '4px';
+                if(node.dataset.type === 'text') dot.style.background = '#FF9F1C';
+                if(node.dataset.type === '3d') dot.style.background = '#28BC4E';
+                mapContent.appendChild(dot);
+            });
+
+            // Update viewport box
+            const viewW = els.viewport.clientWidth / state.zoom;
+            const viewH = els.viewport.clientHeight / state.zoom;
+            
+            mapViewport.style.left = `${-state.panX * scaleX}px`;
+            mapViewport.style.top = `${-state.panY * scaleY}px`;
+            mapViewport.style.width = `${viewW * scaleX}px`;
+            mapViewport.style.height = `${viewH * scaleY}px`;
+        }
+
+        // --- PREVIEW WINDOW DRAGGING ---
+        let prevDragging = false, prevStartX = 0, prevStartY = 0, prevInitX = 0, prevInitY = 0;
+        els.previewHeader.addEventListener('pointerdown', (e) => {
+            if(e.button !== 0) return;
+            prevDragging = true;
+            els.previewHeader.setPointerCapture(e.pointerId);
+            prevStartX = e.clientX; prevStartY = e.clientY;
+            
+            // Get current transform or absolute pos
+            const rect = els.previewWindow.getBoundingClientRect();
+            const parentRect = els.viewport.getBoundingClientRect();
+            prevInitX = rect.left - parentRect.left;
+            prevInitY = rect.top - parentRect.top;
+            
+            els.previewWindow.style.right = 'auto'; // Disable right anchoring
+            e.stopPropagation();
+        });
+        els.previewHeader.addEventListener('pointermove', (e) => {
+            if(!prevDragging) return;
+            const dx = e.clientX - prevStartX;
+            const dy = e.clientY - prevStartY;
+            els.previewWindow.style.left = `${prevInitX + dx}px`;
+            els.previewWindow.style.top = `${prevInitY + dy}px`;
+        });
+        const stopPrevDrag = (e) => { 
+            if(!prevDragging) return;
+            prevDragging = false; 
+            els.previewHeader.releasePointerCapture(e.pointerId); 
+        };
+        els.previewHeader.addEventListener('pointerup', stopPrevDrag);
+
+        // --- CANVAS PANNING & ZOOM ---
+        function updateTransform() {
+            els.content.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+            els.svgLayer.parentElement.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+        }
+
+        els.viewport.addEventListener('pointerdown', (e) => {
+            // Ignore if clicking UI elements over canvas
+            if(e.target.closest('.glass-panel') || e.target.closest('.workflow-node') || e.target.closest('.wire-path') || e.target.closest('.port-container')) return;
+            
+            if(e.button === 1 || e.button === 0) {
+                state.isPanning = true;
+                els.viewport.setPointerCapture(e.pointerId);
+                state.startX = e.clientX - state.panX;
+                state.startY = e.clientY - state.panY;
+                els.viewport.style.cursor = 'grabbing';
+            }
+        });
+
+        els.viewport.addEventListener('pointermove', (e) => {
+            if(state.isPanning) {
+                state.panX = e.clientX - state.startX;
+                state.panY = e.clientY - state.startY;
+                updateTransform();
+                updateMinimap();
+            }
+
+            if(state.isWiring) {
+                const activeWire = document.getElementById('active-drag-wire');
+                const startCoords = getPortCoords(state.wireStartPort);
+                const contentRect = els.content.getBoundingClientRect();
+                const endX = (e.clientX - contentRect.left) / state.zoom;
+                const endY = (e.clientY - contentRect.top) / state.zoom;
+                
+                const ctrlX = (startCoords.x + endX) / 2;
+                activeWire.setAttribute('d', `M ${startCoords.x} ${startCoords.y} C ${ctrlX} ${startCoords.y}, ${ctrlX} ${endY}, ${endX} ${endY}`);
+
+                // Real-time Logic Validation & Glow Feedback
+                let isHoveringPort = false;
+                const dropTarget = document.elementFromPoint(e.clientX, e.clientY);
+                
+                if(dropTarget) {
+                    const portIn = dropTarget.closest('.port-container.in');
+                    if(portIn) {
+                        const targetNode = portIn.closest('.workflow-node');
+                        if(targetNode && targetNode.id !== state.wireStartNode) {
+                            isHoveringPort = true;
+                            const sourceNode = document.getElementById(state.wireStartNode);
+                            const sourceType = sourceNode.dataset.type;
+                            const targetType = targetNode.dataset.type;
+                            
+                            if(validateConnection(sourceType, targetType)) {
+                                // Valid Connection: Glow in source node color
+                                const color = getNodeColor(sourceType);
+                                activeWire.style.stroke = color;
+                                activeWire.style.filter = `drop-shadow(0 0 12px ${color})`;
+                            } else {
+                                // Invalid Connection: Glow Bright Red
+                                activeWire.style.stroke = '#FF453A';
+                                activeWire.style.filter = `drop-shadow(0 0 15px rgba(255, 69, 58, 1))`;
+                            }
+                        }
+                    }
+                }
+
+                // Default dragging color if not hovering over a target port
+                if(!isHoveringPort) {
+                    activeWire.style.stroke = '#FF9F1C'; 
+                    activeWire.style.filter = `drop-shadow(0 0 8px rgba(255, 159, 28, 0.8))`;
+                }
+            }
+        });
+
+        const stopPan = (e) => {
+            if(state.isPanning) {
+                state.isPanning = false;
+                els.viewport.releasePointerCapture(e.pointerId);
+                els.viewport.style.cursor = 'grab';
+            }
+            if(state.isWiring) {
+                state.isWiring = false;
+                const activeWire = document.getElementById('active-drag-wire');
+                activeWire.classList.add('hidden');
+                
+                // Drop port detection & Logic Enforcer
+                const dropTarget = document.elementFromPoint(e.clientX, e.clientY);
+                if(dropTarget) {
+                    const portIn = dropTarget.closest('.port-container.in');
+                    if(portIn) {
+                        const targetNodeId = portIn.closest('.workflow-node').id;
+                        if(targetNodeId && targetNodeId !== state.wireStartNode) {
+                            
+                            const sourceNode = document.getElementById(state.wireStartNode);
+                            const targetNode = document.getElementById(targetNodeId);
+                            const sourceType = sourceNode.dataset.type;
+                            const targetType = targetNode.dataset.type;
+
+                            if(validateConnection(sourceType, targetType)) {
+                                // Check for duplicates
+                                const exists = state.connections.some(c => c.from === state.wireStartNode && c.to === targetNodeId);
+                                if(!exists) {
+                                    state.connections.push({from: state.wireStartNode, to: targetNodeId});
+                                    drawConnections();
+                                    showToast("Nodes successfully linked.");
+                                }
+                            } else {
+                                // Block connection and educate the user
+                                const errorMsg = getConnectionErrorMessage(sourceType, targetType);
+                                showToast(`Connection Failed: ${errorMsg}`);
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        els.viewport.addEventListener('pointerup', stopPan);
+
+        els.viewport.addEventListener('wheel', (e) => {
+            if(e.ctrlKey || e.metaKey) {
+                e.preventDefault();
+                const zoomIntensity = 0.05;
+                const delta = e.deltaY > 0 ? -zoomIntensity : zoomIntensity;
+                const newZoom = Math.min(Math.max(0.2, state.zoom + delta), 2);
+                
+                const rect = els.viewport.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+                
+                state.panX = mouseX - (mouseX - state.panX) * (newZoom / state.zoom);
+                state.panY = mouseY - (mouseY - state.panY) * (newZoom / state.zoom);
+                state.zoom = newZoom;
+                updateTransform();
+                updateMinimap();
+            }
+        }, { passive: false });
+
+        // --- NODE & WIRING SYSTEM ---
+        function getPortCoords(portEl) {
+            const portRect = portEl.getBoundingClientRect();
+            const contentRect = els.content.getBoundingClientRect();
+            return {
+                x: (portRect.left + portRect.width / 2 - contentRect.left) / state.zoom,
+                y: (portRect.top + portRect.height / 2 - contentRect.top) / state.zoom
+            };
+        }
+
+        function drawConnections() {
+            const svgGroup = document.getElementById('completed-wires');
+            svgGroup.innerHTML = ''; // clear
+            
+            state.connections.forEach((conn, index) => {
+                const nodeFrom = document.getElementById(conn.from);
+                const nodeTo = document.getElementById(conn.to);
+                
+                if(nodeFrom && nodeTo) {
+                    const portOut = nodeFrom.querySelector('.port-container.out');
+                    const portIn = nodeTo.querySelector('.port-container.in');
+                    
+                    if(portOut && portIn) {
+                        const start = getPortCoords(portOut);
+                        const end = getPortCoords(portIn);
+                        const ctrlX = (start.x + end.x) / 2;
+                        
+                        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        path.setAttribute('d', `M ${start.x} ${start.y} C ${ctrlX} ${start.y}, ${ctrlX} ${end.y}, ${end.x} ${end.y}`);
+                        path.setAttribute('class', 'wire-path connected');
+                        
+                        // Pick color based on source node type
+                        const type = nodeFrom.dataset.type;
+                        const color = getNodeColor(type);
+                        
+                        path.style.stroke = color;
+                        path.style.filter = `drop-shadow(0 0 8px ${color})`;
+                        
+                        // Double click to disconnect
+                        path.addEventListener('dblclick', (e) => {
+                            state.connections.splice(index, 1);
+                            drawConnections();
+                            showToast("Connection severed");
+                            e.stopPropagation();
+                        });
+                        
+                        svgGroup.appendChild(path);
+                    }
+                }
+            });
+        }
+
+        function spawnMockNode(type, x, y, title) {
+            const nodeId = 'node_' + Date.now() + Math.floor(Math.random() * 1000);
+            const node = document.createElement('div');
+            node.className = 'workflow-node';
+            node.id = nodeId;
+            node.dataset.type = type;
+            node.style.left = `${x}px`; node.style.top = `${y}px`;
+            
+            let colorClass = 'white';
+            let icon = 'box';
+            
+            switch(type) {
+                case 'media': colorClass = 'brand-blue'; icon = 'video'; break;
+                case 'text': colorClass = 'brand-orange'; icon = 'type'; break;
+                case '3d': colorClass = 'cyan-400'; icon = 'camera'; node.style.borderColor = '#32ADE6'; break;
+                case 'fx': colorClass = 'purple-400'; icon = 'wand-2'; node.style.borderColor = '#BF5AF2'; break;
+                case 'color': colorClass = 'rose-500'; icon = 'palette'; node.style.borderColor = '#FF375F'; break;
+                case 'audio': colorClass = 'brand-green'; icon = 'music'; break;
+                case 'null': colorClass = 'gray-400'; icon = 'target'; break;
+            }
+            
+            node.innerHTML = `
+                <div class="node-header border-b border-white/5">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="${icon}" class="w-3 h-3 text-${colorClass}"></i>
+                        <span class="text-[10px] font-bold text-white uppercase">${title}</span>
+                    </div>
+                </div>
+                <div class="p-3 text-[10px] text-brand-muted pointer-events-none">
+                    Properties mapped to panel.
+                </div>
+                <div class="port-container in" style="top: 50%;"><div class="node-port border-${colorClass} text-${colorClass}"></div></div>
+                <div class="port-container out" style="top: 50%;"><div class="node-port border-${colorClass} text-${colorClass}"></div></div>
+            `;
+            
+            // Selection logic
+            node.addEventListener('pointerdown', (e) => {
+                if(!e.target.closest('.port-container')) {
+                    document.querySelectorAll('.workflow-node').forEach(n => n.classList.remove('selected'));
+                    node.classList.add('selected');
+                }
+            });
+
+            // Node Dragging Logic
+            const header = node.querySelector('.node-header');
+            let isDraggingNode = false, nodeStartX = 0, nodeStartY = 0, initLeft = 0, initTop = 0;
+            
+            header.addEventListener('pointerdown', (e) => {
+                isDraggingNode = true;
+                header.setPointerCapture(e.pointerId);
+                nodeStartX = e.clientX; nodeStartY = e.clientY;
+                initLeft = parseFloat(node.style.left) || 0; 
+                initTop = parseFloat(node.style.top) || 0;
+                node.classList.add('dragging');
+                e.stopPropagation();
+            });
+
+            header.addEventListener('pointermove', (e) => {
+                if(!isDraggingNode) return;
+                const dx = (e.clientX - nodeStartX) / state.zoom;
+                const dy = (e.clientY - nodeStartY) / state.zoom;
+                node.style.left = `${initLeft + dx}px`;
+                node.style.top = `${initTop + dy}px`;
+                drawConnections();
+                updateMinimap();
+            });
+
+            const stopNodeDrag = (e) => {
+                if(isDraggingNode) {
+                    isDraggingNode = false;
+                    header.releasePointerCapture(e.pointerId);
+                    node.classList.remove('dragging');
+                }
+            };
+            header.addEventListener('pointerup', stopNodeDrag);
+            header.addEventListener('pointercancel', stopNodeDrag);
+
+            // Wiring Logic
+            const portOut = node.querySelector('.port-container.out');
+            portOut.addEventListener('pointerdown', (e) => {
+                state.isWiring = true;
+                state.wireStartNode = nodeId;
+                state.wireStartPort = portOut;
+                
+                const activeWire = document.getElementById('active-drag-wire');
+                activeWire.classList.remove('hidden');
+                
+                // Initialize start position immediately
+                const startCoords = getPortCoords(portOut);
+                activeWire.setAttribute('d', `M ${startCoords.x} ${startCoords.y} L ${startCoords.x} ${startCoords.y}`);
+                
+                e.stopPropagation();
+            });
+
+            els.content.appendChild(node);
+            lucide.createIcons();
+            updateMinimap();
+            
+            return nodeId;
+        }
+        
+        // Spawn some initial nodes for the look
+        setTimeout(() => {
+            updateTransform();
+            // Clear existing mock DOM nodes
+            els.content.innerHTML = '';
+            
+            const n1 = spawnMockNode('media', 4500, 4850, "A-Roll Interview");
+            const n2 = spawnMockNode('color', 4850, 4800, "Lumetri Grade");
+            const n3 = spawnMockNode('fx', 5200, 4850, "Gaussian Blur");
+            const n4 = spawnMockNode('audio', 4500, 5000, "Dialogue Mic 1");
+            const n5 = spawnMockNode('null', 4850, 4600, "Transform Controller");
+            
+            // Connect them automatically
+            state.connections.push({from: n1, to: n2});
+            state.connections.push({from: n2, to: n3});
+            state.connections.push({from: n5, to: n1});
+            
+            setTimeout(() => { drawConnections(); }, 50); // Small delay to ensure DOM layout
+            lucide.createIcons();
+        }, 100);
+
+        // --- TIMELINE PLAYHEAD SCRUBBING ---
+        let isScrubbing = false;
+        els.playhead.querySelector('.playhead-cap').addEventListener('pointerdown', (e) => {
+            isScrubbing = true;
+            document.body.style.cursor = 'ew-resize';
+        });
+        document.addEventListener('pointermove', (e) => {
+            if(!isScrubbing) return;
+            const timelineRect = document.getElementById('timeline-area').getBoundingClientRect();
+            // Account for track header width (80px)
+            let newX = e.clientX - timelineRect.left;
+            newX = Math.max(0, Math.min(newX, 2000)); // clamp to timeline width
+            state.playheadX = newX;
+            updatePlayheadUI();
+        });
+        document.addEventListener('pointerup', () => {
+            if(isScrubbing) { isScrubbing = false; document.body.style.cursor = ''; }
+        });
+
+        // Clicking ruler jumps playhead
+        document.getElementById('timeline-ruler').addEventListener('click', (e) => {
+            const timelineRect = document.getElementById('timeline-area').getBoundingClientRect();
+            state.playheadX = Math.max(0, e.clientX - timelineRect.left);
+            updatePlayheadUI();
+        });
+
+        function updatePlayheadUI() {
+            els.playhead.style.left = `${state.playheadX}px`;
+            // Fake timecode calc: 100px = 5 seconds = 120 frames
+            const seconds = (state.playheadX / 100) * 5;
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            const frames = Math.floor((seconds - Math.floor(seconds)) * 24);
+            const tc = `00:${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}:${frames.toString().padStart(2,'0')}`;
+            els.timecode.textContent = tc;
+            document.querySelector('#preview-monitor .text-brand-blue').textContent = tc;
+        }
+
+        // --- PLAYBACK ---
+        let playInterval;
+        function togglePlay() {
+            state.isPlaying = !state.isPlaying;
+            if(state.isPlaying) {
+                els.playIcon.setAttribute('data-lucide', 'pause');
+                playInterval = setInterval(() => {
+                    state.playheadX += 2; // move right
+                    if(state.playheadX > 800) state.playheadX = 0; // loop
+                    updatePlayheadUI();
+                }, 33); // ~30fps
+            } else {
+                els.playIcon.setAttribute('data-lucide', 'play');
+                clearInterval(playInterval);
+            }
+            lucide.createIcons();
+        }
+
+        // --- KEYBOARD SHORTCUTS ---
+        window.addEventListener('keydown', (e) => {
+            if(e.code === 'Space' && e.target.tagName !== 'INPUT') {
+                e.preventDefault();
+                togglePlay();
+            }
+            if(e.code === 'KeyM') {
+                // Drop marker
+                const ruler = document.getElementById('timeline-ruler');
+                const marker = document.createElement('i');
+                marker.setAttribute('data-lucide', 'flag');
+                marker.className = 'w-3 h-3 marker-flag text-brand-blue';
+                marker.style.left = `${state.playheadX}px`;
+                ruler.appendChild(marker);
+                lucide.createIcons();
+                showToast("Marker added at current timecode");
+            }
+        });
+
+        // --- EXPORT MODAL ---
+        function showExport() { document.getElementById('export-modal').style.display = 'flex'; }
+        function closeExport() { document.getElementById('export-modal').style.display = 'none'; document.getElementById('export-progress').classList.add('hidden'); document.getElementById('export-btn').classList.remove('hidden'); }
+        
+        function startExport() {
+            document.getElementById('export-btn').classList.add('hidden');
+            const prog = document.getElementById('export-progress');
+            prog.classList.remove('hidden');
+            
+            const bar = document.getElementById('export-bar');
+            const pct = document.getElementById('export-pct');
+            const stat = document.getElementById('export-status');
+            
+            let val = 0;
+            bar.style.width = '0%';
+            
+            const int = setInterval(() => {
+                val += Math.random() * 5;
+                if(val > 30) stat.textContent = "Encoding video stream...";
+                if(val > 80) stat.textContent = "Multiplexing...";
+                if(val >= 100) {
+                    val = 100;
+                    clearInterval(int);
+                    setTimeout(() => {
+                        closeExport();
+                        showToast("Export completed successfully: AI_Commercial_V1.mp4");
+                    }, 500);
+                }
+                bar.style.width = `${val}%`;
+                pct.textContent = Math.floor(val);
+            }, 100);
+        }
+
+        // --- TOAST SYSTEM ---
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'bg-brand-blue text-white px-4 py-2 rounded-lg shadow-xl text-xs font-medium border border-blue-400/30 transform transition-all translate-y-4 opacity-0 flex items-center gap-2';
+            toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> ${msg}`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            });
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+
+// === FUTURE EDITOR INTERACTION LAYER ===
+const panelMap={scopes:'scopes-panel',effects:'effects-panel',ai:'ai-panel',color:'color-panel',audio:'audio-panel',deliver:'deliver-panel',captions:'captions-overlay'};
+function togglePanel(id){const el=document.getElementById(id);if(!el)return;el.classList.toggle('hidden');}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.close)?.classList.add('hidden')));
+document.getElementById('toggle-ai')?.addEventListener('click',()=>togglePanel('ai-panel'));
+document.getElementById('toggle-scopes')?.addEventListener('click',()=>togglePanel('scopes-panel'));
+document.getElementById('toggle-effects')?.addEventListener('click',()=>togglePanel('effects-panel'));
+document.querySelectorAll('.workspace-tab').forEach(tab=>tab.addEventListener('click',()=>{
+ document.querySelectorAll('.workspace-tab').forEach(t=>t.classList.remove('active'));tab.classList.add('active');
+ const w=tab.dataset.workspace;
+ ['color-panel','audio-panel','deliver-panel'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
+ if(w==='color')togglePanel('color-panel');
+ if(w==='audio')togglePanel('audio-panel');
+ if(w==='deliver')togglePanel('deliver-panel');
+ if(w==='motion')showToast('Motion workspace activated: keyframes, masks and 3D controls ready');
+ if(w==='fusion')showToast('Fusion workspace activated: node compositor ready');
+ if(w==='edit')showToast('Edit workspace activated');
+}));
+document.querySelectorAll('.ai-action').forEach(b=>b.addEventListener('click',()=>{showToast('AI task queued: '+b.textContent.trim());}));
+document.getElementById('ai-run')?.addEventListener('click',()=>showToast('AI analysis started on the active sequence'));
+// Add richer timeline lanes and controls without changing the existing visual system.
+const lanes=document.querySelector('#timeline-area .relative.w-\\[2000px\\]');
+if(lanes){
+ const extra=document.createElement('div');extra.innerHTML=`
+ <div class="track-lane"><div class="tl-clip text" style="left:360px;width:210px;background:rgba(191,90,242,.18);border-color:rgba(191,90,242,.5)"><i data-lucide="captions" class="w-3 h-3 mr-1"></i> CAPTIONS</div></div>
+ <div class="track-lane"><div class="tl-clip audio" style="left:0;width:520px;background:rgba(10,132,255,.12);border-color:rgba(10,132,255,.35)"><i data-lucide="audio-lines" class="w-3 h-3 mr-1"></i> MUSIC / STEM</div></div>`;
+ lanes.appendChild(extra);lucide.createIcons();
+}
+// Add a compact toolbar to the timeline header.
+const tlbar=document.querySelector('#timeline-area')?.parentElement?.previousElementSibling;
+if(tlbar){const tools=document.createElement('div');tools.className='flex items-center gap-1 ml-3';tools.innerHTML='<button class="tool-btn" id="snap-btn">SNAP</button><button class="tool-btn" id="ripple-btn">RIPPLE</button><button class="tool-btn" id="caption-btn"><i data-lucide="captions" class="w-3 h-3"></i></button><button class="tool-btn" id="audio-btn"><i data-lucide="sliders-horizontal" class="w-3 h-3"></i></button>';tlbar.querySelector('.flex.items-center.gap-4')?.appendChild(tools);lucide.createIcons();document.getElementById('snap-btn')?.addEventListener('click',e=>{e.currentTarget.classList.toggle('active');showToast('Timeline snapping toggled')});document.getElementById('ripple-btn')?.addEventListener('click',e=>{e.currentTarget.classList.toggle('active');showToast('Ripple edit toggled')});document.getElementById('caption-btn')?.addEventListener('click',()=>togglePanel('captions-overlay'));document.getElementById('audio-btn')?.addEventListener('click',()=>togglePanel('audio-panel'));}
+// Upgrade selected clip with keyframe lane when clicked.
+document.querySelectorAll('.tl-clip').forEach(c=>c.addEventListener('dblclick',()=>{showToast('Clip opened in Inspector');document.getElementById('properties-content')?.scrollTo({top:0,behavior:'smooth'});}));
+
+
+// Professional application menus
+const menuNames=['File','Edit','Composition','Layer','Effect','Tools','View','Window','Preferences','Help'];
+const menuItems={File:['New Project','Open Project…','Save','Save As…','Import Media…','Export / Deliver','Exit'],Edit:['Undo','Redo','Cut','Copy','Paste','Duplicate','Select All'],Composition:['New Sequence…','Sequence Settings…','Add Track','Render Preview'],Layer:['New Text Layer','New Adjustment Layer','New Camera','New Null','Pre-compose','Enable Motion Blur'],Effect:['Effect Controls','Effects & Presets','Color Grade','Audio Effects'],Tools:['Selection','Razor','Pen / Mask','Text','Shape','Hand','Zoom'],View:['Fit','100%','Safe Margins','Guides','Scopes','Full Screen'],Window:['Project','Source Monitor','Program Monitor','Inspector','Effects','Scopes','Audio Mixer','AI Editor'],Preferences:['Keyboard Shortcuts','Appearance','Media Cache','GPU / AI Engine'],Help:['Keyboard Shortcuts','Documentation','System Diagnostics']};
+const topMenu=document.querySelectorAll('nav:first-of-type > div:first-child > div');
+topMenu.forEach((item,i)=>{item.addEventListener('click',e=>{e.stopPropagation();document.querySelectorAll('.menu-pop').forEach(x=>x.remove());const pop=document.createElement('div');pop.className='menu-pop show';pop.style.left=Math.max(4,item.getBoundingClientRect().left)+'px';pop.innerHTML=menuItems[menuNames[i]].map(x=>`<div class="menu-row"><span>${x}</span><span class="menu-key">›</span></div>`).join('');document.body.appendChild(pop);pop.querySelectorAll('.menu-row').forEach(row=>row.addEventListener('click',()=>{const a=row.firstElementChild.textContent;showToast(a+' selected');if(a.includes('Effects'))togglePanel('effects-panel');if(a.includes('Scopes'))togglePanel('scopes-panel');if(a.includes('Color'))togglePanel('color-panel');if(a.includes('Audio'))togglePanel('audio-panel');if(a.includes('AI'))togglePanel('ai-panel');if(a.includes('Export'))showExport();pop.remove()}));});});
+document.addEventListener('click',()=>document.querySelectorAll('.menu-pop').forEach(x=>x.remove()));
+
+    </script>
+</body>
+</html>

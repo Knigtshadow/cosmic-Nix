@@ -1,0 +1,2337 @@
+{
+  "timestamp": "2026-09-19T21:54:29.261537",
+  "summary": {
+    "passed": 559,
+    "failed": 5,
+    "skipped": 0,
+    "warnings": 0,
+    "performance_metrics": 10
+  },
+  "overall": "FAIL",
+  "tests": {
+    "passed": [
+      {
+        "name": "Demo videos exist",
+        "details": "Found: 4 videos"
+      },
+      {
+        "name": "FFprobe successful",
+        "details": ""
+      },
+      {
+        "name": "Has format info",
+        "details": ""
+      },
+      {
+        "name": "Has video stream",
+        "details": ""
+      },
+      {
+        "name": "Has audio stream",
+        "details": ""
+      },
+      {
+        "name": "Duration > 0",
+        "details": ""
+      },
+      {
+        "name": "Resolution valid",
+        "details": ""
+      },
+      {
+        "name": "Thumbnail generated",
+        "details": "Path: D:\\AI video audit\\Cosmic Nix\\backend\\test_thumb.jpg"
+      },
+      {
+        "name": "Thumbnail size reasonable",
+        "details": ""
+      },
+      {
+        "name": "Clip created in database",
+        "details": "Clip ID: 262"
+      },
+      {
+        "name": "Clip retrieved from database",
+        "details": ""
+      },
+      {
+        "name": "Clip has correct source",
+        "details": ""
+      },
+      {
+        "name": "Clip has duration",
+        "details": ""
+      },
+      {
+        "name": "Project created",
+        "details": "Project ID: 379"
+      },
+      {
+        "name": "Video track created",
+        "details": "Track ID: 108"
+      },
+      {
+        "name": "Audio track created",
+        "details": "Track ID: 109"
+      },
+      {
+        "name": "FX track created",
+        "details": "Track ID: 110"
+      },
+      {
+        "name": "All tracks retrieved",
+        "details": ""
+      },
+      {
+        "name": "Track order correct",
+        "details": ""
+      },
+      {
+        "name": "Clip 1 created",
+        "details": "Start time: 0.0s"
+      },
+      {
+        "name": "Clip 2 created",
+        "details": "Start time: 5.0s"
+      },
+      {
+        "name": "Clip 3 created",
+        "details": "Start time: 10.0s"
+      },
+      {
+        "name": "Clip 4 created",
+        "details": "Start time: 15.0s"
+      },
+      {
+        "name": "Clip 5 created",
+        "details": "Start time: 20.0s"
+      },
+      {
+        "name": "Clips retrieved from track",
+        "details": ""
+      },
+      {
+        "name": "Clips sorted by start_time",
+        "details": ""
+      },
+      {
+        "name": "Clip moved",
+        "details": ""
+      },
+      {
+        "name": "Opacity updated",
+        "details": ""
+      },
+      {
+        "name": "Track volume updated",
+        "details": ""
+      },
+      {
+        "name": "Track muted",
+        "details": ""
+      },
+      {
+        "name": "Markers created",
+        "details": ""
+      },
+      {
+        "name": "Marker 1 correct time",
+        "details": ""
+      },
+      {
+        "name": "Marker 2 correct time",
+        "details": ""
+      },
+      {
+        "name": "Transform has category",
+        "details": ""
+      },
+      {
+        "name": "Transform has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Transform has parameters",
+        "details": ""
+      },
+      {
+        "name": "Transform.anchor_point has name",
+        "details": ""
+      },
+      {
+        "name": "Transform.anchor_point has type",
+        "details": ""
+      },
+      {
+        "name": "Transform.anchor_point has default",
+        "details": ""
+      },
+      {
+        "name": "Transform.position has name",
+        "details": ""
+      },
+      {
+        "name": "Transform.position has type",
+        "details": ""
+      },
+      {
+        "name": "Transform.position has default",
+        "details": ""
+      },
+      {
+        "name": "Transform.scale has name",
+        "details": ""
+      },
+      {
+        "name": "Transform.scale has type",
+        "details": ""
+      },
+      {
+        "name": "Transform.scale has default",
+        "details": ""
+      },
+      {
+        "name": "Transform.rotation has name",
+        "details": ""
+      },
+      {
+        "name": "Transform.rotation has type",
+        "details": ""
+      },
+      {
+        "name": "Transform.rotation has default",
+        "details": ""
+      },
+      {
+        "name": "Transform.opacity has name",
+        "details": ""
+      },
+      {
+        "name": "Transform.opacity has type",
+        "details": ""
+      },
+      {
+        "name": "Transform.opacity has default",
+        "details": ""
+      },
+      {
+        "name": "Transform.skew has name",
+        "details": ""
+      },
+      {
+        "name": "Transform.skew has type",
+        "details": ""
+      },
+      {
+        "name": "Transform.skew has default",
+        "details": ""
+      },
+      {
+        "name": "Transform.skew_axis_angle has name",
+        "details": ""
+      },
+      {
+        "name": "Transform.skew_axis_angle has type",
+        "details": ""
+      },
+      {
+        "name": "Transform.skew_axis_angle has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D has category",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D has parameters",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.anchor_point has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.anchor_point has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.anchor_point has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.position has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.position has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.position has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.scale has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.scale has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.scale has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_x has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_x has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_x has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_y has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_y has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_y has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_z has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_z has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.rotation_z has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.opacity has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.opacity has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.opacity has default",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.orientation has name",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.orientation has type",
+        "details": ""
+      },
+      {
+        "name": "Transform 3D.orientation has default",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin has category",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin has parameters",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.top_left has name",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.top_left has type",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.top_left has default",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.top_right has name",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.top_right has type",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.top_right has default",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.bottom_right has name",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.bottom_right has type",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.bottom_right has default",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.bottom_left has name",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.bottom_left has type",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.bottom_left has default",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.collapse_corner has name",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.collapse_corner has type",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.collapse_corner has default",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.anti_aliasing has name",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.anti_aliasing has type",
+        "details": ""
+      },
+      {
+        "name": "Corner Pin.anti_aliasing has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector has category",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector has parameters",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.exposure has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.exposure has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.exposure has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.contrast has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.contrast has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.contrast has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.brightness has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.brightness has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.brightness has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.saturation has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.saturation has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.saturation has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.vibrance has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.vibrance has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.vibrance has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.temperature has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.temperature has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.temperature has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.tint has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.tint has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.tint has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.hue has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.hue has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.hue has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.shadows has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.shadows has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.shadows has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.midtones has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.midtones has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.midtones has default",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.highlights has name",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.highlights has type",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector.highlights has default",
+        "details": ""
+      },
+      {
+        "name": "Curves has category",
+        "details": ""
+      },
+      {
+        "name": "Curves has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Curves has parameters",
+        "details": ""
+      },
+      {
+        "name": "Curves.rgb_curve has name",
+        "details": ""
+      },
+      {
+        "name": "Curves.rgb_curve has type",
+        "details": ""
+      },
+      {
+        "name": "Curves.rgb_curve has default",
+        "details": ""
+      },
+      {
+        "name": "Curves.red_curve has name",
+        "details": ""
+      },
+      {
+        "name": "Curves.red_curve has type",
+        "details": ""
+      },
+      {
+        "name": "Curves.red_curve has default",
+        "details": ""
+      },
+      {
+        "name": "Curves.green_curve has name",
+        "details": ""
+      },
+      {
+        "name": "Curves.green_curve has type",
+        "details": ""
+      },
+      {
+        "name": "Curves.green_curve has default",
+        "details": ""
+      },
+      {
+        "name": "Curves.blue_curve has name",
+        "details": ""
+      },
+      {
+        "name": "Curves.blue_curve has type",
+        "details": ""
+      },
+      {
+        "name": "Curves.blue_curve has default",
+        "details": ""
+      },
+      {
+        "name": "Curves.luma_curve has name",
+        "details": ""
+      },
+      {
+        "name": "Curves.luma_curve has type",
+        "details": ""
+      },
+      {
+        "name": "Curves.luma_curve has default",
+        "details": ""
+      },
+      {
+        "name": "Levels has category",
+        "details": ""
+      },
+      {
+        "name": "Levels has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Levels has parameters",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_black has name",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_black has type",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_black has default",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_mid has name",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_mid has type",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_mid has default",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_white has name",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_white has type",
+        "details": ""
+      },
+      {
+        "name": "Levels.input_white has default",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_black has name",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_black has type",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_black has default",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_mid has name",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_mid has type",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_mid has default",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_white has name",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_white has type",
+        "details": ""
+      },
+      {
+        "name": "Levels.output_white has default",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation has category",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation has parameters",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.hue has name",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.hue has type",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.hue has default",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.saturation has name",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.saturation has type",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.saturation has default",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.lightness has name",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.lightness has type",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.lightness has default",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.colorize has name",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.colorize has type",
+        "details": ""
+      },
+      {
+        "name": "Hue Saturation.colorize has default",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup has category",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup has parameters",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.lut_file has name",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.lut_file has type",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.lut_file has default",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.intensity has name",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.intensity has type",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.intensity has default",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.mix has name",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.mix has type",
+        "details": ""
+      },
+      {
+        "name": "Color Lookup.mix has default",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur has category",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur has parameters",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_radius has name",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_radius has type",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_radius has default",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_dimensions has name",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_dimensions has type",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_dimensions has default",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_quality has name",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_quality has type",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.blur_quality has default",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.use_euclidean has name",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.use_euclidean has type",
+        "details": ""
+      },
+      {
+        "name": "Gaussian Blur.use_euclidean has default",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur has category",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur has parameters",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.blur_radius has name",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.blur_radius has type",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.blur_radius has default",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.iterations has name",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.iterations has type",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.iterations has default",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.expand_to_alpha has name",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.expand_to_alpha has type",
+        "details": ""
+      },
+      {
+        "name": "Fast Box Blur.expand_to_alpha has default",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur has category",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur has parameters",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.blur_radius has name",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.blur_radius has type",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.blur_radius has default",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.iris_shape has name",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.iris_shape has type",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.iris_shape has default",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.rotation has name",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.rotation has type",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.rotation has default",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.dispersion has name",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.dispersion has type",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.dispersion has default",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.threshold has name",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.threshold has type",
+        "details": ""
+      },
+      {
+        "name": "Camera Lens Blur.threshold has default",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur has category",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur has parameters",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.direction has name",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.direction has type",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.direction has default",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.blur_length has name",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.blur_length has type",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.blur_length has default",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.center has name",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.center has type",
+        "details": ""
+      },
+      {
+        "name": "Directional Blur.center has default",
+        "details": ""
+      },
+      {
+        "name": "Sharpen has category",
+        "details": ""
+      },
+      {
+        "name": "Sharpen has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Sharpen has parameters",
+        "details": ""
+      },
+      {
+        "name": "Sharpen.sharpen_amount has name",
+        "details": ""
+      },
+      {
+        "name": "Sharpen.sharpen_amount has type",
+        "details": ""
+      },
+      {
+        "name": "Sharpen.sharpen_amount has default",
+        "details": ""
+      },
+      {
+        "name": "Sharpen.sharpen_radius has name",
+        "details": ""
+      },
+      {
+        "name": "Sharpen.sharpen_radius has type",
+        "details": ""
+      },
+      {
+        "name": "Sharpen.sharpen_radius has default",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask has category",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask has parameters",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.blur_radius has name",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.blur_radius has type",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.blur_radius has default",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.amount has name",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.amount has type",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.amount has default",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.threshold has name",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.threshold has type",
+        "details": ""
+      },
+      {
+        "name": "Unsharp Mask.threshold has default",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key has category",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key has parameters",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.key_color has name",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.key_color has type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.key_color has default",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.matte_generation has name",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.matte_generation has type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.matte_generation has default",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.matte_cleanup has name",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.matte_cleanup has type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.matte_cleanup has default",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.spill_suppression has name",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.spill_suppression has type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.spill_suppression has default",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.pedestal has name",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.pedestal has type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.pedestal has default",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.highlight_adj has name",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.highlight_adj has type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.highlight_adj has default",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.shadow_adj has name",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.shadow_adj has type",
+        "details": ""
+      },
+      {
+        "name": "Ultra Key.shadow_adj has default",
+        "details": ""
+      },
+      {
+        "name": "Keylight has category",
+        "details": ""
+      },
+      {
+        "name": "Keylight has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Keylight has parameters",
+        "details": ""
+      },
+      {
+        "name": "Keylight.screen_color has name",
+        "details": ""
+      },
+      {
+        "name": "Keylight.screen_color has type",
+        "details": ""
+      },
+      {
+        "name": "Keylight.screen_color has default",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_black has name",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_black has type",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_black has default",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_white has name",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_white has type",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_white has default",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_gain has name",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_gain has type",
+        "details": ""
+      },
+      {
+        "name": "Keylight.clip_gain has default",
+        "details": ""
+      },
+      {
+        "name": "Keylight.spatial_quality has name",
+        "details": ""
+      },
+      {
+        "name": "Keylight.spatial_quality has type",
+        "details": ""
+      },
+      {
+        "name": "Keylight.spatial_quality has default",
+        "details": ""
+      },
+      {
+        "name": "Keylight.foreground_correct has name",
+        "details": ""
+      },
+      {
+        "name": "Keylight.foreground_correct has type",
+        "details": ""
+      },
+      {
+        "name": "Keylight.foreground_correct has default",
+        "details": ""
+      },
+      {
+        "name": "Color Key has category",
+        "details": ""
+      },
+      {
+        "name": "Color Key has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Color Key has parameters",
+        "details": ""
+      },
+      {
+        "name": "Color Key.key_color has name",
+        "details": ""
+      },
+      {
+        "name": "Color Key.key_color has type",
+        "details": ""
+      },
+      {
+        "name": "Color Key.key_color has default",
+        "details": ""
+      },
+      {
+        "name": "Color Key.tolerance has name",
+        "details": ""
+      },
+      {
+        "name": "Color Key.tolerance has type",
+        "details": ""
+      },
+      {
+        "name": "Color Key.tolerance has default",
+        "details": ""
+      },
+      {
+        "name": "Color Key.edge_thickness has name",
+        "details": ""
+      },
+      {
+        "name": "Color Key.edge_thickness has type",
+        "details": ""
+      },
+      {
+        "name": "Color Key.edge_thickness has default",
+        "details": ""
+      },
+      {
+        "name": "Color Key.edge_softness has name",
+        "details": ""
+      },
+      {
+        "name": "Color Key.edge_softness has type",
+        "details": ""
+      },
+      {
+        "name": "Color Key.edge_softness has default",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion has category",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion has parameters",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.principal_point_x has name",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.principal_point_x has type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.principal_point_x has default",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.principal_point_y has name",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.principal_point_y has type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.principal_point_y has default",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.scale has name",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.scale has type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.scale has default",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.curvature has name",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.curvature has type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.curvature has default",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.barrel_amount has name",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.barrel_amount has type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.barrel_amount has default",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.vignette_amount has name",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.vignette_amount has type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.vignette_amount has default",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.chromatic_aberration has name",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.chromatic_aberration has type",
+        "details": ""
+      },
+      {
+        "name": "Lens Distortion.chromatic_aberration has default",
+        "details": ""
+      },
+      {
+        "name": "Spherize has category",
+        "details": ""
+      },
+      {
+        "name": "Spherize has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Spherize has parameters",
+        "details": ""
+      },
+      {
+        "name": "Spherize.sphere_radius has name",
+        "details": ""
+      },
+      {
+        "name": "Spherize.sphere_radius has type",
+        "details": ""
+      },
+      {
+        "name": "Spherize.sphere_radius has default",
+        "details": ""
+      },
+      {
+        "name": "Spherize.sphere_location has name",
+        "details": ""
+      },
+      {
+        "name": "Spherize.sphere_location has type",
+        "details": ""
+      },
+      {
+        "name": "Spherize.sphere_location has default",
+        "details": ""
+      },
+      {
+        "name": "Spherize.amount has name",
+        "details": ""
+      },
+      {
+        "name": "Spherize.amount has type",
+        "details": ""
+      },
+      {
+        "name": "Spherize.amount has default",
+        "details": ""
+      },
+      {
+        "name": "Twirl has category",
+        "details": ""
+      },
+      {
+        "name": "Twirl has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Twirl has parameters",
+        "details": ""
+      },
+      {
+        "name": "Twirl.center has name",
+        "details": ""
+      },
+      {
+        "name": "Twirl.center has type",
+        "details": ""
+      },
+      {
+        "name": "Twirl.center has default",
+        "details": ""
+      },
+      {
+        "name": "Twirl.radius has name",
+        "details": ""
+      },
+      {
+        "name": "Twirl.radius has type",
+        "details": ""
+      },
+      {
+        "name": "Twirl.radius has default",
+        "details": ""
+      },
+      {
+        "name": "Twirl.angle has name",
+        "details": ""
+      },
+      {
+        "name": "Twirl.angle has type",
+        "details": ""
+      },
+      {
+        "name": "Twirl.angle has default",
+        "details": ""
+      },
+      {
+        "name": "Posterize has category",
+        "details": ""
+      },
+      {
+        "name": "Posterize has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Posterize has parameters",
+        "details": ""
+      },
+      {
+        "name": "Posterize.levels has name",
+        "details": ""
+      },
+      {
+        "name": "Posterize.levels has type",
+        "details": ""
+      },
+      {
+        "name": "Posterize.levels has default",
+        "details": ""
+      },
+      {
+        "name": "Pixelate has category",
+        "details": ""
+      },
+      {
+        "name": "Pixelate has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Pixelate has parameters",
+        "details": ""
+      },
+      {
+        "name": "Pixelate.cell_size has name",
+        "details": ""
+      },
+      {
+        "name": "Pixelate.cell_size has type",
+        "details": ""
+      },
+      {
+        "name": "Pixelate.cell_size has default",
+        "details": ""
+      },
+      {
+        "name": "Pixelate.use_alpha has name",
+        "details": ""
+      },
+      {
+        "name": "Pixelate.use_alpha has type",
+        "details": ""
+      },
+      {
+        "name": "Pixelate.use_alpha has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise has category",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise has parameters",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.fractal_type has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.fractal_type has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.fractal_type has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.noise_type has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.noise_type has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.noise_type has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.contrast has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.contrast has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.contrast has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.brightness has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.brightness has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.brightness has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.hue has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.hue has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.hue has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.saturation has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.saturation has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.saturation has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.evolution has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.evolution has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.evolution has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.complexity has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.complexity has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.complexity has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.noise_size has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.noise_size has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.noise_size has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.offset has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.offset has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.offset has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.rotation has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.rotation has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.rotation has default",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.use_gpu has name",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.use_gpu has type",
+        "details": ""
+      },
+      {
+        "name": "Fractal Noise.use_gpu has default",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow has category",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow has parameters",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_darkness has name",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_darkness has type",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_darkness has default",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_distance has name",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_distance has type",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_distance has default",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_direction has name",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_direction has type",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_direction has default",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.softness has name",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.softness has type",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.softness has default",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_color has name",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_color has type",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.shadow_color has default",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.use_comp_rgb has name",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.use_comp_rgb has type",
+        "details": ""
+      },
+      {
+        "name": "Drop Shadow.use_comp_rgb has default",
+        "details": ""
+      },
+      {
+        "name": "Set Matte has category",
+        "details": ""
+      },
+      {
+        "name": "Set Matte has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Set Matte has parameters",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.take_matte_from has name",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.take_matte_from has type",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.take_matte_from has default",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.matte_mode has name",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.matte_mode has type",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.matte_mode has default",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.invert has name",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.invert has type",
+        "details": ""
+      },
+      {
+        "name": "Set Matte.invert has default",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges has category",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges has parameters",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.border has name",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.border has type",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.border has default",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.offset has name",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.offset has type",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.offset has default",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.scale has name",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.scale has type",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.scale has default",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.noise has name",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.noise has type",
+        "details": ""
+      },
+      {
+        "name": "Roughen Edges.noise has default",
+        "details": ""
+      },
+      {
+        "name": "Fill has category",
+        "details": ""
+      },
+      {
+        "name": "Fill has transform_type",
+        "details": ""
+      },
+      {
+        "name": "Fill has parameters",
+        "details": ""
+      },
+      {
+        "name": "Fill.color has name",
+        "details": ""
+      },
+      {
+        "name": "Fill.color has type",
+        "details": ""
+      },
+      {
+        "name": "Fill.color has default",
+        "details": ""
+      },
+      {
+        "name": "Fill.mode has name",
+        "details": ""
+      },
+      {
+        "name": "Fill.mode has type",
+        "details": ""
+      },
+      {
+        "name": "Fill.mode has default",
+        "details": ""
+      },
+      {
+        "name": "Transform effect created",
+        "details": ""
+      },
+      {
+        "name": "Transform effect has correct position",
+        "details": ""
+      },
+      {
+        "name": "Transform effect has correct rotation",
+        "details": ""
+      },
+      {
+        "name": "Color Corrector effect created",
+        "details": ""
+      },
+      {
+        "name": "CC effect has exposure",
+        "details": ""
+      },
+      {
+        "name": "CC effect has contrast",
+        "details": ""
+      },
+      {
+        "name": "Multiple effects on clip",
+        "details": ""
+      },
+      {
+        "name": "Effect updated - rotation",
+        "details": ""
+      },
+      {
+        "name": "Effect updated - scale",
+        "details": ""
+      },
+      {
+        "name": "Effect removed",
+        "details": ""
+      },
+      {
+        "name": "Remaining effect is Transform",
+        "details": ""
+      },
+      {
+        "name": "Frame processed",
+        "details": ""
+      },
+      {
+        "name": "Frame is valid numpy array",
+        "details": ""
+      },
+      {
+        "name": "Render capabilities detected",
+        "details": ""
+      },
+      {
+        "name": "JSX generated",
+        "details": ""
+      },
+      {
+        "name": "JSX contains Project creation",
+        "details": ""
+      },
+      {
+        "name": "JSX contains Composition creation",
+        "details": ""
+      },
+      {
+        "name": "JSX contains Project save",
+        "details": ""
+      },
+      {
+        "name": "JSX contains Background color setting",
+        "details": ""
+      },
+      {
+        "name": "JSX contains Duration setting",
+        "details": ""
+      },
+      {
+        "name": "JSX contains FPS comment",
+        "details": ""
+      },
+      {
+        "name": "Timeline JSX generated",
+        "details": ""
+      },
+      {
+        "name": "Timeline JSX has layers",
+        "details": ""
+      },
+      {
+        "name": "Timeline JSX has effects",
+        "details": ""
+      },
+      {
+        "name": "FFmpeg render successful",
+        "details": ""
+      },
+      {
+        "name": "Output size reasonable",
+        "details": ""
+      },
+      {
+        "name": "Default render settings exists",
+        "details": ""
+      },
+      {
+        "name": "Has video_codec",
+        "details": ""
+      },
+      {
+        "name": "Has crf",
+        "details": ""
+      },
+      {
+        "name": "Has hardware_acceleration",
+        "details": ""
+      },
+      {
+        "name": "Hardware acceleration enabled for RTX 5050",
+        "details": ""
+      },
+      {
+        "name": "GPU detected",
+        "details": ""
+      },
+      {
+        "name": "GPU memory",
+        "details": ""
+      },
+      {
+        "name": "CUDA available",
+        "details": ""
+      },
+      {
+        "name": "MFR enabled",
+        "details": ""
+      },
+      {
+        "name": "CPU percent set",
+        "details": ""
+      },
+      {
+        "name": "Disk cache set",
+        "details": ""
+      },
+      {
+        "name": "Max RAM set",
+        "details": ""
+      },
+      {
+        "name": "Project presets available",
+        "details": ""
+      },
+      {
+        "name": "All API calls successful",
+        "details": ""
+      },
+      {
+        "name": "Memory growth reasonable",
+        "details": ""
+      },
+      {
+        "name": "Render test endpoint works",
+        "details": "Status: 200"
+      },
+      {
+        "name": "Foreign keys enabled",
+        "details": ""
+      },
+      {
+        "name": "Correct table count",
+        "details": "Tables: 12"
+      },
+      {
+        "name": "No orphan effects",
+        "details": "Orphan effects: 0"
+      },
+      {
+        "name": "Module server loads",
+        "details": ""
+      },
+      {
+        "name": "Module config loads",
+        "details": ""
+      },
+      {
+        "name": "Module database loads",
+        "details": ""
+      },
+      {
+        "name": "Module effects_engine loads",
+        "details": ""
+      },
+      {
+        "name": "Module render_engine loads",
+        "details": ""
+      },
+      {
+        "name": "Module ml_engine loads",
+        "details": ""
+      },
+      {
+        "name": "GET / returns 200",
+        "details": "Got: 200"
+      },
+      {
+        "name": "GET /api/video/library returns 200",
+        "details": "Got: 200"
+      },
+      {
+        "name": "GET /api/effects/list returns 200",
+        "details": "Got: 200"
+      },
+      {
+        "name": "GET /api/ml/capabilities returns 200",
+        "details": "Got: 200"
+      }
+    ],
+    "failed": [
+      {
+        "name": "Query returned correct count",
+        "details": ""
+      },
+      {
+        "name": "50 tracks created",
+        "details": ""
+      },
+      {
+        "name": "No orphan clips",
+        "details": "Orphan clips: 1"
+      },
+      {
+        "name": "POST /api/project returns 200",
+        "details": "Got: 415"
+      },
+      {
+        "name": "POST /api/render/test returns 200",
+        "details": "Got: 415"
+      }
+    ],
+    "skipped": [],
+    "warnings": [],
+    "performance": [
+      {
+        "name": "FFprobe extraction time",
+        "value": 0.027514219284057617,
+        "unit": "seconds",
+        "threshold": 5.0
+      },
+      {
+        "name": "Thumbnail generation time",
+        "value": 0.04722929000854492,
+        "unit": "seconds",
+        "threshold": 5.0
+      },
+      {
+        "name": "FFmpeg render time (5s video)",
+        "value": 0.20795106887817383,
+        "unit": "seconds",
+        "threshold": null
+      },
+      {
+        "name": "50 project inserts",
+        "value": 0.08660149574279785,
+        "unit": "seconds",
+        "threshold": 2.0
+      },
+      {
+        "name": "50 project queries",
+        "value": 0.0010118484497070312,
+        "unit": "seconds",
+        "threshold": 1.0
+      },
+      {
+        "name": "50 track inserts",
+        "value": 0.08035111427307129,
+        "unit": "seconds",
+        "threshold": 1.0
+      },
+      {
+        "name": "250 clip inserts (50 projects \u00d7 5 clips)",
+        "value": 0.430927038192749,
+        "unit": "seconds",
+        "threshold": 3.0
+      },
+      {
+        "name": "20 API calls (library)",
+        "value": 0.006172895431518555,
+        "unit": "seconds",
+        "threshold": 3.0
+      },
+      {
+        "name": "10 project creations",
+        "value": 0.06932234764099121,
+        "unit": "seconds",
+        "threshold": 2.0
+      },
+      {
+        "name": "Memory growth after 100 projects",
+        "value": 0.0,
+        "unit": "MB",
+        "threshold": 50.0
+      }
+    ]
+  }
+}
