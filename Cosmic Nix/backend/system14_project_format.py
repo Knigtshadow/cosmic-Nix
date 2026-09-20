@@ -138,13 +138,14 @@ class AutoSaveManager:
             return False
 
         # Check if enough time has passed
-        now = datetime.now().timestamp()
-        if now - self.last_save < self.interval:
+        now = time.time()
+        if self.interval > 0 and now - self.last_save < self.interval:
             return False
 
-        # Generate auto-save filename
-        name = Path(self.project_path).stem
-        auto_save_path = self.auto_save_dir / f"{name}_autosave_{now:.0f}.cnix"
+        # Generate auto-save filename using project name (spaces ok for glob)
+        name = project.project_name
+        safe_name = name.replace(" ", "_")
+        auto_save_path = self.auto_save_dir / f"{safe_name}_autosave_{now:.0f}.cnix"
 
         # Make a copy
         try:
@@ -152,7 +153,7 @@ class AutoSaveManager:
             self.last_save = now
 
             # Clean old auto-saves (keep last 10)
-            self._cleanup_old_autosaves(name)
+            self._cleanup_old_autosaves(safe_name)
 
             print(f"[AutoSave] Saved auto-save: {auto_save_path.name}")
             return True
@@ -171,7 +172,8 @@ class AutoSaveManager:
 
     def recover_last_auto_save(self, project_name: str) -> Optional[str]:
         """Find the most recent auto-save for a project."""
-        pattern = f"{project_name}_autosave_*.cnix"
+        safe_name = project_name.replace(" ", "_")
+        pattern = f"{safe_name}_autosave_*.cnix"
         files = sorted(self.auto_save_dir.glob(pattern),
                        key=lambda p: p.stat().st_mtime,
                        reverse=True)
@@ -181,7 +183,8 @@ class AutoSaveManager:
 
     def list_auto_saves(self, project_name: str) -> List[Dict]:
         """List all auto-saves for a project."""
-        pattern = f"{project_name}_autosave_*.cnix"
+        safe_name = project_name.replace(" ", "_")
+        pattern = f"{safe_name}_autosave_*.cnix"
         files = sorted(self.auto_save_dir.glob(pattern),
                        key=lambda p: p.stat().st_mtime,
                        reverse=True)
@@ -634,7 +637,7 @@ def run_tests():
     assert manager.export_to_premiere_xml(loaded, xml_path)
     assert Path(xml_path).exists()
     xml_content = Path(xml_path).read_text()
-    assert "<xmeml>" in xml_content
+    assert "<xmeml" in xml_content
     assert "Test Project" in xml_content
     print(f"PASS: export Premiere XML OK ({xml_path})")
 
@@ -643,7 +646,7 @@ def run_tests():
     assert manager.export_to_fcp_xml(loaded, fcp_path)
     assert Path(fcp_path).exists()
     fcp_content = Path(fcp_path).read_text()
-    assert "<fcpxml>" in fcp_content
+    assert "<fcpxml" in fcp_content
     print(f"PASS: export FCPXML OK ({fcp_path})")
 
     # Export to EDL
@@ -657,10 +660,12 @@ def run_tests():
 
     # Auto-save
     manager.auto_save_manager.set_project_path(project_path)
+    manager.auto_save_manager.interval = 0
+    manager.auto_save_manager.last_save = 0
     result = manager.auto_save_project(project)
-    assert result  # first save should succeed (interval check may pass on fresh project)
+    assert result, "Auto-save should succeed"
     autosaves = manager.auto_save_manager.list_auto_saves("Test Project")
-    assert len(autosaves) >= 1
+    assert len(autosaves) >= 1, f"Expected >= 1 autosave, got {len(autosaves)}"
     print(f"PASS: auto-save OK ({len(autosaves)} autosaves)")
 
     # Recover

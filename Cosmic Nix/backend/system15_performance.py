@@ -6,6 +6,7 @@ memory management, frame caching, and performance monitoring.
 """
 import os
 import json
+import time
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, field
 from pathlib import Path

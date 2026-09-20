@@ -862,11 +862,11 @@ def run_tests():
     print("PASS: zoom to fit OK")
 
     # Scale keyframes
-    ge.scale_keyframes_time([kf_x.id, kf_y.id], scale_factor=0.5, origin_time=0)
+    ge.scale_keyframes_time([kf_x, kf_y], scale_factor=0.5, origin_time=0)
     kfs = ge.get_clip_keyframes(cid)
     assert kfs[0].time == 5  # 10 * 0.5
     assert kfs[1].time == 10  # 20 * 0.5
-    ge.scale_keyframes_value([kf_x.id, kf_y.id], scale_factor=2, origin_value=0)
+    ge.scale_keyframes_value([kf_x, kf_y], scale_factor=2, origin_value=0)
     kfs = ge.get_clip_keyframes(cid)
     assert kfs[0].value == -100  # -50 * 2
     assert kfs[1].value == 300  # 150 * 2
