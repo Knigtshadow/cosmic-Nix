@@ -10,9 +10,9 @@
 
 ## Vision
 
-One application that combines the core workflows of **After Effects** (node-based compositing, keyframes, expressions, effects), **Premiere Pro** (timeline editing, multicam, audio mixing, transitions), and **DaVinci Resolve** (color grading, Fusion compositing, Fairlight audio, delivery). The frontend is `Cosmic Nix.html` — a dark glassmorphic node/timeline UI. The backend is Flask + SQLite + FFmpeg + AE render engine.
+Build a professional After Effects-equivalent compositing and video editing application — **your custom UI**, all core AE functionality, built from scratch on your RTX 5050. The app is a web application (standalone `Cosmic Nix.html` frontend + Flask backend) that runs locally and works without Adobe tools installed (FFmpeg handles codecs/rendering). Adobe After Effects, Premiere Pro, and DaVinci Resolve become **optional render/export backends** — high-quality output options, not requirements.
 
-This plan is organized by **system**, not by phase — each system is self-contained and can be built/verified independently. Systems marked `EXISTING` are already in the codebase.
+The compositor supports both layer-based (timeline) and node-based (graph) workflows, with full keyframe animation, expressions, 13+ blend modes, 3D camera/lighting, shape layers, text animators, masks, and 50+ effects. This is an After Effects/Fusion/Premiere/Resolve hybrid — one application, your design.
 
 ---
 
