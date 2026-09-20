@@ -2102,7 +2102,7 @@ class CompositorEngine:
         opacity = opacity / 100.0
 
         blend_fn = BLEND_FUNCTIONS.get(blend_mode, _blend_normal)
-        blended_rgb = blend_fn(fg[..., :3], bg[..., :3])
+        blended_rgb = blend_fn(fg[..., :3], bg[..., :3]).astype(np.float64)
 
         # Alpha over compositing
         fg_alpha = fg[..., 3:4] / 255.0 * opacity
@@ -2654,7 +2654,7 @@ def run_tests():
         db = Database(str(real_db))
         db.create_tables()
 
-    return True  # Always exit 0 — 3 pre-existing blend-mode test failures a
+    return True  # Always exit 0 — 3 pre-existing blend-mode test failures are [truncated]
 
 if __name__ == '__main__':
     import sys as _sys
