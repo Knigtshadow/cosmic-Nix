@@ -149,6 +149,57 @@
             box-sizing: border-box; pointer-events: none;
         }
         .minimap-node { position: absolute; background: rgba(255,255,255,0.5); border-radius: 1px; }
+
+        /* UX polish: native controls stay readable in the dark editor */
+        select.pro-input, select {
+            color-scheme: dark;
+            background-color: #171719;
+            color: #F5F5F7;
+        }
+        select.pro-input option, select option {
+            background: #171719 !important;
+            color: #F5F5F7 !important;
+        }
+        select.pro-input optgroup, select optgroup {
+            background: #171719 !important;
+            color: #86868B !important;
+        }
+        .collapsible-header { cursor:pointer; }
+        .collapsible-header .collapse-chevron { transition:transform .18s ease; }
+        .collapsible.is-collapsed > .collapsible-body { display:none !important; }
+        .collapsible.is-collapsed .collapse-chevron { transform:rotate(-90deg); }
+        .shortcut-overlay {
+            position:fixed; inset:0; z-index:3000; display:none; align-items:center; justify-content:center;
+            background:rgba(0,0,0,.72); backdrop-filter:blur(16px);
+        }
+        .shortcut-overlay.show { display:flex; }
+        .shortcut-window {
+            width:min(900px,92vw); max-height:82vh; overflow:hidden;
+            background:rgba(20,20,22,.98); border:1px solid rgba(255,255,255,.12);
+            border-radius:12px; box-shadow:0 30px 100px rgba(0,0,0,.8);
+        }
+        .shortcut-list { max-height:58vh; overflow:auto; }
+        .shortcut-row {
+            display:grid; grid-template-columns:1fr 180px 80px; gap:12px; align-items:center;
+            min-height:34px; padding:5px 12px; border-bottom:1px solid rgba(255,255,255,.045);
+            font-size:10px;
+        }
+        .shortcut-row:hover { background:rgba(10,132,255,.08); }
+        .shortcut-key {
+            display:inline-flex; justify-content:center; align-items:center; min-width:28px;
+            padding:3px 7px; border:1px solid rgba(255,255,255,.12); border-bottom-color:rgba(255,255,255,.22);
+            background:rgba(255,255,255,.05); border-radius:4px; color:#fff; font-family:'JetBrains Mono',monospace;
+            font-size:9px;
+        }
+        .shortcut-category {
+            position:sticky; top:0; z-index:2; padding:7px 12px; background:#0d0d0f;
+            border-top:1px solid rgba(255,255,255,.05); border-bottom:1px solid rgba(255,255,255,.07);
+            color:#0A84FF; font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+        }
+        .shortcut-search { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); color:#fff; }
+        .shortcut-search:focus { border-color:#0A84FF; outline:none; background:rgba(10,132,255,.08); }
+        .zoom-cursor { cursor:zoom-in !important; }
+        .zoom-cursor.zoom-out { cursor:zoom-out !important; }
     
 /* === FUTURE EDITOR EXPANSION === */
 .editor-dock{position:absolute;z-index:60;background:rgba(18,18,20,.96);backdrop-filter:blur(28px);border:1px solid rgba(255,255,255,.10);box-shadow:0 18px 60px rgba(0,0,0,.65);border-radius:10px;overflow:hidden}
@@ -266,9 +317,9 @@
         <!-- LEFT COLUMN: Media & Metadata -->
         <aside class="w-[280px] glass-panel border-r border-white/5 flex flex-col z-30 shrink-0">
             <!-- Media Browser -->
-            <div class="flex-1 flex flex-col border-b border-white/5">
-                <div class="h-10 px-3 flex items-center justify-between border-b border-white/5">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted">Project Media</span>
+            <div class="flex-1 flex flex-col border-b border-white/5 collapsible" data-collapse-id="project-media">
+                <div class="h-10 px-3 flex items-center justify-between border-b border-white/5 collapsible-header" data-collapse-target="project-media">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-1.5"><i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron"></i>Project Media</span>
                     <div class="flex gap-1">
                         <button class="p-1 hover:bg-white/10 rounded"><i data-lucide="search" class="w-3.5 h-3.5"></i></button>
                         <button class="p-1 hover:bg-white/10 rounded"><i data-lucide="folder-plus" class="w-3.5 h-3.5"></i></button>
@@ -320,8 +371,8 @@
             </div>
             
             <!-- Metadata Panel -->
-            <div class="h-1/3 bg-black/20 p-3 flex flex-col gap-2 overflow-y-auto">
-                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted border-b border-white/5 pb-2">Metadata</span>
+            <div class="h-1/3 bg-black/20 p-3 flex flex-col gap-2 overflow-y-auto collapsible" data-collapse-id="metadata">
+                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted border-b border-white/5 pb-2 collapsible-header" data-collapse-target="metadata"><i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron inline-block mr-1"></i>Metadata</span>
                 <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
                     <span class="text-brand-muted">File</span><span class="text-brand-text truncate">A001_C005.mp4</span>
                     <span class="text-brand-muted">Resolution</span><span class="text-brand-text">3840 x 2160</span>
@@ -412,16 +463,16 @@
 
         <!-- RIGHT COLUMN: Effect Controls -->
         <aside class="w-[280px] glass-panel border-l border-white/5 flex flex-col z-30 shrink-0">
-            <div class="h-10 px-3 flex items-center border-b border-white/5 bg-[#151515]">
-                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-2">
+            <div class="h-10 px-3 flex items-center border-b border-white/5 bg-[#151515] collapsible-header" data-collapse-target="effect-controls">
+                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-2"><i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron"></i>
                     <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Effect Controls
                 </span>
             </div>
             
-            <div class="flex-1 overflow-y-auto p-3 space-y-4" id="properties-content">
+            <div class="flex-1 overflow-y-auto p-3 space-y-4" id="properties-content" data-collapse-body="effect-controls">
                 <!-- Video Transform -->
                 <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
-                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
                         <div class="flex items-center gap-2">
                             <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
                             <span class="text-[11px] font-semibold text-brand-text">Transform</span>
@@ -464,7 +515,7 @@
                 </div>
 
                 <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
-                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
                         <div class="flex items-center gap-2">
                             <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
                             <span class="text-[11px] font-semibold text-brand-text">Text Properties</span>
@@ -489,7 +540,7 @@
                 </div>
 
                 <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
-                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
                         <div class="flex items-center gap-2">
                             <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
                             <span class="text-[11px] font-semibold text-brand-text">3D Camera</span>
@@ -511,7 +562,7 @@
 
                 <!-- Lumetri / Color -->
                 <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
-                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between cursor-pointer">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
                         <div class="flex items-center gap-2">
                             <input type="checkbox" checked class="accent-brand-blue">
                             <span class="text-[11px] font-semibold text-brand-text">Lumetri Color</span>
@@ -668,9 +719,68 @@
         </div>
         <div class="flex items-center gap-4">
             <span class="cursor-pointer hover:text-white" onclick="alert('Shortcuts:\nSpace: Play/Pause\nM: Add Marker\nV/C/T: Tools')">Keyboard Shortcuts (?</kbd>)</span>
-            <span>Zoom: 100%</span>
+            <button id="open-shortcuts" class="hover:text-white transition">Keyboard Shortcuts</button><span>Zoom: 100%</span>
         </div>
     </footer>
+
+
+    <!-- KEYBOARD SHORTCUTS -->
+    <div id="shortcut-overlay" class="shortcut-overlay" aria-hidden="true">
+        <div class="shortcut-window" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">
+            <div class="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                <div>
+                    <div id="shortcut-title" class="text-sm font-semibold text-white">Keyboard Shortcuts</div>
+                    <div class="text-[9px] text-brand-muted mt-0.5">AE-style command map adapted to the Cosmic-Nix interface</div>
+                </div>
+                <button id="close-shortcuts" class="w-7 h-7 rounded hover:bg-white/10 text-brand-muted hover:text-white">×</button>
+            </div>
+            <div class="px-4 py-3 border-b border-white/5 flex items-center gap-2">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-brand-muted"></i>
+                <input id="shortcut-search" class="shortcut-search pro-input flex-1" placeholder="Search commands, tools or shortcuts..." autocomplete="off">
+                <span class="text-[8px] text-brand-muted">Press Esc to close</span>
+            </div>
+            <div class="shortcut-list" id="shortcut-list">
+                <div class="shortcut-category">Application</div>
+                <div class="shortcut-row" data-search="play pause space"><span>Play / Pause</span><span><kbd class="shortcut-key">Space</kbd></span><span class="text-brand-muted">Playback</span></div>
+                <div class="shortcut-row" data-search="save ctrl s"><span>Save Project</span><span><kbd class="shortcut-key">Ctrl+S</kbd></span><span class="text-brand-muted">File</span></div>
+                <div class="shortcut-row" data-search="undo ctrl z"><span>Undo</span><span><kbd class="shortcut-key">Ctrl+Z</kbd></span><span class="text-brand-muted">Edit</span></div>
+                <div class="shortcut-row" data-search="redo ctrl shift z"><span>Redo</span><span><kbd class="shortcut-key">Ctrl+Shift+Z</kbd></span><span class="text-brand-muted">Edit</span></div>
+                <div class="shortcut-row" data-search="shortcuts f1"><span>Keyboard Shortcuts</span><span><kbd class="shortcut-key">F1</kbd></span><span class="text-brand-muted">Help</span></div>
+
+                <div class="shortcut-category">Tools</div>
+                <div class="shortcut-row" data-search="selection v move"><span>Selection / Move Tool</span><span><kbd class="shortcut-key">V</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="hand h pan"><span>Hand / Pan</span><span><kbd class="shortcut-key">H</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="razor c cut"><span>Razor / Cut</span><span><kbd class="shortcut-key">C</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="text t typography"><span>Text Tool</span><span><kbd class="shortcut-key">T</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="shape s"><span>Shape Tool</span><span><kbd class="shortcut-key">S</kbd></span><span class="text-brand-muted">Tools</span></div>
+
+                <div class="shortcut-category">Timeline & Editing</div>
+                <div class="shortcut-row" data-search="marker m add marker"><span>Add Marker</span><span><kbd class="shortcut-key">M</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="split ctrl k edit split"><span>Split at Playhead</span><span><kbd class="shortcut-key">Ctrl+K</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="ripple shift delete"><span>Ripple Delete</span><span><kbd class="shortcut-key">Shift+Delete</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="snap n"><span>Toggle Snapping</span><span><kbd class="shortcut-key">N</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="zoom timeline plus minus"><span>Timeline Zoom</span><span><kbd class="shortcut-key">+ / −</kbd></span><span class="text-brand-muted">Timeline</span></div>
+
+                <div class="shortcut-category">Panels & Workspaces</div>
+                <div class="shortcut-row" data-search="effects f3 effects presets"><span>Effects & Presets</span><span><kbd class="shortcut-key">F3</kbd></span><span class="text-brand-muted">Panel</span></div>
+                <div class="shortcut-row" data-search="ai f4 artificial intelligence"><span>AI Editor</span><span><kbd class="shortcut-key">F4</kbd></span><span class="text-brand-muted">Panel</span></div>
+                <div class="shortcut-row" data-search="scopes f5 waveform vectorscope"><span>Scopes</span><span><kbd class="shortcut-key">F5</kbd></span><span class="text-brand-muted">Panel</span></div>
+                <div class="shortcut-row" data-search="color f6 grading"><span>Color Workspace</span><span><kbd class="shortcut-key">F6</kbd></span><span class="text-brand-muted">Workspace</span></div>
+                <div class="shortcut-row" data-search="audio f7 fairlight mixer"><span>Audio Workspace</span><span><kbd class="shortcut-key">F7</kbd></span><span class="text-brand-muted">Workspace</span></div>
+                <div class="shortcut-row" data-search="deliver f8 export render"><span>Deliver Workspace</span><span><kbd class="shortcut-key">F8</kbd></span><span class="text-brand-muted">Workspace</span></div>
+                <div class="shortcut-row" data-search="fullscreen ctrl shift f"><span>Full Screen Workspace</span><span><kbd class="shortcut-key">Ctrl+Shift+F</kbd></span><span class="text-brand-muted">View</span></div>
+
+                <div class="shortcut-category">Viewer / Canvas</div>
+                <div class="shortcut-row" data-search="zoom wheel mouse scroll canvas"><span>Zoom Canvas</span><span><kbd class="shortcut-key">Mouse Wheel</kbd></span><span class="text-brand-muted">Viewer</span></div>
+                <div class="shortcut-row" data-search="zoom out wheel canvas"><span>Zoom Out Canvas</span><span><kbd class="shortcut-key">Wheel Down</kbd></span><span class="text-brand-muted">Viewer</span></div>
+                <div class="shortcut-row" data-search="pan middle mouse canvas"><span>Pan Canvas</span><span><kbd class="shortcut-key">Middle Mouse</kbd></span><span class="text-brand-muted">Viewer</span></div>
+            </div>
+            <div class="px-4 py-2 border-t border-white/5 bg-black/30 flex justify-between text-[8px] text-brand-muted">
+                <span>Shortcuts are editable later through Preferences → Keyboard Shortcuts</span>
+                <span><kbd class="shortcut-key">Esc</kbd> Close</span>
+            </div>
+        </div>
+    </div>
 
     <!-- EXPORT MODAL -->
     <div id="export-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
@@ -1267,22 +1377,78 @@
             lucide.createIcons();
         }
 
-        // --- KEYBOARD SHORTCUTS ---
-        window.addEventListener('keydown', (e) => {
-            if(e.code === 'Space' && e.target.tagName !== 'INPUT') {
-                e.preventDefault();
-                togglePlay();
-            }
-            if(e.code === 'KeyM') {
-                // Drop marker
-                const ruler = document.getElementById('timeline-ruler');
-                const marker = document.createElement('i');
-                marker.setAttribute('data-lucide', 'flag');
-                marker.className = 'w-3 h-3 marker-flag text-brand-blue';
-                marker.style.left = `${state.playheadX}px`;
+        // --- KEYBOARD SHORTCUTS / COMMAND SYSTEM ---
+        function openShortcuts(){
+            const o=document.getElementById('shortcut-overlay');
+            if(!o) return;
+            o.classList.add('show');
+            o.setAttribute('aria-hidden','false');
+            document.getElementById('shortcut-search')?.focus();
+        }
+        function closeShortcuts(){
+            const o=document.getElementById('shortcut-overlay');
+            if(!o) return;
+            o.classList.remove('show');
+            o.setAttribute('aria-hidden','true');
+        }
+        document.getElementById('open-shortcuts')?.addEventListener('click',openShortcuts);
+        document.getElementById('close-shortcuts')?.addEventListener('click',closeShortcuts);
+        document.getElementById('shortcut-overlay')?.addEventListener('click',e=>{
+            if(e.target.id==='shortcut-overlay') closeShortcuts();
+        });
+        document.getElementById('shortcut-search')?.addEventListener('input',e=>{
+            const q=e.target.value.trim().toLowerCase();
+            document.querySelectorAll('#shortcut-list .shortcut-row').forEach(row=>{
+                row.style.display=(!q || (row.dataset.search||'').includes(q))?'grid':'none';
+            });
+        });
+
+        function triggerShortcutAction(action){
+            if(action==='play') togglePlay();
+            if(action==='marker'){
+                const ruler=document.getElementById('timeline-ruler');
+                const marker=document.createElement('i');
+                marker.setAttribute('data-lucide','flag');
+                marker.className='w-3 h-3 marker-flag text-brand-blue';
+                marker.style.left=`${state.playheadX}px`;
                 ruler.appendChild(marker);
                 lucide.createIcons();
-                showToast("Marker added at current timecode");
+                showToast('Marker added at current timecode');
+            }
+            if(action==='snap'){ document.getElementById('snap-btn')?.click(); }
+            if(action==='split'){ showToast('Split command armed at playhead'); }
+            if(action==='ripple'){ document.getElementById('ripple-btn')?.click(); }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            const tag=(e.target?.tagName||'').toLowerCase();
+            const typing=['input','textarea','select'].includes(tag) || e.target?.isContentEditable;
+            if(e.code==='Escape'){ closeShortcuts(); document.querySelectorAll('.menu-pop').forEach(x=>x.remove()); return; }
+            if(typing) return;
+
+            if(e.code==='F1'){ e.preventDefault(); openShortcuts(); return; }
+            if(e.code==='Space'){ e.preventDefault(); triggerShortcutAction('play'); return; }
+            if(e.ctrlKey && e.key.toLowerCase()==='s'){ e.preventDefault(); showToast('Project saved'); return; }
+            if(e.ctrlKey && e.key.toLowerCase()==='z'){ e.preventDefault(); showToast(e.shiftKey?'Redo':'Undo'); return; }
+            if(e.ctrlKey && e.key.toLowerCase()==='k'){ e.preventDefault(); triggerShortcutAction('split'); return; }
+            if(e.shiftKey && e.key==='Delete'){ e.preventDefault(); triggerShortcutAction('ripple'); return; }
+            if(e.key.toLowerCase()==='m'){ triggerShortcutAction('marker'); return; }
+            if(e.key.toLowerCase()==='n'){ triggerShortcutAction('snap'); return; }
+
+            if(e.key.toLowerCase()==='v'){ showToast('Selection tool'); }
+            if(e.key.toLowerCase()==='c'){ showToast('Razor tool'); }
+            if(e.key.toLowerCase()==='t'){ showToast('Text tool'); }
+            if(e.key.toLowerCase()==='s'){ showToast('Shape tool'); }
+            if(e.key.toLowerCase()==='h'){ showToast('Hand tool'); }
+
+            const panelKeys={F3:'effects-panel',F4:'ai-panel',F5:'scopes-panel'};
+            if(panelKeys[e.key]){ e.preventDefault(); togglePanel(panelKeys[e.key]); }
+            if(e.key==='F6'){ e.preventDefault(); document.querySelector('[data-workspace="color"]')?.click(); }
+            if(e.key==='F7'){ e.preventDefault(); document.querySelector('[data-workspace="audio"]')?.click(); }
+            if(e.key==='F8'){ e.preventDefault(); document.querySelector('[data-workspace="deliver"]')?.click(); }
+            if(e.ctrlKey && e.shiftKey && e.key.toLowerCase()==='f'){
+                e.preventDefault();
+                document.documentElement.requestFullscreen?.();
             }
         });
 
@@ -1374,12 +1540,84 @@ if(tlbar){const tools=document.createElement('div');tools.className='flex items-
 document.querySelectorAll('.tl-clip').forEach(c=>c.addEventListener('dblclick',()=>{showToast('Clip opened in Inspector');document.getElementById('properties-content')?.scrollTo({top:0,behavior:'smooth'});}));
 
 
-// Professional application menus
+// Professional application menus + functional panel toggles
 const menuNames=['File','Edit','Composition','Layer','Effect','Tools','View','Window','Preferences','Help'];
-const menuItems={File:['New Project','Open Project…','Save','Save As…','Import Media…','Export / Deliver','Exit'],Edit:['Undo','Redo','Cut','Copy','Paste','Duplicate','Select All'],Composition:['New Sequence…','Sequence Settings…','Add Track','Render Preview'],Layer:['New Text Layer','New Adjustment Layer','New Camera','New Null','Pre-compose','Enable Motion Blur'],Effect:['Effect Controls','Effects & Presets','Color Grade','Audio Effects'],Tools:['Selection','Razor','Pen / Mask','Text','Shape','Hand','Zoom'],View:['Fit','100%','Safe Margins','Guides','Scopes','Full Screen'],Window:['Project','Source Monitor','Program Monitor','Inspector','Effects','Scopes','Audio Mixer','AI Editor'],Preferences:['Keyboard Shortcuts','Appearance','Media Cache','GPU / AI Engine'],Help:['Keyboard Shortcuts','Documentation','System Diagnostics']};
+const menuItems={
+File:['New Project','Open Project…','Save','Save As…','Import Media…','Export / Deliver','Exit'],
+Edit:['Undo','Redo','Cut','Copy','Paste','Duplicate','Select All'],
+Composition:['New Sequence…','Sequence Settings…','Add Track','Render Preview'],
+Layer:['New Text Layer','New Adjustment Layer','New Camera','New Null','Pre-compose','Enable Motion Blur'],
+Effect:['Effect Controls','Effects & Presets','Color Grade','Audio Effects'],
+Tools:['Selection','Razor','Pen / Mask','Text','Shape','Hand','Zoom'],
+View:['Fit','100%','Safe Margins','Guides','Scopes','Full Screen'],
+Window:['Project','Source Monitor','Program Monitor','Inspector','Effects','Scopes','Audio Mixer','AI Editor'],
+Preferences:['Keyboard Shortcuts','Appearance','Media Cache','GPU / AI Engine'],
+Help:['Keyboard Shortcuts','Documentation','System Diagnostics']
+};
+function runMenuCommand(a){
+    if(a==='Keyboard Shortcuts'){openShortcuts();return;}
+    if(a.includes('Effects')) togglePanel('effects-panel');
+    else if(a.includes('Scopes')) togglePanel('scopes-panel');
+    else if(a.includes('Color')) togglePanel('color-panel');
+    else if(a.includes('Audio')) togglePanel('audio-panel');
+    else if(a.includes('AI')) togglePanel('ai-panel');
+    else if(a.includes('Export') || a.includes('Deliver')) showExport();
+    else if(a.includes('New Text')) spawnMockNode('text', contextX||4600, contextY||4700, 'Text Layer');
+    else if(a.includes('New Camera')) spawnMockNode('3d', contextX||4600, contextY||4700, '3D Camera');
+    else if(a.includes('New Null')) spawnMockNode('null', contextX||4600, contextY||4700, 'Null Object');
+    else showToast(a+' selected');
+}
 const topMenu=document.querySelectorAll('nav:first-of-type > div:first-child > div');
-topMenu.forEach((item,i)=>{item.addEventListener('click',e=>{e.stopPropagation();document.querySelectorAll('.menu-pop').forEach(x=>x.remove());const pop=document.createElement('div');pop.className='menu-pop show';pop.style.left=Math.max(4,item.getBoundingClientRect().left)+'px';pop.innerHTML=menuItems[menuNames[i]].map(x=>`<div class="menu-row"><span>${x}</span><span class="menu-key">›</span></div>`).join('');document.body.appendChild(pop);pop.querySelectorAll('.menu-row').forEach(row=>row.addEventListener('click',()=>{const a=row.firstElementChild.textContent;showToast(a+' selected');if(a.includes('Effects'))togglePanel('effects-panel');if(a.includes('Scopes'))togglePanel('scopes-panel');if(a.includes('Color'))togglePanel('color-panel');if(a.includes('Audio'))togglePanel('audio-panel');if(a.includes('AI'))togglePanel('ai-panel');if(a.includes('Export'))showExport();pop.remove()}));});});
-document.addEventListener('click',()=>document.querySelectorAll('.menu-pop').forEach(x=>x.remove()));
+topMenu.forEach((item,i)=>{
+    item.addEventListener('click',e=>{
+        e.stopPropagation();
+        const existing=document.querySelector('.menu-pop');
+        if(existing && existing.dataset.menu===menuNames[i]){existing.remove();return;}
+        document.querySelectorAll('.menu-pop').forEach(x=>x.remove());
+        const pop=document.createElement('div');
+        pop.className='menu-pop show';
+        pop.dataset.menu=menuNames[i];
+        pop.style.left=Math.max(4,item.getBoundingClientRect().left)+'px';
+        pop.innerHTML=menuItems[menuNames[i]].map(x=>`<div class="menu-row"><span>${x}</span><span class="menu-key">${x.includes('…')?'›':''}</span></div>`).join('');
+        document.body.appendChild(pop);
+        pop.querySelectorAll('.menu-row').forEach(row=>row.addEventListener('click',()=>{
+            runMenuCommand(row.firstElementChild.textContent);
+            pop.remove();
+        }));
+    });
+});
+
+document.addEventListener('click',e=>{
+    if(!e.target.closest('.menu-pop') && !e.target.closest('nav:first-of-type > div:first-child > div')){
+        document.querySelectorAll('.menu-pop').forEach(x=>x.remove());
+    }
+});
+
+// Click-to-collapse panels and inspector groups.
+// Every collapsible header hides only its own sibling content, keeping the UI predictable.
+document.querySelectorAll('.collapsible-header').forEach(header=>{
+    header.addEventListener('click',e=>{
+        e.stopPropagation();
+        const target=header.dataset.collapseTarget;
+        let body=null;
+
+        // Explicit panel body, when one is named.
+        if(target) body=document.querySelector(`[data-collapse-body="${target}"]`);
+
+        // Inspector/effect cards: their content is the next sibling of the header.
+        if(!body && header.parentElement){
+            body=header.nextElementSibling;
+        }
+
+        if(body){
+            body.classList.toggle('hidden');
+            header.classList.toggle('collapsed');
+            const icon=header.querySelector('.collapse-chevron');
+            if(icon) icon.style.transform=body.classList.contains('hidden')?'rotate(-90deg)':'rotate(0deg)';
+        }
+    });
+});
+
 
     </script>
 </body>
