@@ -8,7 +8,6 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/cosmic-nix.css') }}">
     <script>
         tailwind.config = {
             theme: {
@@ -31,7 +30,7 @@
             }
         }
     </script>
-</head>
+    <style>
         body { font-family: 'Inter', sans-serif; overflow: hidden; user-select: none; color: #F5F5F7; }
         
         .dot-grid {
@@ -151,158 +150,6 @@
         }
         .minimap-node { position: absolute; background: rgba(255,255,255,0.5); border-radius: 1px; }
 
-
-        /* Project pane: collapsible sections + full pane slide/fade */
-        #project-pane {
-            position:relative;
-            width:280px;
-            min-width:280px;
-            flex:0 0 280px;
-            display:flex;
-            flex-direction:column;
-            transition:width .28s cubic-bezier(.22,1,.36,1), min-width .28s cubic-bezier(.22,1,.36,1),
-                       flex-basis .28s cubic-bezier(.22,1,.36,1), opacity .22s ease, transform .28s cubic-bezier(.22,1,.36,1);
-            overflow:hidden;
-        }
-        #project-pane.project-pane-collapsed {
-            width:0 !important;
-            min-width:0 !important;
-            flex-basis:0 !important;
-            opacity:0;
-            transform:translateX(-12px);
-            border-right-color:transparent !important;
-            pointer-events:none;
-        }
-        #project-pane.project-pane-collapsed > * {
-            visibility:hidden;
-        }
-        #project-pane-toggle {
-            position:absolute;
-            top:50%;
-            right:-1px;
-            transform:translateY(-50%);
-            width:17px;
-            height:52px;
-            z-index:80;
-            display:flex;
-            align-items:center;
-            justify-content:center;
-            background:rgba(20,20,22,.92);
-            border:1px solid rgba(255,255,255,.10);
-            border-right:0;
-            border-radius:6px 0 0 6px;
-            color:#86868B;
-            cursor:pointer;
-            transition:right .28s ease, color .18s ease, background .18s ease;
-            box-shadow:0 5px 20px rgba(0,0,0,.35);
-        }
-        #project-pane-toggle:hover { color:#fff; background:rgba(10,132,255,.18); }
-        #project-pane.project-pane-collapsed + #project-pane-reopen {
-            opacity:1;
-            pointer-events:auto;
-            transform:translateX(0);
-        }
-        #project-pane-reopen {
-            position:absolute;
-            left:0;
-            top:50%;
-            transform:translateX(-12px);
-            width:22px;
-            height:56px;
-            z-index:90;
-            opacity:0;
-            pointer-events:none;
-            transition:opacity .22s ease, transform .28s ease;
-            background:rgba(20,20,22,.96);
-            border:1px solid rgba(255,255,255,.10);
-            border-left:0;
-            border-radius:0 7px 7px 0;
-            color:#86868B;
-            display:flex;
-            align-items:center;
-            justify-content:center;
-            cursor:pointer;
-            box-shadow:0 5px 22px rgba(0,0,0,.45);
-        }
-        #project-pane-reopen:hover { color:#fff; background:rgba(10,132,255,.18); }
-
-        .project-section {
-            transition:background .18s ease, flex-basis .22s ease;
-            min-height:0;
-        }
-        #project-pane > .project-section[data-project-section="media"] {
-            flex:1 1 auto;
-            min-height:0;
-        }
-        #project-pane > .project-section[data-project-section="metadata"] {
-            flex:0 0 42%;
-        }
-        .project-section > .project-section-header {
-            min-height:38px;
-            cursor:pointer;
-            user-select:none;
-        }
-        .project-section > .project-section-header:hover {
-            background:rgba(255,255,255,.035);
-        }
-        .project-section .project-chevron {
-            transition:transform .2s ease;
-        }
-        .project-section.project-section-collapsed > .project-section-body {
-            display:none !important;
-        }
-        .project-section.project-section-collapsed .project-chevron {
-            transform:rotate(-90deg);
-        }
-        .project-section.project-section-collapsed {
-            flex:0 0 38px !important;
-            min-height:38px !important;
-            max-height:38px !important;
-        }
-        .project-section.project-section-collapsed > .project-section-header {
-            flex:0 0 38px;
-        }
-
-        /* Smoothly reclaim the pane height when Project Media / Metadata collapse */
-        #project-pane .project-section-body {
-            animation:project-section-in .18s ease;
-        }
-        @keyframes project-section-in {
-            from { opacity:.35; }
-            to { opacity:1; }
-        }
-
-        /* Avoid the old 1/3 height forcing the Metadata section to consume space */
-        #project-pane .project-metadata-section {
-            height:auto !important;
-            min-height:0;
-            max-height:none;
-        }
-
-        /* === UNIVERSAL COLLAPSIBLE PANELS === */
-        .editor-dock,#preview-monitor{transition:width .24s ease,height .24s ease,opacity .20s ease,transform .24s cubic-bezier(.22,1,.36,1)}
-        .dock-collapse-btn{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#86868B;transition:background .15s ease,color .15s ease}
-        .dock-collapse-btn:hover{background:rgba(255,255,255,.08);color:#fff}
-        .editor-dock.dock-collapsed{height:32px!important;min-height:32px!important}
-        .editor-dock.dock-collapsed>:not(.dock-header){display:none!important}
-        .editor-dock.dock-collapsed .dock-collapse-btn svg{transform:rotate(-90deg)}
-        #preview-monitor.preview-collapsed{height:32px!important;min-height:32px!important}
-        #preview-monitor.preview-collapsed>:not(#preview-header){display:none!important}
-        #preview-monitor.preview-collapsed #preview-header .dock-collapse-btn svg{transform:rotate(-90deg)}
-        #timeline-dock{position:relative;height:260px;min-height:34px;max-height:72vh;flex:0 0 260px;transition:height .18s ease,flex-basis .18s ease}
-        #timeline-dock.timeline-resizing{transition:none;user-select:none}
-        #timeline-dock.timeline-collapsed{height:34px!important;min-height:34px!important;flex-basis:34px!important}
-        #timeline-dock.timeline-collapsed>.timeline-content{display:none!important}
-        #timeline-resize-handle{position:absolute;left:0;right:0;top:-4px;height:8px;z-index:80;cursor:ns-resize;display:flex;align-items:center;justify-content:center}
-        #timeline-resize-handle::after{content:'';width:42px;height:2px;border-radius:2px;background:rgba(255,255,255,.18);transition:width .15s ease,background .15s ease}
-        #timeline-resize-handle:hover::after,#timeline-dock.timeline-resizing #timeline-resize-handle::after{width:64px;background:#0A84FF}
-        .timeline-collapse-btn{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;color:#86868B;transition:background .15s,color .15s}
-        .timeline-collapse-btn:hover{background:rgba(255,255,255,.08);color:#fff}
-        #timeline-dock.timeline-collapsed .timeline-collapse-btn svg{transform:rotate(180deg)}
-        .timeline-style-select{color-scheme:dark;background:#171719;color:#F5F5F7;border:1px solid rgba(255,255,255,.10);border-radius:5px;padding:3px 24px 3px 8px;font-size:9px;outline:none;min-width:175px}
-        .timeline-style-select:focus{border-color:#0A84FF}
-        .timeline-style-select option{background:#171719;color:#F5F5F7}
-
         /* UX polish: native controls stay readable in the dark editor */
         select.pro-input, select {
             color-scheme: dark;
@@ -353,81 +200,6 @@
         .shortcut-search:focus { border-color:#0A84FF; outline:none; background:rgba(10,132,255,.08); }
         .zoom-cursor { cursor:zoom-in !important; }
         .zoom-cursor.zoom-out { cursor:zoom-out !important; }
-
-        /* Unified timeline modes: one project, three editing personalities */
-        .timeline-mode-select {
-            color-scheme: dark;
-            background:#171719;
-            color:#F5F5F7;
-            border:1px solid rgba(255,255,255,.10);
-            border-radius:5px;
-            padding:3px 24px 3px 8px;
-            font-size:10px;
-            outline:none;
-            min-width:148px;
-        }
-        .timeline-mode-select:focus { border-color:#0A84FF; }
-        .timeline-mode-select option { background:#171719; color:#F5F5F7; }
-
-        .timeline-mode-badge {
-            display:inline-flex; align-items:center; gap:5px;
-            padding:3px 7px; border-radius:4px;
-            font-size:8px; font-weight:700; letter-spacing:.05em;
-            border:1px solid rgba(255,255,255,.10);
-            background:rgba(255,255,255,.04);
-        }
-        .timeline-mode-badge.ae { color:#BF5AF2; border-color:rgba(191,90,242,.30); background:rgba(191,90,242,.08); }
-        .timeline-mode-badge.premiere { color:#0A84FF; border-color:rgba(10,132,255,.30); background:rgba(10,132,255,.08); }
-        .timeline-mode-badge.resolve { color:#FF9F1C; border-color:rgba(255,159,28,.30); background:rgba(255,159,28,.08); }
-
-        #timeline-area.timeline-premiere .tl-clip.video { border-radius:3px; }
-        #timeline-area.timeline-premiere .track-lane { height:32px; }
-        #timeline-area.timeline-premiere .tl-clip { box-shadow:0 1px 3px rgba(0,0,0,.55); }
-
-        #timeline-area.timeline-ae { background:#09090b; }
-        #timeline-area.timeline-ae .track-lane { height:30px; }
-        #timeline-area.timeline-ae .tl-clip { border-radius:2px; }
-        #timeline-area.timeline-ae .ae-layer-bar {
-            height:24px; top:3px; border-radius:2px;
-            background:linear-gradient(90deg,rgba(191,90,242,.18),rgba(191,90,242,.08));
-            border:1px solid rgba(191,90,242,.35);
-        }
-        #timeline-area.timeline-ae .ae-property-row {
-            height:20px; background:rgba(255,255,255,.015);
-            border-bottom:1px solid rgba(255,255,255,.035);
-            color:#86868B; font:9px 'JetBrains Mono',monospace;
-        }
-        .ae-track-label { color:#BF5AF2; }
-        .ae-switch { color:#86868B; font-size:8px; }
-
-        #timeline-area.timeline-resolve { background:#0b0c0f; }
-        #timeline-area.timeline-resolve .track-lane { height:34px; }
-        #timeline-area.timeline-resolve .tl-clip { border-radius:2px; }
-        #timeline-area.timeline-resolve .resolve-video {
-            background:rgba(10,132,255,.14);
-            border-color:rgba(10,132,255,.42);
-        }
-        #timeline-area.timeline-resolve .resolve-audio {
-            background:rgba(40,188,78,.13);
-            border-color:rgba(40,188,78,.38);
-        }
-        .resolve-role {
-            position:absolute; left:5px; top:3px;
-            font:8px 'JetBrains Mono',monospace; color:#86868B;
-        }
-        .resolve-edit-tag {
-            position:absolute; right:5px; top:3px;
-            font:8px 'JetBrains Mono',monospace; color:#FF9F1C;
-        }
-
-        .timeline-project-sync {
-            display:flex; align-items:center; gap:5px;
-            font-size:8px; color:#28BC4E;
-        }
-        .timeline-project-sync .dot {
-            width:5px; height:5px; border-radius:50%;
-            background:#28BC4E; box-shadow:0 0 7px #28BC4E;
-        }
     
 /* === FUTURE EDITOR EXPANSION === */
 .editor-dock{position:absolute;z-index:60;background:rgba(18,18,20,.96);backdrop-filter:blur(28px);border:1px solid rgba(255,255,255,.10);box-shadow:0 18px 60px rgba(0,0,0,.65);border-radius:10px;overflow:hidden}
@@ -515,11 +287,11 @@
 </div>
 <!-- ADVANCED FLOATING PANELS -->
 <div id="scopes-panel" class="editor-dock hidden" style="left:50%;top:74px;width:610px;transform:translateX(-50%);">
-  <div class="h-8 dock-header px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">VIDEO SCOPES</span><button class="dock-collapse-btn" title="Collapse panel" aria-label="Collapse panel"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button><button class="text-brand-muted hover:text-white" data-close="scopes-panel">×</button></div>
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">VIDEO SCOPES</span><button class="text-brand-muted hover:text-white" data-close="scopes-panel">×</button></div>
   <div class="scope-grid"><div class="scope"><span class="absolute top-1 left-2 text-[8px] text-brand-muted">WAVEFORM</span></div><div class="scope"><span class="absolute top-1 left-2 text-[8px] text-brand-muted">PARADE</span></div><div class="scope"><span class="absolute top-1 left-2 text-[8px] text-brand-muted">VECTORSCOPE</span></div></div>
 </div>
 <div id="effects-panel" class="editor-dock hidden" style="right:292px;top:74px;width:290px;height:370px;">
-  <div class="h-8 dock-header px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">EFFECTS & PRESETS</span><button class="dock-collapse-btn" title="Collapse panel" aria-label="Collapse panel"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button><button class="text-brand-muted hover:text-white" data-close="effects-panel">×</button></div>
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">EFFECTS & PRESETS</span><button class="text-brand-muted hover:text-white" data-close="effects-panel">×</button></div>
   <div class="p-2"><input class="pro-input w-full" placeholder="Search effects, transitions, presets..."></div>
   <div class="p-2 space-y-1 text-[10px] overflow-y-auto h-[315px]">
     <div class="panel-title">Video Effects</div><div class="tool-btn w-full justify-start">Gaussian Blur <span class="ml-auto">FX</span></div><div class="tool-btn w-full justify-start">Glow <span class="ml-auto">FX</span></div><div class="tool-btn w-full justify-start">Chromatic Aberration <span class="ml-auto">FX</span></div><div class="tool-btn w-full justify-start">Directional Blur <span class="ml-auto">FX</span></div>
@@ -528,36 +300,31 @@
   </div>
 </div>
 <div id="ai-panel" class="editor-dock hidden" style="right:16px;top:74px;width:320px;height:430px;">
-  <div class="h-8 dock-header px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold flex gap-2 items-center"><i data-lucide="sparkles" class="w-3 h-3 text-brand-blue"></i> AI EDITOR</span><button class="dock-collapse-btn" title="Collapse panel" aria-label="Collapse panel"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button><button class="text-brand-muted hover:text-white" data-close="ai-panel">×</button></div>
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold flex gap-2 items-center"><i data-lucide="sparkles" class="w-3 h-3 text-brand-blue"></i> AI EDITOR</span><button class="text-brand-muted hover:text-white" data-close="ai-panel">×</button></div>
   <div class="p-3 space-y-3 overflow-y-auto h-[390px]"><div class="bg-white/5 rounded p-2 text-[10px] text-brand-muted">Analyze the sequence, suggest pacing, identify dead air, match shots, generate captions, build a grade, or prepare a first-pass edit.</div><div class="flex flex-wrap gap-1"><button class="tool-btn ai-action">Analyze Sequence</button><button class="tool-btn ai-action">Find Best Takes</button><button class="tool-btn ai-action">Auto Reframe</button><button class="tool-btn ai-action">Generate Captions</button><button class="tool-btn ai-action">Match Color</button><button class="tool-btn ai-action">Remove Silence</button></div><div class="border border-white/5 rounded p-2"><div class="panel-title">AI Analysis</div><div class="grid grid-cols-2 gap-2 text-[9px]"><span>Dialogue coverage</span><b class="text-brand-green">94%</b><span>Cut rhythm</span><b class="text-brand-blue">Dynamic</b><span>Color consistency</span><b class="text-brand-orange">Needs pass</b><span>Audio peaks</span><b class="text-brand-red">3 alerts</b></div></div><textarea class="pro-input w-full h-20 resize-none" placeholder="Tell the AI what you want to change..."></textarea><button class="w-full py-2 bg-brand-blue rounded text-[10px] font-bold" id="ai-run">Run AI Action</button></div>
 </div>
 <div id="color-panel" class="editor-dock hidden" style="left:300px;bottom:285px;width:700px;height:310px;">
-  <div class="h-8 dock-header px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">COLOR PAGE / PRIMARY GRADE</span><button class="dock-collapse-btn" title="Collapse panel" aria-label="Collapse panel"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button><button class="text-brand-muted hover:text-white" data-close="color-panel">×</button></div>
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">COLOR PAGE / PRIMARY GRADE</span><button class="text-brand-muted hover:text-white" data-close="color-panel">×</button></div>
   <div class="grid grid-cols-[250px_1fr] h-[272px]"><div class="p-3 border-r border-white/5"><div class="panel-title">Color Wheels</div><div class="flex justify-between"><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">LIFT</span></div><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">GAMMA</span></div><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">GAIN</span></div></div></div><div class="p-3"><div class="grid grid-cols-2 gap-3"><div><div class="panel-title">Primaries</div><label class="pro-label">Temperature</label><input type="range" min="-100" max="100" value="-8"><label class="pro-label">Tint</label><input type="range" min="-100" max="100" value="4"><label class="pro-label">Contrast</label><input type="range" min="-100" max="100" value="18"><label class="pro-label">Pivot</label><input type="range" min="0" max="100" value="50"></div><div><div class="panel-title">Curves / Qualifier</div><div class="h-32 border border-white/10 rounded bg-black/30 relative"><div class="absolute inset-4 border-l border-b border-white/10"></div><div class="absolute left-5 bottom-5 w-[80%] h-[80%] border-t border-brand-blue rotate-[-32deg] origin-bottom-left opacity-70"></div></div><div class="flex gap-1 mt-2"><button class="tool-btn active">Y</button><button class="tool-btn">R</button><button class="tool-btn">G</button><button class="tool-btn">B</button><button class="tool-btn">HSL</button></div></div></div></div></div>
 </div>
-<div id="audio-panel" class="editor-dock hidden" style="right:16px;bottom:285px;width:330px;height:300px;"><div class="h-8 dock-header px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">FAIRLIGHT MIXER</span><button class="dock-collapse-btn" title="Collapse panel" aria-label="Collapse panel"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button><button class="text-brand-muted" data-close="audio-panel">×</button></div><div class="flex h-[260px] p-3 gap-4"><div class="flex-1 flex justify-around"><div class="flex flex-col items-center"><span class="text-[8px]">A1</span><div class="meter my-2"><i></i></div><input type="range" min="0" max="100" value="72" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px] text-brand-green">-2.4 dB</span></div><div class="flex flex-col items-center"><span class="text-[8px]">A2</span><div class="meter my-2"><i style="height:45%"></i></div><input type="range" min="0" max="100" value="58" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px]">-6.1 dB</span></div><div class="flex flex-col items-center"><span class="text-[8px]">MSTR</span><div class="meter my-2"><i style="height:60%"></i></div><input type="range" min="0" max="100" value="65" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px]">-3.2 dB</span></div></div></div></div>
-<div id="deliver-panel" class="editor-dock hidden" style="left:50%;top:74px;width:620px;transform:translateX(-50%);"><div class="h-8 dock-header px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">DELIVER / RENDER QUEUE</span><button class="dock-collapse-btn" title="Collapse panel" aria-label="Collapse panel"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button><button class="text-brand-muted" data-close="deliver-panel">×</button></div><div class="p-3 space-y-2"><div class="flex items-center gap-2"><span class="text-[9px] text-brand-muted">PRESET</span><select class="pro-input flex-1"><option>YouTube 4K H.264</option><option>Master ProRes 422</option><option>Instagram 1080x1920</option><option>Broadcast UHD</option></select><button class="tool-btn active">Add to Queue</button></div><div class="border border-white/5 rounded p-2"><div class="flex justify-between text-[9px]"><span>AI_Commercial_V1</span><span class="text-brand-green">Ready</span></div><div class="h-1.5 bg-black rounded mt-2 overflow-hidden"><div class="h-full w-[68%] bg-brand-blue"></div></div><div class="flex justify-between text-[8px] text-brand-muted mt-1"><span>H.264 • 3840×2160 • 23.976</span><span>68%</span></div></div></div></div>
-<div id="captions-overlay" class="editor-dock hidden" style="left:340px;bottom:285px;width:390px;height:245px;"><div class="h-8 dock-header px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">CAPTIONS / TRANSCRIPT</span><button class="dock-collapse-btn" title="Collapse panel" aria-label="Collapse panel"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button><button class="text-brand-muted" data-close="captions-overlay">×</button></div><div class="p-3"><div class="flex gap-1 mb-2"><button class="tool-btn active">Transcript</button><button class="tool-btn">Captions</button><button class="tool-btn">Text Styles</button></div><div class="space-y-2 text-[9px]"><div class="bg-brand-blue/10 border border-brand-blue/20 rounded p-2">00:14.12 &nbsp; <b>We are building the future of video.</b></div><div class="bg-white/5 rounded p-2">00:17.06 &nbsp; One timeline, one creative workspace.</div><div class="bg-white/5 rounded p-2">00:20.11 &nbsp; From edit to color to compositing.</div></div></div></div>
+<div id="audio-panel" class="editor-dock hidden" style="right:16px;bottom:285px;width:330px;height:300px;"><div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">FAIRLIGHT MIXER</span><button class="text-brand-muted" data-close="audio-panel">×</button></div><div class="flex h-[260px] p-3 gap-4"><div class="flex-1 flex justify-around"><div class="flex flex-col items-center"><span class="text-[8px]">A1</span><div class="meter my-2"><i></i></div><input type="range" min="0" max="100" value="72" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px] text-brand-green">-2.4 dB</span></div><div class="flex flex-col items-center"><span class="text-[8px]">A2</span><div class="meter my-2"><i style="height:45%"></i></div><input type="range" min="0" max="100" value="58" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px]">-6.1 dB</span></div><div class="flex flex-col items-center"><span class="text-[8px]">MSTR</span><div class="meter my-2"><i style="height:60%"></i></div><input type="range" min="0" max="100" value="65" class="[writing-mode:vertical-lr]" style="width:14px;height:70px"><span class="text-[8px]">-3.2 dB</span></div></div></div></div>
+<div id="deliver-panel" class="editor-dock hidden" style="left:50%;top:74px;width:620px;transform:translateX(-50%);"><div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">DELIVER / RENDER QUEUE</span><button class="text-brand-muted" data-close="deliver-panel">×</button></div><div class="p-3 space-y-2"><div class="flex items-center gap-2"><span class="text-[9px] text-brand-muted">PRESET</span><select class="pro-input flex-1"><option>YouTube 4K H.264</option><option>Master ProRes 422</option><option>Instagram 1080x1920</option><option>Broadcast UHD</option></select><button class="tool-btn active">Add to Queue</button></div><div class="border border-white/5 rounded p-2"><div class="flex justify-between text-[9px]"><span>AI_Commercial_V1</span><span class="text-brand-green">Ready</span></div><div class="h-1.5 bg-black rounded mt-2 overflow-hidden"><div class="h-full w-[68%] bg-brand-blue"></div></div><div class="flex justify-between text-[8px] text-brand-muted mt-1"><span>H.264 • 3840×2160 • 23.976</span><span>68%</span></div></div></div></div>
+<div id="captions-overlay" class="editor-dock hidden" style="left:340px;bottom:285px;width:390px;height:245px;"><div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">CAPTIONS / TRANSCRIPT</span><button class="text-brand-muted" data-close="captions-overlay">×</button></div><div class="p-3"><div class="flex gap-1 mb-2"><button class="tool-btn active">Transcript</button><button class="tool-btn">Captions</button><button class="tool-btn">Text Styles</button></div><div class="space-y-2 text-[9px]"><div class="bg-brand-blue/10 border border-brand-blue/20 rounded p-2">00:14.12 &nbsp; <b>We are building the future of video.</b></div><div class="bg-white/5 rounded p-2">00:17.06 &nbsp; One timeline, one creative workspace.</div><div class="bg-white/5 rounded p-2">00:20.11 &nbsp; From edit to color to compositing.</div></div></div></div>
 
     <!-- MAIN MIDDLE SECTION -->
     <div class="flex-1 flex overflow-hidden relative">
         
         <!-- LEFT COLUMN: Media & Metadata -->
-        <aside id="project-pane" class="w-[280px] glass-panel border-r border-white/5 flex flex-col z-30 shrink-0">
-            <button id="project-pane-toggle" title="Collapse Project panel" aria-label="Collapse Project panel">
-                <i data-lucide="panel-left-close" class="w-3.5 h-3.5"></i>
-            </button>
-
+        <aside class="w-[280px] glass-panel border-r border-white/5 flex flex-col z-30 shrink-0">
             <!-- Media Browser -->
-            <div class="flex-1 flex flex-col border-b border-white/5 project-section" data-project-section="media">
-                <div class="h-10 px-3 flex items-center justify-between border-b border-white/5 project-section-header" data-project-section-toggle="media">
-                    <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-1.5"><i data-lucide="chevron-down" class="w-3 h-3 project-chevron"></i>Project Media</span>
+            <div class="flex-1 flex flex-col border-b border-white/5 collapsible" data-collapse-id="project-media">
+                <div class="h-10 px-3 flex items-center justify-between border-b border-white/5 collapsible-header" data-collapse-target="project-media">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-1.5"><i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron"></i>Project Media</span>
                     <div class="flex gap-1">
                         <button class="p-1 hover:bg-white/10 rounded"><i data-lucide="search" class="w-3.5 h-3.5"></i></button>
                         <button class="p-1 hover:bg-white/10 rounded"><i data-lucide="folder-plus" class="w-3.5 h-3.5"></i></button>
                     </div>
                 </div>
-                <div class="project-section-body flex-1 flex flex-col min-h-0">
                 <div class="p-2 border-b border-white/5 space-y-2">
                     <div class="relative">
                         <i data-lucide="search" class="w-3 h-3 absolute left-2 top-1.5 text-brand-muted"></i>
@@ -601,12 +368,11 @@
                         <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded">Ambient_Track.wav</div>
                     </div>
                 </div>
-                </div>
             </div>
             
             <!-- Metadata Panel -->
-            <div class="project-section project-metadata-section bg-black/20 flex flex-col gap-2 overflow-hidden" data-project-section="metadata">
-                <div class="project-section-header px-0 pb-2 border-b border-white/5 flex items-center text-xs font-semibold uppercase tracking-wider text-brand-muted" data-project-section-toggle="metadata"><i data-lucide="chevron-down" class="w-3 h-3 project-chevron inline-block mr-1"></i>Metadata</div><div class="project-section-body overflow-y-auto flex-1 min-h-0">
+            <div class="h-1/3 bg-black/20 p-3 flex flex-col gap-2 overflow-y-auto collapsible" data-collapse-id="metadata">
+                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted border-b border-white/5 pb-2 collapsible-header" data-collapse-target="metadata"><i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron inline-block mr-1"></i>Metadata</span>
                 <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
                     <span class="text-brand-muted">File</span><span class="text-brand-text truncate">A001_C005.mp4</span>
                     <span class="text-brand-muted">Resolution</span><span class="text-brand-text">3840 x 2160</span>
@@ -616,12 +382,7 @@
                     <span class="text-brand-muted">Audio</span><span class="text-brand-text">48kHz / 24-bit</span>
                 </div>
             </div>
-            </div>
-</aside>
-        <button id="project-pane-reopen" title="Show Project panel" aria-label="Show Project panel">
-            <i data-lucide="panel-left-open" class="w-4 h-4"></i>
-        </button>
-
+        </aside>
 
         <!-- CENTER WORKSPACE: Node Canvas -->
         <main id="canvas-viewport" class="flex-1 relative dot-grid overflow-hidden cursor-grab active:cursor-grabbing">
@@ -634,7 +395,6 @@
                         <span class="text-[11px] font-semibold text-brand-text tracking-wide">Program</span>
                     </div>
                     <div class="flex gap-1">
-                        <button class="dock-collapse-btn" id="preview-collapse-btn" title="Collapse Program monitor" aria-label="Collapse Program monitor"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
                         <button class="w-2.5 h-2.5 rounded-full bg-brand-muted hover:bg-brand-red transition"></button>
                     </div>
                 </div>
@@ -841,42 +601,24 @@
     </div>
 
     <!-- BOTTOM TIMELINE SECTION -->
-    <div id="timeline-dock" class="glass-panel border-t border-white/5 flex flex-col shrink-0 z-40 bg-[#0b0c10]/90">
+    <div class="h-[260px] glass-panel border-t border-white/5 flex flex-col shrink-0 z-40 bg-[#0b0c10]/90">
         
-        <div id="timeline-resize-handle" title="Drag to resize timeline"></div>
-
         <!-- Timeline Toolbar -->
         <div class="h-8 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between">
-            <div class="flex items-center gap-3 text-xs font-semibold text-brand-muted">
+            <div class="flex items-center gap-4 text-xs font-semibold text-brand-muted">
                 <span class="text-white bg-white/10 px-2 py-0.5 rounded cursor-pointer">Sequence 01</span>
                 <span class="hover:text-white cursor-pointer">AI Draft Cut</span>
-                <button class="flex items-center gap-1 text-brand-blue hover:text-blue-400 ml-2"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Polish Edit</button>
-
-                <div class="h-4 w-px bg-white/10"></div>
-
-                <div class="flex items-center gap-2">
-                    <span class="text-[8px] uppercase tracking-wider text-brand-muted">Timeline</span>
-                    <select id="timeline-mode-select" class="timeline-style-select" title="Choose the timeline style for this project">
-                        <option value="premiere">Premiere Pro • Edit</option>
-                        <option value="ae">After Effects • Layers</option>
-                        <option value="resolve">DaVinci Resolve • Edit</option>
-                        <option value="resolve-cut">DaVinci Resolve • Cut</option>
-                        <option value="resolve-color">DaVinci Resolve • Color</option>
-                        <option value="ae-motion">After Effects • Motion</option>
-                    </select>
-                    <span id="timeline-mode-badge" class="timeline-mode-badge premiere">PREMIERE</span>
-                    <span class="timeline-project-sync"><span class="dot"></span> Shared Project</span><button id="timeline-collapse-btn" class="timeline-collapse-btn ml-1" title="Collapse timeline" aria-label="Collapse timeline"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
-                </div>
+                <button class="flex items-center gap-1 text-brand-blue hover:text-blue-400 ml-4"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Polish Edit</button>
             </div>
             <!-- Zoom slider -->
             <div class="flex items-center gap-2">
                 <i data-lucide="minus" class="w-3 h-3 text-brand-muted"></i>
-                <input id="timeline-zoom" type="range" class="w-24 accent-brand-muted" value="50" min="10" max="100">
+                <input type="range" class="w-24 accent-brand-muted" value="50">
                 <i data-lucide="plus" class="w-3 h-3 text-brand-muted"></i>
             </div>
         </div>
 
-        <div class="timeline-content flex-1 flex relative overflow-hidden">
+        <div class="flex-1 flex relative overflow-hidden">
             <!-- Track Headers -->
             <div class="w-20 bg-[#121214] border-r border-white/5 flex flex-col shrink-0 z-20">
                 <div class="h-6 bg-black/50 border-b border-white/5 text-[9px] text-brand-muted flex items-center px-2">Tracks</div>
@@ -1017,7 +759,6 @@
                 <div class="shortcut-row" data-search="split ctrl k edit split"><span>Split at Playhead</span><span><kbd class="shortcut-key">Ctrl+K</kbd></span><span class="text-brand-muted">Timeline</span></div>
                 <div class="shortcut-row" data-search="ripple shift delete"><span>Ripple Delete</span><span><kbd class="shortcut-key">Shift+Delete</kbd></span><span class="text-brand-muted">Timeline</span></div>
                 <div class="shortcut-row" data-search="snap n"><span>Toggle Snapping</span><span><kbd class="shortcut-key">N</kbd></span><span class="text-brand-muted">Timeline</span></div>
-                <div class="shortcut-row" data-search="switch timeline premiere after effects resolve"><span>Switch Timeline Style</span><span><kbd class="shortcut-key">Dropdown</kbd></span><span class="text-brand-muted">Timeline</span></div>
                 <div class="shortcut-row" data-search="zoom timeline plus minus"><span>Timeline Zoom</span><span><kbd class="shortcut-key">+ / −</kbd></span><span class="text-brand-muted">Timeline</span></div>
 
                 <div class="shortcut-category">Panels & Workspaces</div>
@@ -1111,35 +852,6 @@
             // Wiring State
             isWiring: false, wireStartNode: null, wireStartPort: null
         };
-
-        // --- API CLIENT ---
-        const API_BASE = window.location.origin;
-        async function api(path, options = {}) {
-            const url = API_BASE + path;
-            const config = {
-                headers: { 'Content-Type': 'application/json' },
-                ...options
-            };
-            if (options.body && typeof options.body === 'object') {
-                config.body = JSON.stringify(options.body);
-            }
-            const resp = await fetch(url, config);
-            const data = await resp.json();
-            if (!resp.ok) {
-                console.error('API Error', path, data);
-                showToast('API Error: ' + (data.error || 'Unknown error'), 'error');
-                return null;
-            }
-            return data;
-        }
-        function apiGet(path) { return api(path, { method: 'GET' }); }
-        function apiPost(path, body) { return api(path, { method: 'POST', body }); }
-        function apiPut(path, body) { return api(path, { method: 'PUT', body }); }
-        function apiDelete(path) { return api(path, { method: 'DELETE' }); }
-
-        // --- PROJECT STATE ---
-        let currentProjectId = null;
-        let currentProject = null;
 
         let contextX = 0, contextY = 0; // For spawning nodes via menu
 
@@ -1487,29 +1199,7 @@
             });
         }
 
-        async function spawnMockNode(type, x, y, title) {
-            // Try to create a real node via API first
-            if (currentProjectId) {
-                const typeMap = {
-                    'media': 'media', 'text': 'text', 'fx': 'fx', 'color': 'color',
-                    'audio': 'audio', '3d': 'camera', 'null': 'null',
-                    'solid': 'solid', 'transition': 'transition'
-                };
-                const nodeType = typeMap[type] || 'solid';
-                const result = await apiPost('/api/compositor/nodes', {
-                    project_id: currentProjectId,
-                    node_type: nodeType,
-                    name: title || nodeType,
-                    x: Math.round(x),
-                    y: Math.round(y)
-                });
-                if (result && result.node) {
-                    state.nodes.push(result.node);
-                    showToast('Node created: ' + result.node.name, 'success');
-                    return;
-                }
-            }
-            // Fallback: mock node for UI demo
+        function spawnMockNode(type, x, y, title) {
             const nodeId = 'node_' + Date.now() + Math.floor(Math.random() * 1000);
             const node = document.createElement('div');
             node.className = 'workflow-node';
@@ -1671,14 +1361,10 @@
 
         // --- PLAYBACK ---
         let playInterval;
-        async function togglePlay() {
+        function togglePlay() {
             state.isPlaying = !state.isPlaying;
-            if (state.isPlaying) {
+            if(state.isPlaying) {
                 els.playIcon.setAttribute('data-lucide', 'pause');
-                // Send play command to backend
-                if (currentProjectId) {
-                    await apiPost('/api/timeline/' + currentProjectId + '/play');
-                }
                 playInterval = setInterval(() => {
                     state.playheadX += 2; // move right
                     if(state.playheadX > 800) state.playheadX = 0; // loop
@@ -1690,135 +1376,6 @@
             }
             lucide.createIcons();
         }
-
-
-        // --- PROJECT PANE UX ---
-        const projectPane = document.getElementById('project-pane');
-        const projectPaneToggle = document.getElementById('project-pane-toggle');
-        const projectPaneReopen = document.getElementById('project-pane-reopen');
-
-        function setProjectPaneCollapsed(collapsed, persist=true){
-            if(!projectPane) return;
-            projectPane.classList.toggle('project-pane-collapsed', !!collapsed);
-            projectPane.setAttribute('aria-hidden', collapsed ? 'true' : 'false');
-
-            if(projectPaneToggle){
-                projectPaneToggle.setAttribute('title', collapsed ? 'Show Project panel' : 'Collapse Project panel');
-                projectPaneToggle.setAttribute('aria-label', collapsed ? 'Show Project panel' : 'Collapse Project panel');
-            }
-
-            if(persist){
-                try { localStorage.setItem('cosmic-project-pane-collapsed', collapsed ? '1' : '0'); } catch(_){}
-            }
-
-            // Let the flex layout finish before refreshing geometry.
-            setTimeout(()=>{
-                try { updateMinimap?.(); } catch(_){}
-                try { updateTransform?.(); } catch(_){}
-            }, 300);
-        }
-
-        function setProjectSectionCollapsed(section, collapsed, persist=true){
-            if(!section) return;
-            section.classList.toggle('project-section-collapsed', !!collapsed);
-            const header=section.querySelector(':scope > .project-section-header');
-            const icon=header?.querySelector('.project-chevron');
-            const body=section.querySelector(':scope > .project-section-body');
-
-            if(icon) icon.style.transform=collapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
-            if(body) body.setAttribute('aria-hidden', collapsed ? 'true' : 'false');
-
-            if(persist){
-                try {
-                    localStorage.setItem(
-                        'cosmic-project-section-'+section.dataset.projectSection,
-                        collapsed ? '1' : '0'
-                    );
-                } catch(_){}
-            }
-        }
-
-        projectPaneToggle?.addEventListener('click', e=>{
-            e.preventDefault();
-            e.stopPropagation();
-            setProjectPaneCollapsed(true);
-        });
-
-        projectPaneReopen?.addEventListener('click', e=>{
-            e.preventDefault();
-            e.stopPropagation();
-            setProjectPaneCollapsed(false);
-        });
-
-        document.querySelectorAll('#project-pane > .project-section > .project-section-header').forEach(header=>{
-            header.addEventListener('click', e=>{
-                // Do not collapse when clicking the header's utility buttons.
-                if(e.target.closest('button')) return;
-                e.preventDefault();
-                e.stopPropagation();
-
-                const section=header.parentElement;
-                setProjectSectionCollapsed(
-                    section,
-                    !section.classList.contains('project-section-collapsed')
-                );
-            });
-        });
-
-        // Restore layout without fighting the browser's initial flex calculation.
-        requestAnimationFrame(()=>{
-            try {
-                if(localStorage.getItem('cosmic-project-pane-collapsed')==='1'){
-                    setProjectPaneCollapsed(true,false);
-                }
-                document.querySelectorAll('#project-pane > .project-section[data-project-section]').forEach(section=>{
-                    const key=section.dataset.projectSection;
-                    setProjectSectionCollapsed(
-                        section,
-                        localStorage.getItem('cosmic-project-section-'+key)==='1',
-                        false
-                    );
-                });
-            } catch(_){}
-        });
-
-        // Ctrl/Cmd+Shift+P toggles the entire Project pane.
-        window.addEventListener('keydown', e=>{
-            if((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase()==='p' &&
-               !e.target.matches('input,textarea,select')){
-                e.preventDefault();
-                setProjectPaneCollapsed(!projectPane?.classList.contains('project-pane-collapsed'));
-            }
-        });
-
-        // --- TIMELINE RESIZE / UNIVERSAL DOCK COLLAPSE ---
-        const timelineDock=document.getElementById('timeline-dock');
-        const timelineHandle=document.getElementById('timeline-resize-handle');
-        const timelineCollapse=document.getElementById('timeline-collapse-btn');
-        let timelineResizeState=null;
-        function setTimelineCollapsed(collapsed,persist=true){
-            if(!timelineDock)return; timelineDock.classList.toggle('timeline-collapsed',!!collapsed);
-            if(timelineCollapse){timelineCollapse.title=collapsed?'Expand timeline':'Collapse timeline';timelineCollapse.setAttribute('aria-label',collapsed?'Expand timeline':'Collapse timeline')}
-            if(persist)try{localStorage.setItem('cosmic-timeline-collapsed',collapsed?'1':'0')}catch(_){}
-        }
-        timelineCollapse?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setTimelineCollapsed(!timelineDock.classList.contains('timeline-collapsed'))});
-        timelineHandle?.addEventListener('pointerdown',e=>{if(e.button!==0||!timelineDock)return;e.preventDefault();timelineDock.classList.add('timeline-resizing');timelineResizeState={y:e.clientY,h:timelineDock.getBoundingClientRect().height};timelineHandle.setPointerCapture?.(e.pointerId)});
-        timelineHandle?.addEventListener('pointermove',e=>{if(!timelineResizeState||!timelineDock)return;const d=timelineResizeState.y-e.clientY;const h=Math.max(34,Math.min(Math.floor(window.innerHeight*.72),timelineResizeState.h+d));timelineDock.style.height=h+'px';timelineDock.style.flexBasis=h+'px'});
-        function finishTimelineResize(){if(!timelineResizeState||!timelineDock)return;timelineResizeState=null;timelineDock.classList.remove('timeline-resizing');try{localStorage.setItem('cosmic-timeline-height',Math.round(timelineDock.getBoundingClientRect().height))}catch(_){}}
-        timelineHandle?.addEventListener('pointerup',finishTimelineResize);timelineHandle?.addEventListener('pointercancel',finishTimelineResize);
-        timelineHandle?.addEventListener('dblclick',()=>{timelineDock.style.height='260px';timelineDock.style.flexBasis='260px';setTimelineCollapsed(false);try{localStorage.setItem('cosmic-timeline-height','260')}catch(_){}});
-        document.querySelectorAll('.editor-dock').forEach(panel=>{
-            const btn=panel.querySelector('.dock-collapse-btn'); if(!btn)return;
-            btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const c=panel.classList.toggle('dock-collapsed');btn.title=c?'Expand panel':'Collapse panel';btn.setAttribute('aria-label',c?'Expand panel':'Collapse panel');try{localStorage.setItem('cosmic-dock-'+panel.id,c?'1':'0')}catch(_){}});
-            try{if(localStorage.getItem('cosmic-dock-'+panel.id)==='1'){panel.classList.add('dock-collapsed');btn.title='Expand panel'}}catch(_){}
-        });
-        const previewCollapse=document.getElementById('preview-collapse-btn'),previewMonitor=document.getElementById('preview-monitor');
-        previewCollapse?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const c=previewMonitor.classList.toggle('preview-collapsed');previewCollapse.title=c?'Expand Program monitor':'Collapse Program monitor';try{localStorage.setItem('cosmic-preview-collapsed',c?'1':'0')}catch(_){}});
-        try{
-            if(localStorage.getItem('cosmic-preview-collapsed')==='1'){previewMonitor?.classList.add('preview-collapsed');if(previewCollapse)previewCollapse.title='Expand Program monitor'}
-            const h=parseInt(localStorage.getItem('cosmic-timeline-height')||'',10);if(timelineDock&&Number.isFinite(h)&&h>=34){timelineDock.style.height=h+'px';timelineDock.style.flexBasis=h+'px'}
-            if(localStorage.getItem('cosmic-timeline-collapsed')==='1')setTimelineCollapsed(true,false);
-        }catch(_){}
 
         // --- KEYBOARD SHORTCUTS / COMMAND SYSTEM ---
         function openShortcuts(){
@@ -1899,46 +1456,28 @@
         function showExport() { document.getElementById('export-modal').style.display = 'flex'; }
         function closeExport() { document.getElementById('export-modal').style.display = 'none'; document.getElementById('export-progress').classList.add('hidden'); document.getElementById('export-btn').classList.remove('hidden'); }
         
-        async function startExport() {
+        function startExport() {
             document.getElementById('export-btn').classList.add('hidden');
             const prog = document.getElementById('export-progress');
             prog.classList.remove('hidden');
-
+            
             const bar = document.getElementById('export-bar');
             const pct = document.getElementById('export-pct');
             const stat = document.getElementById('export-status');
-
+            
             let val = 0;
             bar.style.width = '0%';
-
-            // Create real render job if project exists
-            let jobId = null;
-            if (currentProjectId) {
-                const result = await apiPost('/api/render-jobs', {
-                    project_id: currentProjectId,
-                    output_path: `D:/AI video audit/renders/export_${Date.now()}.mp4`,
-                    settings: { format: 'mp4', resolution: '1920x1080', fps: 24 }
-                });
-                if (result && result.job_id) {
-                    jobId = result.job_id;
-                    stat.textContent = 'Render job created, starting...';
-                    // Start the render
-                    await apiPost('/api/render-jobs/' + jobId + '/start');
-                    stat.textContent = 'Rendering...';
-                }
-            }
-
+            
             const int = setInterval(() => {
                 val += Math.random() * 5;
-                if (val > 30) stat.textContent = jobId ? 'Rendering via FFmpeg...' : "Encoding video stream...";
-                if (val > 80) stat.textContent = jobId ? 'Finalizing output...' : "Multiplexing...";
-                if (val >= 100) {
+                if(val > 30) stat.textContent = "Encoding video stream...";
+                if(val > 80) stat.textContent = "Multiplexing...";
+                if(val >= 100) {
                     val = 100;
                     clearInterval(int);
                     setTimeout(() => {
                         closeExport();
-                        const msg = jobId ? 'Export completed via backend render engine' : 'Export completed successfully: AI_Commercial_V1.mp4';
-                        showToast(msg);
+                        showToast("Export completed successfully: AI_Commercial_V1.mp4");
                     }, 500);
                 }
                 bar.style.width = `${val}%`;
@@ -2054,255 +1593,31 @@ document.addEventListener('click',e=>{
     }
 });
 
-// Click-to-collapse inspector/effect groups only.
-// Project pane sections use the dedicated handler above.
+// Click-to-collapse panels and inspector groups.
+// Every collapsible header hides only its own sibling content, keeping the UI predictable.
 document.querySelectorAll('.collapsible-header').forEach(header=>{
-    if(header.closest('#project-pane')) return;
-
     header.addEventListener('click',e=>{
         e.stopPropagation();
-
         const target=header.dataset.collapseTarget;
-        let body=target ? document.querySelector(`[data-collapse-body="${target}"]`) : null;
+        let body=null;
 
-        if(!body) body=header.nextElementSibling;
-        if(!body) return;
+        // Explicit panel body, when one is named.
+        if(target) body=document.querySelector(`[data-collapse-body="${target}"]`);
 
-        body.classList.toggle('hidden');
+        // Inspector/effect cards: their content is the next sibling of the header.
+        if(!body && header.parentElement){
+            body=header.nextElementSibling;
+        }
 
-        const icon=header.querySelector('.collapse-chevron');
-        if(icon){
-            icon.style.transform=body.classList.contains('hidden')
-                ? 'rotate(-90deg)'
-                : 'rotate(0deg)';
+        if(body){
+            body.classList.toggle('hidden');
+            header.classList.toggle('collapsed');
+            const icon=header.querySelector('.collapse-chevron');
+            if(icon) icon.style.transform=body.classList.contains('hidden')?'rotate(-90deg)':'rotate(0deg)';
         }
     });
 });
 
-
-        // ============================================================
-        // UNIFIED TIMELINE SYSTEM
-        // One shared project model rendered through three editing UIs.
-        // Switching mode never creates a second sequence or duplicates media.
-        // ============================================================
-        const unifiedTimelineProject = {
-            name: 'Sequence 01',
-            duration: 90,
-            fps: 24,
-            playhead: 14.5,
-            clips: [
-                {id:'intro', track:'V1', type:'video', name:'Intro_Shot.mp4', start:0, dur:7, color:'blue'},
-                {id:'interview', track:'V1', type:'video', name:'Interview_Main.mov', start:7, dur:18, color:'blue'},
-                {id:'broll', track:'V2', type:'video', name:'B-Roll_02', start:12, dur:9, color:'cyan'},
-                {id:'title', track:'V3', type:'text', name:'MAIN TITLE', start:6, dur:11, color:'orange'},
-                {id:'dialogue', track:'A1', type:'audio', name:'Sync_Audio_Mic1.wav', start:0, dur:27, color:'green'},
-                {id:'sfx', track:'A2', type:'audio', name:'Cinematic_Riser_SFX.wav', start:3, dur:31, color:'orange'},
-                {id:'music', track:'A3', type:'audio', name:'Music_Stem.wav', start:0, dur:52, color:'blue'},
-                {id:'captions', track:'SUB', type:'caption', name:'English Captions', start:6, dur:38, color:'purple'}
-            ],
-            markers: [
-                {time:12, label:'Beat'},
-                {time:26, label:'Color change'}
-            ]
-        };
-
-        const timelineModeConfig = {
-            premiere: {
-                label:'PREMIERE', title:'Premiere Edit',
-                tracks:['V3','V2','V1','A1','A2','A3','SUB'],
-                colors:{video:'rgba(10,132,255,.20)',audio:'rgba(40,188,78,.20)',text:'rgba(255,159,28,.20)',caption:'rgba(191,90,242,.18)'}
-            },
-            ae: {
-                label:'AFTER EFFECTS', title:'After Effects Motion',
-                tracks:['V3','V2','V1','A1','A2','SUB'],
-                colors:{video:'rgba(191,90,242,.18)',audio:'rgba(40,188,78,.16)',text:'rgba(255,159,28,.18)',caption:'rgba(191,90,242,.18)'}
-            },
-            resolve: {
-                label:'RESOLVE', title:'Resolve Cut & Color',
-                tracks:['V3','V2','V1','A1','A2','A3','SUB'],
-                colors:{video:'rgba(10,132,255,.16)',audio:'rgba(40,188,78,.15)',text:'rgba(255,159,28,.17)',caption:'rgba(191,90,242,.16)'}
-            }
-        };
-
-        function timelinePxPerSecond(){
-            const zoom = Number(document.getElementById('timeline-zoom')?.value || 50);
-            return 20 + zoom * 1.6;
-        }
-        function timelineX(seconds){ return Math.round(seconds * timelinePxPerSecond()); }
-
-        function timelineClipHTML(clip, mode){
-            const left=timelineX(clip.start), width=Math.max(38,timelineX(clip.dur));
-            const icon = clip.type==='audio'?'audio-lines':clip.type==='caption'?'captions':clip.type==='text'?'type':'video';
-            const cls = mode==='resolve'
-                ? (clip.type==='audio'?'resolve-audio':'resolve-video')
-                : (mode==='ae' ? 'ae-layer-bar' : `tl-clip ${clip.type}`);
-            const bg = timelineModeConfig[mode].colors[clip.type] || timelineModeConfig[mode].colors.video;
-            const label = mode==='ae' && clip.type==='video'
-                ? `<span class="ae-switch mr-1">◉</span>${clip.name}`
-                : clip.name;
-            return `<div class="${cls}" data-clip-id="${clip.id}" style="position:absolute;left:${left}px;width:${width}px;top:3px;height:${mode==='ae'?24:26}px;background:${bg};border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;padding:2px 6px;overflow:hidden;font-size:9px;white-space:nowrap;cursor:pointer">
-                <i data-lucide="${icon}" class="w-3 h-3 mr-1 shrink-0"></i>${label}
-                ${mode==='resolve'?'<span class="resolve-edit-tag">CUT</span>':''}
-            </div>`;
-        }
-
-        function renderUnifiedTimeline(mode){
-            const area=document.getElementById('timeline-area');
-            const lanes=document.querySelector('#timeline-area > .relative.w-\\[2000px\\]');
-            if(!area || !lanes) return;
-
-            area.classList.remove('timeline-premiere','timeline-ae','timeline-resolve');
-            area.classList.add(`timeline-${mode}`);
-
-            // Rebuild only the ruler and lane content. The project data stays shared.
-            const ruler = document.getElementById('timeline-ruler');
-            if(ruler){
-                const maxTime=90, step=5, pps=timelinePxPerSecond();
-                ruler.style.width=`${timelineX(maxTime)+120}px`;
-                ruler.innerHTML=`
-                    <div class="absolute inset-0" style="background-image:repeating-linear-gradient(to right,rgba(255,255,255,.10) 0px,transparent 1px,transparent ${pps}px);background-position:0 100%;background-size:${pps}px 6px;background-repeat:repeat-x"></div>
-                    <div class="absolute inset-0" style="background-image:repeating-linear-gradient(to right,rgba(255,255,255,.045) 0px,transparent 1px,transparent ${Math.max(5,pps/5)}px);background-position:0 100%;background-size:${Math.max(5,pps/5)}px 3px;background-repeat:repeat-x"></div>
-                    ${Array.from({length:19},(_,i)=>`<span class="absolute top-1 text-[9px] font-mono text-brand-muted px-1" style="left:${timelineX(i*5)}px">${String(Math.floor(i*5/60)).padStart(2,'0')}:${String((i*5)%60).padStart(2,'0')}</span>`).join('')}
-                    ${unifiedTimelineProject.markers.map(m=>`<i data-lucide="flag" title="${m.label}" class="w-3 h-3 marker-flag ${m.label==='Color change'?'text-brand-orange':''}" style="left:${timelineX(m.time)}px"></i>`).join('')}
-                `;
-            }
-
-            lanes.innerHTML = timelineModeConfig[mode].tracks.map(track=>{
-                const clips=unifiedTimelineProject.clips.filter(c=>c.track===track);
-                if(mode==='ae' && ['V3','V2','V1'].includes(track)){
-                    const clipHTML=clips.map(c=>timelineClipHTML(c,mode)).join('');
-                    return `<div class="track-lane relative">
-                        <div class="absolute left-1 top-0.5 text-[8px] ae-track-label">${track}</div>
-                        ${clipHTML}
-                        ${track==='V1'?'<div class="ae-property-row absolute left-0 right-0 top-[30px] px-2">Transform   Position ◇   Scale ◇   Opacity ◇</div>':''}
-                    </div>`;
-                }
-                return `<div class="track-lane relative">${clips.map(c=>timelineClipHTML(c,mode)).join('')}</div>`;
-            }).join('') + `
-                <div class="absolute top-0 bottom-0 z-50" id="playhead" style="left:${timelineX(unifiedTimelineProject.playhead)}px">
-                    <div class="playhead-cap"></div><div class="playhead-line"></div>
-                </div>`;
-
-            lanes.style.width=`${timelineX(90)+120}px`;
-
-            // Keep track labels synchronized with the active timeline.
-            const headers=document.querySelector('#timeline-area')?.parentElement?.querySelector(':scope > .w-20');
-            if(headers){
-                const labels=timelineModeConfig[mode].tracks;
-                headers.innerHTML=`
-                    <div class="h-6 bg-black/50 border-b border-white/5 text-[9px] text-brand-muted flex items-center px-2">${mode==='ae'?'Layers':'Tracks'}</div>
-                    ${labels.map((t,i)=>{
-                        const isAudio=t.startsWith('A'), isSub=t==='SUB';
-                        return `<div class="h-[${mode==='ae'?'30':'32'}px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono ${isAudio?'text-brand-green':isSub?'text-purple-400':'text-white'}">
-                            <span class="font-bold">${t}</span>
-                            <div class="flex gap-1">${mode==='ae'?'<span class="ae-switch">◉ ◇</span>':isAudio?'<span class="px-0.5 border border-white/20 rounded">M</span><span class="px-0.5 border border-white/20 rounded">S</span>':'<i data-lucide="eye" class="w-3 h-3"></i>'}</div>
-                        </div>`;
-                    }).join('')}
-                `;
-            }
-
-            // Rebind playhead and clip interactions after the render.
-            bindUnifiedTimelineInteractions();
-            lucide.createIcons();
-
-            const badge=document.getElementById('timeline-mode-badge');
-            if(badge){
-                badge.textContent=timelineModeConfig[mode].label;
-                badge.className=`timeline-mode-badge ${mode}`;
-            }
-            showToast(`Timeline switched to ${timelineModeConfig[mode].title}. Same project data retained.`);
-        }
-
-        function bindUnifiedTimelineInteractions(){
-            const ph=document.getElementById('playhead');
-            if(ph){
-                const cap=ph.querySelector('.playhead-cap');
-                cap?.addEventListener('pointerdown',()=>{isScrubbing=true;document.body.style.cursor='ew-resize';});
-            }
-            document.querySelectorAll('#timeline-area [data-clip-id]').forEach(clip=>{
-                clip.addEventListener('dblclick',()=>{
-                    const data=unifiedTimelineProject.clips.find(c=>c.id===clip.dataset.clipId);
-                    if(data){
-                        unifiedTimelineProject.playhead=data.start;
-                        updateUnifiedPlayhead();
-                        showToast(`${data.name} opened in Inspector`);
-                    }
-                });
-            });
-        }
-
-        function updateUnifiedPlayhead(){
-            const ph=document.getElementById('playhead');
-            if(ph) ph.style.left=`${timelineX(unifiedTimelineProject.playhead)}px`;
-            state.playheadX=timelineX(unifiedTimelineProject.playhead);
-            updatePlayheadUI();
-        }
-
-        document.getElementById('timeline-mode-select')?.addEventListener('change',e=>{
-            renderUnifiedTimeline(e.target.value);
-        });
-        document.getElementById('timeline-zoom')?.addEventListener('input',()=>{
-            const mode=document.getElementById('timeline-mode-select')?.value||'premiere';
-            renderUnifiedTimeline(mode);
-        });
-
-        const originalRenderUnifiedTimeline=renderUnifiedTimeline;
-        renderUnifiedTimeline=function(style){
-            const base=(style==='resolve-cut'||style==='resolve-color')?'resolve':(style==='ae-motion'?'ae':style);
-            originalRenderUnifiedTimeline(base);
-            const badge=document.getElementById('timeline-mode-badge');
-            if(badge){const labels={premiere:'PREMIERE EDIT',ae:'AFTER EFFECTS',resolve:'RESOLVE EDIT','resolve-cut':'RESOLVE CUT','resolve-color':'RESOLVE COLOR','ae-motion':'AE MOTION'};badge.textContent=labels[style]||style.toUpperCase()}
-            try{localStorage.setItem('cosmic-timeline-style',style)}catch(_){}
-        };
-
-        // Initialize the shared project in the user's last timeline style.
-        const savedTimelineStyle=(()=>{try{return localStorage.getItem('cosmic-timeline-style')||'premiere'}catch(_){return 'premiere'}})();
-        const timelineStyleSelect=document.getElementById('timeline-mode-select');
-        if(timelineStyleSelect)timelineStyleSelect.value=savedTimelineStyle;
-        renderUnifiedTimeline(savedTimelineStyle);
-
-        // --- AUTO-INIT PROJECT ---
-        // Try to load existing project, or create a new one
-        (async function initProject() {
-            try {
-                // List existing projects
-                const projects = await apiGet('/api/project');
-                if (projects && projects.projects && projects.projects.length > 0) {
-                    // Load the most recent project
-                    const proj = projects.projects[0];
-                    currentProjectId = proj.id;
-                    currentProject = proj;
-                    showToast('Loaded project: ' + proj.name, 'success');
-                    // Load nodes from compositor
-                    const nodesResult = await apiPost('/api/compositor/nodes', { project_id: currentProjectId });
-                    if (nodesResult && nodesResult.nodes) {
-                        state.nodes = nodesResult.nodes;
-                    }
-                    // Load connections
-                    const connResp = await fetch(API_BASE + '/api/compositor/connections?project_id=' + currentProjectId);
-                    const connData = await connResp.json();
-                    if (connData && connData.connections) {
-                        state.connections = connData.connections;
-                    }
-                } else {
-                    // Create a new project
-                    const result = await apiPost('/api/project', {
-                        name: 'Untitled Project',
-                        width: 1920,
-                        height: 1080,
-                        fps: 24
-                    });
-                    if (result && result.project_id) {
-                        currentProjectId = result.project_id;
-                        currentProject = result.project;
-                        showToast('Created new project: ' + result.project.name, 'success');
-                    }
-                }
-            } catch(e) {
-                console.warn('Auto-init project skipped (server may not be running):', e);
-                showToast('Backend not connected — running in offline mode', 'info');
-            }
-        })();
 
     </script>
 </body>
