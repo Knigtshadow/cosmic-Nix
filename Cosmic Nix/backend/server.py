@@ -2126,6 +2126,2296 @@ def get_timeline_duration(project_id):
         return jsonify({'error': str(e)}), 500
 
 
+# ==================== SYSTEM 4: NODE COMPOSITOR API ====================
+# Compositor engine (lazy-loaded — shares DB with server)
+_compositor_engine = None
+
+def get_compositor_engine():
+    global _compositor_engine
+    if _compositor_engine is None:
+        _compositor_engine = CompositorEngine(str(DATABASE_PATH))
+    return _compositor_engine
+
+
+@app.route('/api/compositor/nodes', methods=['POST'])
+def create_compositor_node():
+    """Create a node in the compositor graph."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    node_type = data.get('node_type', 'solid')
+    name = data.get('name', node_type.capitalize())
+    x = data.get('x', 100)
+    y = data.get('y', 100)
+    properties = data.get('properties', {})
+
+    if not project_id:
+        return jsonify({'error': 'project_id required'}), 400
+
+    try:
+        engine = get_compositor_engine()
+        node_id = engine.create_node(project_id, node_type, name=name, x=x, y=y, properties=properties)
+        node = engine.get_node(node_id)
+        return jsonify({
+            'success': True,
+            'node': node.to_dict() if node else None,
+            'node_id': node_id,
+            'message': f'Node "{name}" created'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/nodes', methods=['GET'])
+def get_compositor_nodes():
+    """Get all nodes for a project."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+
+    if not project_id:
+        return jsonify({'error': 'project_id required'}), 400
+
+    try:
+        engine = get_compositor_engine()
+        nodes = engine.get_nodes(project_id)
+        return jsonify({
+            'success': True,
+            'nodes': [n.to_dict() for n in nodes],
+            'count': len(nodes)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/nodes/<int:node_id>', methods=['GET'])
+def get_compositor_node(node_id):
+    """Get a single node."""
+    try:
+        engine = get_compositor_engine()
+        node = engine.get_node(node_id)
+        if not node:
+            return jsonify({'error': 'Node not found'}), 404
+        return jsonify({'success': True, 'node': node.to_dict()})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/nodes/<int:node_id>', methods=['PUT'])
+def update_compositor_node(node_id):
+    """Update node properties."""
+    data = request.get_json() or {}
+    try:
+        engine = get_compositor_engine()
+        updated = engine.update_node(node_id, **data)
+        node = engine.get_node(node_id)
+        return jsonify({
+            'success': True,
+            'node': node.to_dict() if node else None,
+            'message': 'Node updated'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/nodes/<int:node_id>', methods=['DELETE'])
+def delete_compositor_node(node_id):
+    """Delete a node."""
+    try:
+        engine = get_compositor_engine()
+        result = engine.delete_node(node_id)
+        return jsonify({'success': True, 'message': 'Node deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/nodes/<int:node_id>/duplicate', methods=['POST'])
+def duplicate_compositor_node(node_id):
+    """Duplicate a node."""
+    data = request.get_json() or {}
+    new_name = data.get('new_name')
+    project_id = data.get('project_id')
+
+    try:
+        engine = get_compositor_engine()
+        new_id = engine.duplicate_node(project_id, node_id, new_name=new_name)
+        node = engine.get_node(new_id)
+        return jsonify({
+            'success': True,
+            'node': node.to_dict() if node else None,
+            'node_id': new_id
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/connections', methods=['POST'])
+def create_compositor_connection():
+    """Create a connection between two nodes."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    source_node_id = data.get('source_node_id')
+    target_node_id = data.get('target_node_id')
+    source_port = data.get('source_port', 0)
+    target_port = data.get('target_port', 0)
+
+    if not all([project_id, source_node_id, target_node_id]):
+        return jsonify({'error': 'project_id, source_node_id, target_node_id required'}), 400
+
+    try:
+        engine = get_compositor_engine()
+        conn_id = engine.create_connection(project_id, source_node_id, target_node_id,
+                                            source_port, target_port)
+        conn = engine.get_connection(conn_id)
+        return jsonify({
+            'success': True,
+            'connection': conn.to_dict() if conn else None,
+            'connection_id': conn_id
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/connections', methods=['GET'])
+def get_compositor_connections():
+    """Get all connections for a project."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    if not project_id:
+        return jsonify({'error': 'project_id required'}), 400
+    try:
+        engine = get_compositor_engine()
+        connections = engine.get_connections(project_id)
+        return jsonify({
+            'success': True,
+            'connections': [c.to_dict() for c in connections],
+            'count': len(connections)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/connections/<int:conn_id>', methods=['DELETE'])
+def delete_compositor_connection(conn_id):
+    """Delete a connection."""
+    try:
+        engine = get_compositor_engine()
+        engine.delete_connection(conn_id)
+        return jsonify({'success': True, 'message': 'Connection deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/precompose', methods=['POST'])
+def precompose_nodes():
+    """Pre-compose multiple nodes into a compound node."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    node_ids = data.get('node_ids', [])
+    new_name = data.get('name', 'Pre-comp')
+
+    if not project_id or not node_ids:
+        return jsonify({'error': 'project_id and node_ids required'}), 400
+
+    try:
+        engine = get_compositor_engine()
+        compound_id = engine.precompose(project_id, node_ids, new_name)
+        node = engine.get_node(compound_id)
+        return jsonify({
+            'success': True,
+            'node': node.to_dict() if node else None,
+            'compound_id': compound_id
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/evaluate', methods=['POST'])
+def evaluate_compositor():
+    """Evaluate the compositor graph and return a frame."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    end_node_id = data.get('end_node_id')
+    time = data.get('time', 0.0)
+    width = data.get('width', 1920)
+    height = data.get('height', 1080)
+
+    if not project_id:
+        return jsonify({'error': 'project_id required'}), 400
+
+    try:
+        engine = get_compositor_engine()
+        frame = engine.evaluate(project_id, end_node_id=end_node_id, time=time,
+                                width=width, height=height)
+        if frame is None:
+            return jsonify({'error': 'Evaluation failed — no frame produced'}), 500
+        return jsonify({
+            'success': True,
+            'frame_shape': list(frame.shape),
+            'frame_mean': frame.mean(axis=(0, 1)).tolist(),
+            'width': width,
+            'height': height,
+            'time': time
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/render-chain', methods=['GET'])
+def get_render_chain():
+    """Get the render chain (upstream nodes) for a node."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    end_node_id = data.get('end_node_id')
+
+    if not project_id or not end_node_id:
+        return jsonify({'error': 'project_id and end_node_id required'}), 400
+
+    try:
+        engine = get_compositor_engine()
+        chain = engine.get_render_chain(project_id, end_node_id)
+        return jsonify({
+            'success': True,
+            'chain': chain,
+            'count': len(chain)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/property-defs', methods=['GET'])
+def get_property_definitions():
+    """Get property definitions for node types."""
+    data = request.get_json() or {}
+    node_type = data.get('node_type')
+    try:
+        engine = get_compositor_engine()
+        defs = engine.get_property_definitions(node_type)
+        return jsonify({'success': True, 'definitions': defs})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/compositor/blend-modes', methods=['GET'])
+def get_blend_modes():
+    """Get list of available blend modes."""
+    try:
+        engine = get_compositor_engine()
+        modes = engine.get_blend_mode_list()
+        return jsonify({'success': True, 'blend_modes': modes, 'count': len(modes)})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 5: EFFECTS & VFX API ====================
+
+@app.route('/api/effects-vfx/browser', methods=['GET'])
+def effects_vfx_browser():
+    """Get the full effects browser listing (all 198 effects)."""
+    try:
+        from system5_effects_vfx import EffectsVFX
+        engine = EffectsVFX()
+        browser = engine.get_browser()
+        return jsonify({
+            'success': True,
+            'effects': browser['effects'],
+            'categories': browser['categories'],
+            'count': browser['count']
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effects-vfx/search', methods=['POST'])
+def effects_vfx_search():
+    """Search effects by name or category."""
+    data = request.get_json() or {}
+    query = data.get('query', '')
+    category = data.get('category', None)
+    try:
+        from system5_effects_vfx import EffectsVFX
+        engine = EffectsVFX()
+        results = engine.search_effects(query, category=category)
+        return jsonify({
+            'success': True,
+            'results': results,
+            'count': len(results)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effects-vfx/apply', methods=['POST'])
+def apply_effect_vfx():
+    """Apply an effect to a clip/image."""
+    data = request.get_json() or {}
+    clip_id = data.get('clip_id')
+    effect_name = data.get('effect_name')
+    parameters = data.get('parameters', {})
+
+    if not clip_id or not effect_name:
+        return jsonify({'error': 'clip_id and effect_name required'}), 400
+
+    try:
+        from system5_effects_vfx import EffectsVFX
+        engine = EffectsVFX()
+        result = engine.apply_effect(clip_id, effect_name, parameters)
+        return jsonify({
+            'success': True,
+            'effect_id': result.get('effect_id'),
+            'message': result.get('message', 'Effect applied')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effects-vfx/remove', methods=['POST'])
+def remove_effect_vfx():
+    """Remove an effect from a clip."""
+    data = request.get_json() or {}
+    clip_id = data.get('clip_id')
+    effect_id = data.get('effect_id')
+
+    if not clip_id or not effect_id:
+        return jsonify({'error': 'clip_id and effect_id required'}), 400
+
+    try:
+        from system5_effects_vfx import EffectsVFX
+        engine = EffectsVFX()
+        result = engine.remove_effect(clip_id, effect_id)
+        return jsonify({'success': True, 'message': result.get('message', 'Effect removed')})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effects-vfx/reorder', methods=['POST'])
+def reorder_effects_vfx():
+    """Reorder effects on a clip."""
+    data = request.get_json() or {}
+    clip_id = data.get('clip_id')
+    effect_ids = data.get('effect_ids', [])
+
+    if not clip_id or not effect_ids:
+        return jsonify({'error': 'clip_id and effect_ids required'}), 400
+
+    try:
+        from system5_effects_vfx import EffectsVFX
+        engine = EffectsVFX()
+        result = engine.reorder_effects(clip_id, effect_ids)
+        return jsonify({'success': True, 'message': result.get('message', 'Effects reordered')})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 6: COLOR GRADING API ====================
+
+@app.route('/api/color-grading/looks', methods=['GET'])
+def list_color_looks():
+    """Get list of all creative looks."""
+    try:
+        from system6_color_grading import ColorGradingEngine
+        engine = ColorGradingEngine()
+        looks = engine.get_looks()
+        return jsonify({
+            'success': True,
+            'looks': looks,
+            'count': len(looks)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/color-grading/apply', methods=['POST'])
+def apply_color_look():
+    """Apply a creative look to a frame/clip."""
+    data = request.get_json() or {}
+    frame_data = data.get('frame_data')  # base64 or path
+    look_name = data.get('look')
+    intensity = data.get('intensity', 1.0)
+
+    if not look_name:
+        return jsonify({'error': 'look required'}), 400
+
+    try:
+        from system6_color_grading import ColorGradingEngine
+        engine = ColorGradingEngine()
+        result = engine.apply_look(look_name, intensity=intensity)
+        return jsonify({
+            'success': True,
+            'look': look_name,
+            'intensity': intensity,
+            'message': f'Look "{look_name}" applied'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/color-grading/curves', methods=['POST'])
+def apply_color_curves():
+    """Apply color curves (RGB/Log/Shadow/Highlight)."""
+    data = request.get_json() or {}
+    frame_data = data.get('frame_data')
+    curves = data.get('curves', {})
+    try:
+        from system6_color_grading import ColorGradingEngine
+        engine = ColorGradingEngine()
+        result = engine.apply_curves(curves)
+        return jsonify({
+            'success': True,
+            'curves_applied': list(curves.keys()),
+            'message': 'Color curves applied'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/color-grading/wheels', methods=['POST'])
+def apply_color_wheels():
+    """Apply color wheel adjustments (lift/gamma/gain)."""
+    data = request.get_json() or {}
+    lift = data.get('lift', [0, 0, 0])
+    gamma = data.get('gamma', [1, 1, 1])
+    gain = data.get('gain', [1, 1, 1])
+
+    try:
+        from system6_color_grading import ColorGradingEngine
+        engine = ColorGradingEngine()
+        result = engine.apply_color_wheels(lift=lift, gamma=gamma, gain=gain)
+        return jsonify({
+            'success': True,
+            'lift': lift,
+            'gamma': gamma,
+            'gain': gain,
+            'message': 'Color wheels applied'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/color-grading/scope/waveform', methods=['POST'])
+def get_waveform_scope():
+    """Get waveform scope data for a frame."""
+    data = request.get_json() or {}
+    frame_data = data.get('frame_data')
+    width = data.get('width', 640)
+    try:
+        from system6_color_grading import ColorGradingEngine
+        engine = ColorGradingEngine()
+        waveform = engine.get_waveform(frame_data, width=width)
+        return jsonify({
+            'success': True,
+            'waveform': waveform,
+            'width': width
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/color-grading/scope/vectorscope', methods=['POST'])
+def get_vectorscope():
+    """Get vectorscope data for a frame."""
+    data = request.get_json() or {}
+    frame_data = data.get('frame_data')
+    try:
+        from system6_color_grading import ColorGradingEngine
+        engine = ColorGradingEngine()
+        scope = engine.get_vectorscope(frame_data)
+        return jsonify({
+            'success': True,
+            'vectorscope': scope
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 7: AUDIO MIXER API ====================
+
+@app.route('/api/audio/mixer/init', methods=['POST'])
+def init_audio_mixer():
+    """Initialize audio mixer for a project."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer(project_id=project_id)
+        return jsonify({
+            'success': True,
+            'mixer_id': mixer.mixer_id,
+            'tracks': mixer.get_track_summary(),
+            'message': 'Audio mixer initialized'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/track', methods=['POST'])
+def add_audio_track():
+    """Add an audio track to the mixer."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    name = data.get('name', 'Audio Track')
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer(project_id=project_id)
+        track_id = mixer.add_track(name=name)
+        return jsonify({
+            'success': True,
+            'track_id': track_id,
+            'message': f'Track "{name}" added'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/track/<int:track_id>', methods=['PUT'])
+def update_audio_track(track_id):
+    """Update audio track settings (mute, solo, volume, pan)."""
+    data = request.get_json() or {}
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer()
+        mixer.update_track(track_id, **data)
+        return jsonify({'success': True, 'message': 'Track updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/meters', methods=['GET'])
+def get_audio_meters():
+    """Get audio meter levels."""
+    data = request.get_json() or {}
+    mixer_id = data.get('mixer_id')
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer(mixer_id=mixer_id) if mixer_id else AudioMixer()
+        meters = mixer.get_meters()
+        return jsonify({
+            'success': True,
+            'meters': meters
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/loudness', methods=['POST'])
+def analyze_loudness():
+    """Analyze loudness of audio and suggest normalization."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    target_lufs = data.get('target_lufs', -14.0)
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer()
+        result = mixer.analyze_loudness(audio_path, target_lufs=target_lufs)
+        return jsonify({
+            'success': True,
+            'loudness': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/normalize', methods=['POST'])
+def normalize_audio():
+    """Normalize audio to target loudness."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    output_path = data.get('output_path')
+    target_lufs = data.get('target_lufs', -14.0)
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer()
+        result = mixer.normalize_audio(audio_path, output_path, target_lufs)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/pan', methods=['POST'])
+def pan_audio():
+    """Pan audio left/right."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    output_path = data.get('output_path')
+    pan_value = data.get('pan', 0.0)  # -1.0 left to +1.0 right
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer()
+        result = mixer.pan_audio(audio_path, output_path, pan_value)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/eq', methods=['POST'])
+def apply_audio_eq():
+    """Apply equaliser to audio."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    output_path = data.get('output_path')
+    eq_settings = data.get('eq', {})
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer()
+        result = mixer.apply_equaliser(audio_path, output_path, eq_settings)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/audio/mixer/duck', methods=['POST'])
+def duck_audio():
+    """Duck audio (lower volume when another track plays)."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    output_path = data.get('output_path')
+    duck_amount = data.get('amount', -10.0)  # dB reduction
+    try:
+        from system7_audio_mixer import AudioMixer
+        mixer = AudioMixer()
+        result = mixer.duck_audio(audio_path, output_path, duck_amount)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 8: TRANSITIONS API ====================
+
+@app.route('/api/transitions/browser', methods=['GET'])
+def transitions_browser():
+    """Get the full transitions browser (all transitions)."""
+    try:
+        from system8_transitions import TransitionsBrowser
+        browser = TransitionsBrowser()
+        return jsonify({
+            'success': True,
+            'transitions': browser.get_all_transitions(),
+            'count': browser.count
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/transitions/search', methods=['POST'])
+def transitions_search():
+    """Search transitions by name."""
+    data = request.get_json() or {}
+    query = data.get('query', '')
+    try:
+        from system8_transitions import TransitionsBrowser
+        browser = TransitionsBrowser()
+        results = browser.search(query)
+        return jsonify({
+            'success': True,
+            'results': results,
+            'count': len(results)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/transitions/apply', methods=['POST'])
+def apply_transition():
+    """Apply a transition between two clips."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    clip_a_id = data.get('clip_a_id')
+    clip_b_id = data.get('clip_b_id')
+    transition_name = data.get('transition')
+    duration = data.get('duration', 1.0)
+
+    if not all([project_id, clip_a_id, clip_b_id, transition_name]):
+        return jsonify({'error': 'project_id, clip_a_id, clip_b_id, transition required'}), 400
+
+    try:
+        from system8_transitions import TransitionsBrowser
+        browser = TransitionsBrowser()
+        result = browser.apply_transition(project_id, clip_a_id, clip_b_id,
+                                          transition_name, duration)
+        return jsonify({
+            'success': True,
+            'transition_id': result.get('transition_id'),
+            'message': result.get('message', 'Transition applied')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/transitions/remove', methods=['POST'])
+def remove_transition():
+    """Remove a transition."""
+    data = request.get_json() or {}
+    transition_id = data.get('transition_id')
+    try:
+        from system8_transitions import TransitionsBrowser
+        browser = TransitionsBrowser()
+        result = browser.remove_transition(transition_id)
+        return jsonify({'success': True, 'message': result.get('message', 'Transition removed')})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/transitions/preview', methods=['POST'])
+def preview_transition():
+    """Preview a transition between two frames."""
+    data = request.get_json() or {}
+    frame_a = data.get('frame_a')  # base64 or path
+    frame_b = data.get('frame_b')
+    transition_name = data.get('transition', 'cross Dissolve')
+    duration = data.get('duration', 1.0)
+    try:
+        from system8_transitions import TransitionsBrowser
+        browser = TransitionsBrowser()
+        result = browser.preview_transition(frame_a, frame_b, transition_name, duration)
+        return jsonify({
+            'success': True,
+            'preview': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 9: TEXT & GRAPHICS API ====================
+
+@app.route('/api/text/presets', methods=['GET'])
+def list_text_presets():
+    """Get all available text presets."""
+    try:
+        from system9_text_graphics import TextGraphicsEngine
+        engine = TextGraphicsEngine()
+        presets = engine.get_presets()
+        return jsonify({
+            'success': True,
+            'presets': presets,
+            'count': len(presets)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/text/apply', methods=['POST'])
+def apply_text_preset():
+    """Apply a text preset to create text graphics."""
+    data = request.get_json() or {}
+    preset_name = data.get('preset')
+    text = data.get('text', '')
+    duration = data.get('duration', 3.0)
+    position = data.get('position', [960, 540])
+
+    if not preset_name:
+        return jsonify({'error': 'preset required'}), 400
+
+    try:
+        from system9_text_graphics import TextGraphicsEngine
+        engine = TextGraphicsEngine()
+        result = engine.apply_preset(preset_name, text=text, duration=duration,
+                                      position=position)
+        return jsonify({
+            'success': True,
+            'text_id': result.get('text_id'),
+            'message': result.get('message', 'Text created')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/text/render', methods=['POST'])
+def render_text():
+    """Render text to an image/frame."""
+    data = request.get_json() or {}
+    text = data.get('text', 'Text')
+    font_size = data.get('font_size', 48)
+    color = data.get('color', [255, 255, 255, 255])
+    position = data.get('position', [960, 540])
+    width = data.get('width', 1920)
+    height = data.get('height', 1080)
+    try:
+        from system9_text_graphics import TextGraphicsEngine
+        engine = TextGraphicsEngine()
+        result = engine.render_text(text, font_size, color, position, width, height)
+        return jsonify({
+            'success': True,
+            'render': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/text/animate', methods=['POST'])
+def animate_text():
+    """Animate text with entrance/exit animations."""
+    data = request.get_json() or {}
+    text_id = data.get('text_id')
+    animation = data.get('animation', 'slide_up')
+    duration = data.get('duration', 2.0)
+    try:
+        from system9_text_graphics import TextGraphicsEngine
+        engine = TextGraphicsEngine()
+        result = engine.animate_text(text_id, animation, duration)
+        return jsonify({
+            'success': True,
+            'animation': animation,
+            'message': 'Text animation applied'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 10: GRAPH EDITOR API ====================
+
+@app.route('/api/graph/curves', methods=['POST'])
+def create_curve():
+    """Create a curve with keyframes."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    node_id = data.get('node_id')
+    property_name = data.get('property', 'position')
+    keyframes = data.get('keyframes', [])
+
+    if not node_id:
+        return jsonify({'error': 'node_id required'}), 400
+
+    try:
+        from system10_graph_editor import GraphEditor
+        editor = GraphEditor(project_id)
+        curve_id = editor.create_curve(node_id, property_name, keyframes)
+        return jsonify({
+            'success': True,
+            'curve_id': curve_id,
+            'message': 'Curve created'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/graph/curves', methods=['GET'])
+def get_curves():
+    """Get all curves for a node."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    node_id = data.get('node_id')
+    try:
+        from system10_graph_editor import GraphEditor
+        editor = GraphEditor(project_id)
+        curves = editor.get_curves(node_id)
+        return jsonify({
+            'success': True,
+            'curves': curves,
+            'count': len(curves)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/graph/curves/<int:curve_id>', methods=['PUT'])
+def update_curve(curve_id):
+    """Update curve keyframes (add, remove, move, scale)."""
+    data = request.get_json() or {}
+    try:
+        from system10_graph_editor import GraphEditor
+        editor = GraphEditor()
+        editor.update_curve(curve_id, **data)
+        return jsonify({'success': True, 'message': 'Curve updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/graph/curves/<int:curve_id>', methods=['DELETE'])
+def delete_curve(curve_id):
+    """Delete a curve."""
+    try:
+        from system10_graph_editor import GraphEditor
+        editor = GraphEditor()
+        editor.delete_curve(curve_id)
+        return jsonify({'success': True, 'message': 'Curve deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/graph/keyframe/add', methods=['POST'])
+def add_graph_keyframe():
+    """Add a keyframe to a curve."""
+    data = request.get_json() or {}
+    curve_id = data.get('curve_id')
+    time = data.get('time', 0)
+    value = data.get('value', 0)
+    try:
+        from system10_graph_editor import GraphEditor
+        editor = GraphEditor()
+        kf_id = editor.add_keyframe(curve_id, time, value)
+        return jsonify({
+            'success': True,
+            'keyframe_id': kf_id,
+            'message': 'Keyframe added'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/graph/keyframe/remove', methods=['POST'])
+def remove_graph_keyframe():
+    """Remove a keyframe from a curve."""
+    data = request.get_json() or {}
+    keyframe_id = data.get('keyframe_id')
+    try:
+        from system10_graph_editor import GraphEditor
+        editor = GraphEditor()
+        editor.remove_keyframe(keyframe_id)
+        return jsonify({'success': True, 'message': 'Keyframe removed'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/graph/snap', methods=['POST'])
+def snap_to_keyframe():
+    """Snap a time value to the nearest keyframe."""
+    data = request.get_json() or {}
+    curve_id = data.get('curve_id')
+    time = data.get('time', 0)
+    try:
+        from system10_graph_editor import GraphEditor
+        editor = GraphEditor()
+        snapped = editor.snap_to_keyframe(curve_id, time)
+        return jsonify({
+            'success': True,
+            'snapped_time': snapped
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 11: RENDER & EXPORT API ====================
+
+@app.route('/api/render-jobs', methods=['POST'])
+def create_render_job():
+    """Create a new render job."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    output_path = data.get('output_path')
+    settings = data.get('settings', {})
+
+    if not project_id:
+        return jsonify({'error': 'project_id required'}), 400
+
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        job_id = engine.create_job(project_id, output_path, settings)
+        return jsonify({
+            'success': True,
+            'job_id': job_id,
+            'message': 'Render job created'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-jobs', methods=['GET'])
+def list_render_jobs():
+    """List all render jobs."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        jobs = engine.list_jobs()
+        return jsonify({
+            'success': True,
+            'jobs': jobs,
+            'count': len(jobs)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-jobs/<int:job_id>', methods=['GET'])
+def get_render_job(job_id):
+    """Get render job details."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        job = engine.get_job(job_id)
+        if not job:
+            return jsonify({'error': 'Job not found'}), 404
+        return jsonify({'success': True, 'job': job})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-jobs/<int:job_id>', methods=['PUT'])
+def update_render_job(job_id):
+    """Update render job settings."""
+    data = request.get_json() or {}
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        engine.update_job(job_id, **data)
+        return jsonify({'success': True, 'message': 'Job updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-jobs/<int:job_id>/start', methods=['POST'])
+def start_render_job(job_id):
+    """Start a render job."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        result = engine.start_job(job_id)
+        return jsonify({
+            'success': True,
+            'job_id': job_id,
+            'status': result.get('status'),
+            'message': result.get('message', 'Render started')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-jobs/<int:job_id>/cancel', methods=['POST'])
+def cancel_render_job(job_id):
+    """Cancel a render job."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        engine.cancel_job(job_id)
+        return jsonify({'success': True, 'message': 'Render cancelled'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-jobs/<int:job_id>', methods=['DELETE'])
+def delete_render_job(job_id):
+    """Delete a render job."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        engine.remove_job(job_id)
+        return jsonify({'success': True, 'message': 'Job deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-jobs/<int:job_id>/status', methods=['GET'])
+def get_render_job_status(job_id):
+    """Get render job status."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        status = engine.get_job_status(job_id)
+        return jsonify({'success': True, 'status': status})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-formats', methods=['GET'])
+def list_render_formats():
+    """Get list of available render formats."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        formats = engine.get_supported_formats()
+        return jsonify({
+            'success': True,
+            'formats': formats,
+            'count': len(formats)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/render-presets', methods=['GET'])
+def list_render_presets():
+    """Get list of render presets."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        presets = engine.get_presets()
+        return jsonify({
+            'success': True,
+            'presets': presets,
+            'count': len(presets)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 12: PREVIEW & PLAYBACK API ====================
+
+@app.route('/api/playback/init', methods=['POST'])
+def init_playback():
+    """Initialize playback for a project."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(project_id)
+        return jsonify({
+            'success': True,
+            'engine_id': engine.engine_id,
+            'project_id': project_id,
+            'message': 'Playback initialized'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/play', methods=['POST'])
+def playback_play():
+    """Start playback."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        engine.play()
+        return jsonify({'success': True, 'playing': True})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/pause', methods=['POST'])
+def playback_pause():
+    """Pause playback."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        engine.pause()
+        return jsonify({'success': True, 'playing': False})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/stop', methods=['POST'])
+def playback_stop():
+    """Stop playback."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        engine.stop()
+        return jsonify({'success': True, 'playing': False, 'time': 0.0})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/seek', methods=['POST'])
+def playback_seek():
+    """Seek to a specific time."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    time = data.get('time', 0)
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        engine.seek(time)
+        return jsonify({
+            'success': True,
+            'time': time,
+            'frame': engine.get_current_frame()
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/frame', methods=['POST'])
+def playback_step_frame():
+    """Step forward or backward by frames."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    frames = data.get('frames', 1)
+    direction = data.get('direction', 'forward')
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        if direction == 'backward':
+            engine.step_backward(frames)
+        else:
+            engine.step_forward(frames)
+        return jsonify({
+            'success': True,
+            'time': engine.get_current_time(),
+            'frame': engine.get_current_frame()
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/loop', methods=['POST'])
+def set_playback_loop():
+    """Set playback loop mode."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    loop_mode = data.get('mode', 'off')  # off, loop, ping_pong
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        engine.set_loop_mode(loop_mode)
+        return jsonify({'success': True, 'loop_mode': loop_mode})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/speed', methods=['POST'])
+def set_playback_speed():
+    """Set playback speed."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    speed = data.get('speed', 1.0)
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        engine.set_playback_speed(speed)
+        return jsonify({'success': True, 'speed': speed})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/resolution', methods=['POST'])
+def set_playback_resolution():
+    """Set preview resolution."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    resolution = data.get('resolution', 'half')  # full, half, quarter
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        engine.set_preview_resolution(resolution)
+        return jsonify({'success': True, 'resolution': resolution})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/playback/frame-data', methods=['GET'])
+def get_playback_frame():
+    """Get the current frame data for display."""
+    data = request.get_json() or {}
+    engine_id = data.get('engine_id')
+    try:
+        from system12_playback import PlaybackEngine
+        engine = PlaybackEngine(engine_id=engine_id) if engine_id else PlaybackEngine()
+        frame = engine.get_current_frame_data()
+        return jsonify({
+            'success': True,
+            'frame': frame,
+            'time': engine.get_current_time(),
+            'frame_number': engine.get_current_frame()
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 13: UI/UX CONFIG API ====================
+
+@app.route('/api/ui/preferences', methods=['GET'])
+def get_ui_preferences():
+    """Get current UI preferences."""
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        return jsonify({
+            'success': True,
+            'preferences': prefs.export_settings()
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/preferences', methods=['PUT'])
+def save_ui_preferences():
+    """Save UI preferences."""
+    data = request.get_json() or {}
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        prefs.import_settings(data)
+        return jsonify({
+            'success': True,
+            'preferences': prefs.export_settings(),
+            'message': 'Preferences saved'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/workspaces', methods=['GET'])
+def list_workspaces():
+    """Get available workspaces."""
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        workspaces = prefs.get_workspaces()
+        return jsonify({
+            'success': True,
+            'workspaces': workspaces,
+            'active': prefs.active_workspace,
+            'count': len(workspaces)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/workspaces', methods=['POST'])
+def create_workspace():
+    """Create a new workspace."""
+    data = request.get_json() or {}
+    name = data.get('name', 'New Workspace')
+    panel_layout = data.get('panel_layout', {})
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        ws_id = prefs.create_workspace(name, panel_layout)
+        return jsonify({
+            'success': True,
+            'workspace_id': ws_id,
+            'message': f'Workspace "{name}" created'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/workspaces/<int:ws_id>', methods=['PUT'])
+def update_workspace(ws_id):
+    """Update a workspace."""
+    data = request.get_json() or {}
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        prefs.update_workspace(ws_id, data)
+        return jsonify({'success': True, 'message': 'Workspace updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/workspaces/<int:ws_id>', methods=['DELETE'])
+def delete_workspace(ws_id):
+    """Delete a workspace."""
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        prefs.delete_workspace(ws_id)
+        return jsonify({'success': True, 'message': 'Workspace deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/workspaces/<int:ws_id>/activate', methods=['POST'])
+def activate_workspace(ws_id):
+    """Activate a workspace."""
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        prefs.set_active_workspace(ws_id)
+        return jsonify({
+            'success': True,
+            'active_workspace': ws_id,
+            'message': 'Workspace activated'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/shortcuts', methods=['GET'])
+def get_shortcuts():
+    """Get keyboard shortcuts."""
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        shortcuts = prefs.get_shortcuts()
+        return jsonify({
+            'success': True,
+            'shortcuts': shortcuts,
+            'count': len(shortcuts)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/shortcuts', methods=['PUT'])
+def update_shortcuts():
+    """Update keyboard shortcuts."""
+    data = request.get_json() or {}
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        prefs.update_shortcuts(data)
+        return jsonify({'success': True, 'message': 'Shortcuts updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/themes', methods=['GET'])
+def list_themes():
+    """Get available themes."""
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        themes = prefs.get_themes()
+        return jsonify({
+            'success': True,
+            'themes': themes,
+            'active': prefs.get_theme(),
+            'count': len(themes)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/themes', methods=['POST'])
+def create_theme():
+    """Create a custom theme."""
+    data = request.get_json() or {}
+    name = data.get('name', 'Custom Theme')
+    colors = data.get('colors', {})
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        theme_id = prefs.create_theme(name, colors)
+        return jsonify({
+            'success': True,
+            'theme_id': theme_id,
+            'message': f'Theme "{name}" created'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/panel-states', methods=['GET'])
+def get_panel_states():
+    """Get panel collapse/expand states."""
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        states = prefs.get_panel_states()
+        return jsonify({
+            'success': True,
+            'panel_states': states
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ui/panel-states', methods=['PUT'])
+def update_panel_states():
+    """Update panel collapse/expand states."""
+    data = request.get_json() or {}
+    try:
+        from system13_ui_config import UIUserPreferences
+        prefs = UIUserPreferences()
+        prefs.set_panel_states(data)
+        return jsonify({'success': True, 'message': 'Panel states saved'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 14: PROJECT FORMAT API ====================
+
+@app.route('/api/project/<int:project_id>/export', methods=['POST'])
+def export_project_format():
+    """Export project to various formats (JSON, XML, FCPXML, etc.)."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    fmt = data.get('format', 'json')  # json, xml, fcpxml, xmeml, premiere
+    output_path = data.get('output_path')
+
+    if not project_id:
+        return jsonify({'error': 'project_id required'}), 400
+
+    try:
+        from system14_project_format import ProjectFormatExporter
+        exporter = ProjectFormatExporter()
+        result = exporter.export(project_id, fmt, output_path)
+        return jsonify({
+            'success': True,
+            'format': fmt,
+            'output': result.get('output_path'),
+            'message': result.get('message', f'Exported as {fmt}')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/import', methods=['POST'])
+def import_project_format():
+    """Import a project from various formats."""
+    data = request.get_json() or {}
+    file_path = data.get('file_path')
+    fmt = data.get('format', 'auto')
+    project_name = data.get('name', 'Imported Project')
+
+    if not file_path:
+        return jsonify({'error': 'file_path required'}), 400
+
+    try:
+        from system14_project_format import ProjectFormatExporter
+        exporter = ProjectFormatExporter()
+        result = exporter.import_file(file_path, fmt, project_name)
+        return jsonify({
+            'success': True,
+            'project_id': result.get('project_id'),
+            'message': result.get('message', 'Import complete')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/auto-save', methods=['POST'])
+def trigger_project_autosave():
+    """Trigger auto-save for a project."""
+    project_id = request.get_json().get('project_id') if request.get_json() else None
+    if not project_id:
+        return jsonify({'error': 'project_id required'}), 400
+    try:
+        from system14_project_format import ProjectFormatExporter
+        exporter = ProjectFormatExporter()
+        result = exporter.auto_save(project_id)
+        return jsonify({
+            'success': True,
+            'auto_saved': result.get('auto_saved', True),
+            'file': result.get('file_path'),
+            'message': 'Auto-saved'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/auto-saves', methods=['GET'])
+def list_auto_saves():
+    """List auto-save files for a project."""
+    data = request.get_json() or {}
+    project_name = data.get('project_name')
+    if not project_name:
+        return jsonify({'error': 'project_name required'}), 400
+    try:
+        from system14_project_format import ProjectFormatExporter
+        exporter = ProjectFormatExporter()
+        saves = exporter.list_auto_saves(project_name)
+        return jsonify({
+            'success': True,
+            'auto_saves': saves,
+            'count': len(saves)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/auto-save/recover', methods=['POST'])
+def recover_auto_save():
+    """Recover from an auto-save file."""
+    data = request.get_json() or {}
+    project_name = data.get('project_name')
+    try:
+        from system14_project_format import ProjectFormatExporter
+        exporter = ProjectFormatExporter()
+        project = exporter.recover_last_auto_save(project_name)
+        return jsonify({
+            'success': True,
+            'project': project,
+            'message': 'Recovered from auto-save'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/templates', methods=['GET'])
+def list_project_templates():
+    """Get available project templates."""
+    try:
+        from system14_project_format import ProjectFormatExporter
+        exporter = ProjectFormatExporter()
+        templates = exporter.get_templates()
+        return jsonify({
+            'success': True,
+            'templates': templates,
+            'count': len(templates)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 15: PERFORMANCE & GPU API ====================
+
+@app.route('/api/performance/gpu/status', methods=['GET'])
+def gpu_status():
+    """Get GPU status and capabilities."""
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        status = pm.get_gpu_status()
+        return jsonify({
+            'success': True,
+            'gpu': status
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/gpu/memory', methods=['GET'])
+def gpu_memory():
+    """Get GPU memory usage."""
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        mem = pm.get_gpu_memory()
+        return jsonify({
+            'success': True,
+            'memory': mem
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/gpu/encode', methods=['POST'])
+def test_gpu_encode():
+    """Test GPU encoding speed."""
+    data = request.get_json() or {}
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        result = pm.test_gpu_encode()
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/gpu/effects', methods=['POST'])
+def route_effect_to_gpu():
+    """Route an effect to GPU acceleration."""
+    data = request.get_json() or {}
+    effect_name = data.get('effect_name')
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        result = pm.route_to_gpu(effect_name)
+        return jsonify({
+            'success': True,
+            'gpu_routed': result.get('gpu_routed', False),
+            'message': result.get('message', 'Effect routed')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/proxy/check', methods=['POST'])
+def check_proxy_needed():
+    """Check if a file needs a proxy based on its resolution."""
+    data = request.get_json() or {}
+    filepath = data.get('filepath')
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        needs_proxy = pm.check_proxy_needed(filepath)
+        return jsonify({
+            'success': True,
+            'needs_proxy': needs_proxy,
+            'recommendation': 'Generate proxy' if needs_proxy else 'No proxy needed'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/proxy/generate', methods=['POST'])
+def generate_proxy_file():
+    """Generate a proxy file."""
+    data = request.get_json() or {}
+    filepath = data.get('filepath')
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        result = pm.generate_proxy(filepath)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/benchmark', methods=['POST'])
+def run_performance_benchmark():
+    """Run a performance benchmark."""
+    data = request.get_json() or {}
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        benchmark = pm.run_benchmark()
+        return jsonify({
+            'success': True,
+            'benchmark': benchmark
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/tier', methods=['GET'])
+def get_performance_tier():
+    """Get the current performance tier."""
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        tier = pm.get_performance_tier()
+        return jsonify({
+            'success': True,
+            'tier': tier,
+            'description': pm.get_tier_description(tier)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/tier', methods=['PUT'])
+def set_performance_tier():
+    """Set the performance tier."""
+    data = request.get_json() or {}
+    tier = data.get('tier', 'balanced')
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        pm.set_performance_tier(tier)
+        return jsonify({
+            'success': True,
+            'tier': tier,
+            'message': f'Performance tier set to {tier}'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/performance/profiles', methods=['GET'])
+def list_perf_profiles():
+    """List performance profiles."""
+    try:
+        from system15_performance import PerformanceManager
+        pm = PerformanceManager()
+        profiles = pm.list_profiles()
+        return jsonify({
+            'success': True,
+            'profiles': profiles,
+            'count': len(profiles)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 16: TESTING & QUALITY API ====================
+
+@app.route('/api/testing/run', methods=['POST'])
+def run_quality_tests():
+    """Run quality tests on a system."""
+    data = request.get_json() or {}
+    system_name = data.get('system', 'all')
+    try:
+        from system16_testing import TestingFramework
+        tf = TestingFramework()
+        result = tf.run_tests(system_name=system_name)
+        return jsonify({
+            'success': True,
+            'results': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/testing/results', methods=['GET'])
+def get_test_results():
+    """Get test results."""
+    data = request.get_json() or {}
+    system_name = data.get('system', 'all')
+    try:
+        from system16_testing import TestingFramework
+        tf = TestingFramework()
+        results = tf.get_results(system_name)
+        return jsonify({
+            'success': True,
+            'results': results
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/testing/quality-score', methods=['GET'])
+def get_quality_score():
+    """Get overall quality score."""
+    try:
+        from system16_testing import TestingFramework
+        tf = TestingFramework()
+        score = tf.get_quality_score()
+        return jsonify({
+            'success': True,
+            'quality_score': score
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/testing/benchmark', methods=['POST'])
+def run_benchmark_test():
+    """Run a benchmark test."""
+    data = request.get_json() or {}
+    test_name = data.get('test', 'render_speed')
+    try:
+        from system16_testing import TestingFramework
+        tf = TestingFramework()
+        result = tf.run_benchmark(test_name)
+        return jsonify({
+            'success': True,
+            'benchmark': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 17: SPEECH API ====================
+
+@app.route('/api/speech/tts', methods=['POST'])
+def text_to_speech():
+    """Convert text to speech."""
+    data = request.get_json() or {}
+    text = data.get('text', '')
+    voice = data.get('voice', 'David')
+    output_path = data.get('output_path')
+    speed = data.get('speed', 1.0)
+
+    if not text:
+        return jsonify({'error': 'text required'}), 400
+
+    try:
+        from system17_speech import SpeechEngine
+        engine = SpeechEngine()
+        result = engine.text_to_speech(text, voice=voice, output_path=output_path, speed=speed)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/speech/tts/voices', methods=['GET'])
+def list_tts_voices():
+    """List available TTS voices."""
+    try:
+        from system17_speech import SpeechEngine
+        engine = SpeechEngine()
+        voices = engine.list_voices()
+        return jsonify({
+            'success': True,
+            'voices': voices,
+            'count': len(voices)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/speech/tts/synthesize-stream', methods=['POST'])
+def synthesize_speech_stream():
+    """Synthesize speech and return audio data."""
+    data = request.get_json() or {}
+    text = data.get('text', '')
+    voice = data.get('voice', 'David')
+    try:
+        from system17_speech import SpeechEngine
+        engine = SpeechEngine()
+        audio_data = engine.synthesize(text, voice=voice)
+        return jsonify({
+            'success': True,
+            'audio_size': len(audio_data) if audio_data else 0,
+            'voice': voice
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/speech/stt', methods=['POST'])
+def speech_to_text():
+    """Convert speech to text."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path', '')
+    language = data.get('language', 'en-US')
+
+    if not audio_path:
+        return jsonify({'error': 'audio_path required'}), 400
+
+    try:
+        from system17_speech import SpeechEngine
+        engine = SpeechEngine()
+        result = engine.speech_to_text(audio_path, language=language)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/speech/stt/live', methods=['POST'])
+def start_live_stt():
+    """Start live speech-to-text (when microphone available)."""
+    data = request.get_json() or {}
+    language = data.get('language', 'en-US')
+    try:
+        from system17_speech import SpeechEngine
+        engine = SpeechEngine()
+        result = engine.start_live_stt(language)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/speech/stt/stop', methods=['POST'])
+def stop_live_stt():
+    """Stop live speech-to-text."""
+    try:
+        from system17_speech import SpeechEngine
+        engine = SpeechEngine()
+        result = engine.stop_live_stt()
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 18: GPU ACCELERATION API ====================
+
+@app.route('/api/gpu/detect', methods=['GET'])
+def detect_gpu():
+    """Detect GPU hardware and capabilities."""
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        info = accel.detect_gpu()
+        return jsonify({
+            'success': True,
+            'gpu_info': info
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/gpu/cuda/check', methods=['GET'])
+def check_cuda():
+    """Check CUDA availability."""
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        cuda = accel.check_cuda()
+        return jsonify({
+            'success': True,
+            'cuda_available': cuda.get('available', False),
+            'details': cuda
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/gpu/nvenc/check', methods=['GET'])
+def check_nvenc():
+    """Check NVENC availability."""
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        nvenc = accel.check_nvenc()
+        return jsonify({
+            'success': True,
+            'nvenc_available': nvenc.get('available', False),
+            'details': nvenc
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/gpu/nvdec/check', methods=['GET'])
+def check_nvdec():
+    """Check NVDEC availability."""
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        nvdec = accel.check_nvdec()
+        return jsonify({
+            'success': True,
+            'nvdec_available': nvdec.get('available', False),
+            'details': nvdec
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/gpu/memory/alloc', methods=['POST'])
+def allocate_gpu_memory():
+    """Allocate GPU memory for a task."""
+    data = request.get_json() or {}
+    size_mb = data.get('size_mb', 100)
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        result = accel.allocate_memory(size_mb)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/gpu/effects/route', methods=['POST'])
+def route_effect_gpu():
+    """Route an effect to GPU processing."""
+    data = request.get_json() or {}
+    effect_name = data.get('effect_name')
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        result = accel.route_effect_to_gpu(effect_name)
+        return jsonify({
+            'success': True,
+            'gpu_accelerated': result.get('gpu_accelerated', False),
+            'message': result.get('message', 'Effect routed')
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/gpu/encode/config', methods=['GET'])
+def get_nvenc_config():
+    """Get NVENC encoder configuration."""
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        config = accel.get_nvenc_config()
+        return jsonify({
+            'success': True,
+            'config': config
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/gpu/encode/config', methods=['PUT'])
+def update_nvenc_config():
+    """Update NVENC encoder configuration."""
+    data = request.get_json() or {}
+    try:
+        from system18_gpu_acceleration import GPUAccelerator
+        accel = GPUAccelerator()
+        accel.update_nvenc_config(data)
+        return jsonify({
+            'success': True,
+            'message': 'NVENC config updated'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 19: EFFECT PRESETS API ====================
+
+@app.route('/api/effect-presets', methods=['GET'])
+def list_effect_presets():
+    """Get all effect presets."""
+    try:
+        from system19_effect_presets import EffectPresetManager
+        mgr = EffectPresetManager()
+        presets = mgr.list_presets()
+        return jsonify({
+            'success': True,
+            'presets': presets,
+            'count': len(presets)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effect-presets/search', methods=['POST'])
+def search_effect_presets():
+    """Search effect presets."""
+    data = request.get_json() or {}
+    query = data.get('query', '')
+    category = data.get('category')
+    try:
+        from system19_effect_presets import EffectPresetManager
+        mgr = EffectPresetManager()
+        results = mgr.search_presets(query, category)
+        return jsonify({
+            'success': True,
+            'results': results,
+            'count': len(results)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effect-presets/apply', methods=['POST'])
+def apply_effect_preset():
+    """Apply an effect preset."""
+    data = request.get_json() or {}
+    preset_name = data.get('preset')
+    target_id = data.get('target_id')  # clip_id or effect_id
+    target_type = data.get('target_type', 'clip')
+    try:
+        from system19_effect_presets import EffectPresetManager
+        mgr = EffectPresetManager()
+        result = mgr.apply_preset(preset_name, target_id, target_type)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effect-presets/save', methods=['POST'])
+def save_effect_preset():
+    """Save current effect settings as a preset."""
+    data = request.get_json() or {}
+    name = data.get('name', 'New Preset')
+    preset_data = data.get('preset_data', {})
+    category = data.get('category', 'custom')
+    try:
+        from system19_effect_presets import EffectPresetManager
+        mgr = EffectPresetManager()
+        preset_id = mgr.save_preset(name, preset_data, category)
+        return jsonify({
+            'success': True,
+            'preset_id': preset_id,
+            'message': f'Preset "{name}" saved'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effect-presets/<int:preset_id>', methods=['DELETE'])
+def delete_effect_preset(preset_id):
+    """Delete an effect preset."""
+    try:
+        from system19_effect_presets import EffectPresetManager
+        mgr = EffectPresetManager()
+        mgr.delete_preset(preset_id)
+        return jsonify({'success': True, 'message': 'Preset deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/effect-presets/categories', methods=['GET'])
+def list_preset_categories():
+    """List preset categories."""
+    try:
+        from system19_effect_presets import EffectPresetManager
+        mgr = EffectPresetManager()
+        categories = mgr.list_categories()
+        return jsonify({
+            'success': True,
+            'categories': categories,
+            'count': len(categories)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== SYSTEM 20: PROJECT TEMPLATES API ====================
+
+@app.route('/api/project-templates', methods=['GET'])
+def list_project_templates_api():
+    """Get all project templates."""
+    try:
+        from system20_project_templates import ProjectTemplateManager
+        mgr = ProjectTemplateManager()
+        templates = mgr.list_templates()
+        return jsonify({
+            'success': True,
+            'templates': templates,
+            'count': len(templates)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project-templates/search', methods=['POST'])
+def search_project_templates():
+    """Search project templates."""
+    data = request.get_json() or {}
+    query = data.get('query', '')
+    category = data.get('category')
+    try:
+        from system20_project_templates import ProjectTemplateManager
+        mgr = ProjectTemplateManager()
+        results = mgr.search_templates(query, category)
+        return jsonify({
+            'success': True,
+            'results': results,
+            'count': len(results)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project-templates/create', methods=['POST'])
+def create_project_template():
+    """Create a project from a template."""
+    data = request.get_json() or {}
+    template_name = data.get('template')
+    project_name = data.get('name', 'New Project')
+    try:
+        from system20_project_templates import ProjectTemplateManager
+        mgr = ProjectTemplateManager()
+        result = mgr.create_from_template(template_name, project_name)
+        return jsonify({
+            'success': True,
+            'result': result
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project-templates/save', methods=['POST'])
+def save_project_as_template():
+    """Save a project as a template."""
+    data = request.get_json() or {}
+    project_id = data.get('project_id')
+    name = data.get('name', 'New Template')
+    category = data.get('category', 'custom')
+    try:
+        from system20_project_templates import ProjectTemplateManager
+        mgr = ProjectTemplateManager()
+        template_id = mgr.save_template(project_id, name, category)
+        return jsonify({
+            'success': True,
+            'template_id': template_id,
+            'message': f'Template "{name}" saved'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project-templates/<int:template_id>', methods=['DELETE'])
+def delete_project_template(template_id):
+    """Delete a project template."""
+    try:
+        from system20_project_templates import ProjectTemplateManager
+        mgr = ProjectTemplateManager()
+        mgr.delete_template(template_id)
+        return jsonify({'success': True, 'message': 'Template deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 # ==================== ERROR HANDLERS ====================
 
 @app.errorhandler(413)
