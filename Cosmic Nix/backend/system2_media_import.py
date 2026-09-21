@@ -593,7 +593,7 @@ if __name__ == '__main__':
         browser = AssetBrowser(importer)
         handler = DragDropHandler(importer)
 
-        test_video = 'demo_test/VID-20260913-WA0069.mp4'
+        test_video = 'D:/AI video audit/demo_test/VID-20260913-WA0069.mp4'
 
         # Test 1: Probe
         print("[1] Probe test video...")
