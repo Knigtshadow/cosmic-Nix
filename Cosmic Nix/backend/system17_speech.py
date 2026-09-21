@@ -82,7 +82,8 @@ class SpeechEngine:
             self.tts_voices = self.tts_engine.getProperty('voices')
             print(f"[TTS] {len(self.tts_voices)} voices available:")
             for v in self.tts_voices:
-                print(f"  - {v.name} (ID: {v.id}, Lang: {v.lang})")
+                lang = getattr(v, 'lang', None) or getattr(v, 'language', None) or "unknown"
+                print(f"  - {v.name} (ID: {v.id}, Lang: {lang})")
 
             # Try to find a Microsoft voice
             ms_voices = [v for v in self.tts_voices if 'Microsoft' in v.name]
@@ -111,6 +112,9 @@ class SpeechEngine:
 
     def set_voice(self, voice_name: str) -> bool:
         """Set TTS voice by name."""
+        if not self.tts_engine:
+            print("[TTS] TTS engine not available")
+            return False
         for v in self.tts_voices:
             if voice_name.lower() in v.name.lower():
                 self.tts_engine.setProperty('voice', v.id)
