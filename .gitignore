@@ -1,0 +1,55 @@
+# Binaries
+*.db
+*.exe
+*.dll
+*.bin
+
+# Build output
+node_modules/
+frontend/node_modules/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+server.log
+
+# Temp / junk
+NUL.txt
+autosave/
+config/
+uploads/
+temp_export_debug/
+autocaption_EXTENSION_DOCS.md
+autocaption_standalone.py
+autocaption_plugin/
+start_chrome*
+fix_chrome.py
+*.pyc
+__pycache__/
+*.bak
+
+# Local bare repo objects (not part of working tree)
+local-remote.git/objects/
+local-remote.git/refs/
+local-remote.git/pack/
+
+# Test scripts (temporary)
+backend/test_routes.py
+backend/diagnose.py
+backend/add_missing_routes*.py
+backend/fix_*.py
+backend/remove_duplicates.py
+
+# Generated static overrides (managed by build)
+!backend/static/main-*.js
+!backend/static/main-*.css
+!backend/static/index.html

@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-black">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Editor AI - Pro Studio</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script type="module" src="/src/app.ts"></script>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <!-- APPLICATION MENU BAR -->
+    <nav class="h-7 bg-[#050505] border-b border-white/5 flex items-center px-2 text-[11px] text-brand-text/70 z-50 shrink-0 w-full">
+        <div class="flex items-center gap-0.5">
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="file">File</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="edit">Edit</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="composition">Composition</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="layer">Layer</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="effect">Effect</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="tools">Tools</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="view">View</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="window">Window</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="preferences">Preferences</div>
+            <div class="px-2.5 py-1 hover:bg-white/10 hover:text-white rounded cursor-pointer transition menu-item" data-menu="help">Help</div>
+        </div>
+        <div class="ml-auto flex items-center gap-3 pr-2">
+            <div class="flex items-center gap-1.5 px-2 py-0.5 rounded text-[9px] text-brand-muted hover:text-white cursor-pointer transition">
+                <div class="w-1.5 h-1.5 rounded-full bg-brand-green shadow-[0_0_5px_#28BC4E]"></div>
+                <span id="ai-status-text">AI Engine Active</span>
+            </div>
+            <div class="w-px h-3 bg-white/10"></div>
+            <div class="flex items-center gap-2">
+                <button class="px-2 py-0.5 text-[10px] bg-white/5 rounded hover:bg-white/10 transition proxy-toggle" id="proxy-toggle-btn">
+                    <i data-lucide="monitor" class="w-3 h-3 mr-1"></i> Proxy: Off
+                </button>
+                <div class="text-[10px] text-brand-blue cursor-pointer hover:text-blue-400 transition">Workspace: Default</div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- TOP BAR -->
+    <header class="h-12 glass-panel border-b-0 flex items-center justify-between px-4 z-40 shrink-0">
+        <!-- Playback Controls -->
+        <div class="flex items-center gap-2">
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-white" onclick="togglePlay()" title="Play/Pause (Space)">
+                <i data-lucide="play" id="play-icon" class="w-4 h-4 fill-current"></i>
+            </button>
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-brand-muted" onclick="stepBackward()" title="Previous Frame (Left Arrow)">
+                <i data-lucide="skip-back" class="w-4 h-4"></i>
+            </button>
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-brand-muted" onclick="stepForward()" title="Next Frame (Right Arrow)">
+                <i data-lucide="skip-forward" class="w-4 h-4"></i>
+            </button>
+            <button class="p-1.5 hover:bg-white/10 rounded transition text-brand-muted" onclick="loopPlayback()" title="Loop Playback">
+                <i data-lucide="repeat" class="w-4 h-4"></i>
+            </button>
+            <div class="w-px h-4 bg-white/10 mx-1"></div>
+            <div class="flex items-center gap-1 bg-black/40 rounded px-2 py-0.5">
+                <div class="font-mono text-sm tracking-wider text-brand-blue" id="main-timecode">00:00:14:12</div>
+                <div class="font-mono text-xs text-brand-muted">/ <span id="sequence-duration">00:01:30:00</span></div>
+            </div>
+        </div>
+
+        <!-- Canvas Tools -->
+        <div class="flex items-center bg-black/40 rounded-lg p-1 border border-white/5">
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-blue tool-btn-active" title="Move (V)"><i data-lucide="mouse-pointer-2" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Razor (C)"><i data-lucide="scissors" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Text (T)"><i data-lucide="type" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Shape (S)"><i data-lucide="hexagon" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Transition"><i data-lucide="split" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="3D Camera"><i data-lucide="video" class="w-4 h-4"></i></button>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted" title="Hand (H)"><i data-lucide="hand" class="w-4 h-4"></i></button>
+            <div class="w-px h-4 bg-white/10 mx-1"></div>
+            <button class="p-1.5 hover:bg-white/10 rounded text-brand-muted snap-toggle" id="snap-toggle" title="Toggle Snapping (N)">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                <span class="text-[8px] ml-1">SNAP</span>
+            </button>
+        </div>
+
+        <!-- Window Controls -->
+        <div class="flex items-center gap-2">
+            <button class="text-xs text-brand-muted hover:text-white transition" id="safe-margins-btn">
+                <i data-lucide="maximize" class="w-3.5 h-3.5 mr-1"></i> Safe Margins
+            </button>
+            <div class="w-px h-4 bg-white/10"></div>
+            <button class="px-3 py-1 bg-brand-blue hover:bg-blue-500 text-white text-xs font-semibold rounded transition shadow-[0_0_10px_rgba(10,132,255,0.3)]" onclick="showExport()">
+                <i data-lucide="download" class="w-3.5 h-3.5 mr-1"></i> Export
+            </button>
+        </div>
+    </header>
+
+
+<!-- FUTURE EDITOR WORKSPACE STRIP -->
+<div class="workspace-strip" id="workspace-strip">
+  <span class="text-[9px] text-brand-muted mr-2">WORKSPACE</span>
+  <button class="workspace-tab active" data-workspace="edit"><i data-lucide="scissors" class="w-3 h-3"></i>Edit<span class="workspace-indicator"></span></button>
+  <button class="workspace-tab" data-workspace="color"><i data-lucide="palette" class="w-3 h-3"></i>Color<span class="workspace-indicator"></span></button>
+  <button class="workspace-tab" data-workspace="fusion"><i data-lucide="nodes" class="w-3 h-3"></i>Fusion<span class="workspace-indicator"></span></button>
+  <button class="workspace-tab" data-workspace="audio"><i data-lucide="audio-lines" class="w-3 h-3"></i>Fairlight<span class="workspace-indicator"></span></button>
+  <button class="workspace-tab" data-workspace="motion"><i data-lucide="key-round" class="w-3 h-3"></i>Motion<span class="workspace-indicator"></span></button>
+  <button class="workspace-tab" data-workspace="deliver"><i data-lucide="send" class="w-3 h-3"></i>Deliver<span class="workspace-indicator"></span></button>
+  <span class="ml-auto flex items-center gap-2">
+    <span class="ai-chip"><i data-lucide="sparkles" class="w-2.5 h-2.5 inline"></i> AI Copilot Ready</span>
+    <button class="tool-btn" id="toggle-ai"><i data-lucide="bot" class="w-3 h-3"></i>AI</button>
+    <button class="tool-btn" id="toggle-scopes"><i data-lucide="activity" class="w-3 h-3"></i>Scopes</button>
+    <button class="tool-btn" id="toggle-effects"><i data-lucide="wand-2" class="w-3 h-3"></i>Effects</button>
+    <button class="tool-btn" id="toggle-captions"><i data-lucide="captions" class="w-3 h-3"></i>Transcript</button>
+  </span>
+</div>
+<!-- ADVANCED FLOATING PANELS -->
+<div id="scopes-panel" class="editor-dock hidden" style="left:50%;top:74px;width:610px;transform:translateX(-50%);">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5">
+    <span class="text-[10px] font-semibold">VIDEO SCOPES</span>
+    <div class="flex items-center gap-2">
+      <span class="text-[8px] text-brand-muted">Live</span>
+      <button class="text-brand-muted hover:text-white text-[9px] px-1" data-close="scopes-panel">×</button>
+    </div>
+  </div>
+  <div class="scope-grid">
+    <div class="scope" id="scope-waveform">
+      <span class="scope-label">WAVEFORM</span>
+      <canvas class="scope-canvas" id="waveform-canvas"></canvas>
+      <span class="scope-value" id="waveform-value">100 IRE</span>
+    </div>
+    <div class="scope" id="scope-parade">
+      <span class="scope-label">PARADE</span>
+      <canvas class="scope-canvas" id="parade-canvas"></canvas>
+      <span class="scope-value" id="parade-value">RGB</span>
+    </div>
+    <div class="scope" id="scope-vectorscope">
+      <span class="scope-label">VECTORSCOPE</span>
+      <canvas class="scope-canvas" id="vectorscope-canvas"></canvas>
+      <span class="scope-value" id="vectorscope-value">0°</span>
+    </div>
+  </div>
+</div>
+<div id="effects-panel" class="editor-dock hidden" style="right:292px;top:74px;width:290px;height:370px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5">
+    <span class="text-[10px] font-semibold">EFFECTS & PRESETS</span>
+    <button class="text-brand-muted hover:text-white text-[9px] px-1" data-close="effects-panel">×</button>
+  </div>
+  <div class="p-2"><input class="pro-input w-full" placeholder="Search effects, transitions, presets..." id="effects-search"></div>
+  <div class="p-2 space-y-1 text-[10px] overflow-y-auto h-[315px]" id="effects-list">
+    <div class="panel-title">Video Effects</div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="blur">Gaussian Blur <span class="ml-auto text-[7px] text-brand-muted">FX</span></div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="glow">Glow <span class="ml-auto text-[7px] text-brand-muted">FX</span></div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="aberration">Chromatic Aberration <span class="ml-auto text-[7px] text-brand-muted">FX</span></div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="directional-blur">Directional Blur <span class="ml-auto text-[7px] text-brand-muted">FX</span></div>
+    <div class="panel-title mt-3">Transitions</div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="dissolve">Cross Dissolve</div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="film-burn">Film Burn</div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="morph">Morph / Flow</div>
+    <div class="panel-title mt-3">Presets</div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="cinematic">Cinematic Grade</div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="social">Social Punch</div>
+    <div class="tool-btn w-full justify-start effect-item" data-effect="film">Film Emulation</div>
+  </div>
+</div>
+<div id="ai-panel" class="editor-dock hidden" style="right:16px;top:74px;width:320px;height:440px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5">
+    <span class="text-[10px] font-semibold flex gap-2 items-center"><i data-lucide="sparkles" class="w-3 h-3 text-brand-blue"></i> AI EDITOR</span>
+    <button class="text-brand-muted hover:text-white text-[9px] px-1" data-close="ai-panel">×</button>
+  </div>
+  <div class="p-3 space-y-3 overflow-y-auto h-[398px]">
+    <div class="bg-white/5 rounded p-2 text-[10px] text-brand-muted">
+      Analyze the sequence, suggest pacing, identify dead air, match shots, generate captions, build a grade, or prepare a first-pass edit.
+    </div>
+    <div class="flex flex-wrap gap-1">
+      <button class="tool-btn ai-action" data-ai="analyze">Analyze Sequence</button>
+      <button class="tool-btn ai-action" data-ai="takes">Find Best Takes</button>
+      <button class="tool-btn ai-action" data-ai="reframe">Auto Reframe</button>
+      <button class="tool-btn ai-action" data-ai="captions">Generate Captions</button>
+      <button class="tool-btn ai-action" data-ai="color">Match Color</button>
+      <button class="tool-btn ai-action" data-ai="silence">Remove Silence</button>
+    </div>
+    <div class="border border-white/5 rounded p-2">
+      <div class="panel-title">AI Analysis</div>
+      <div class="grid grid-cols-2 gap-2 text-[9px]">
+        <span>Dialogue coverage</span><b class="text-brand-green" id="ai-dialogue-coverage">94%</b>
+        <span>Cut rhythm</span><b class="text-brand-blue" id="ai-cut-rhythm">Dynamic</b>
+        <span>Color consistency</span><b class="text-brand-orange" id="ai-color-consistency">Needs pass</b>
+        <span>Audio peaks</span><b class="text-brand-red" id="ai-audio-peaks">3 alerts</b>
+      </div>
+    </div>
+    <textarea class="pro-input w-full h-20 resize-none" placeholder="Tell the AI what you want to change..." id="ai-prompt"></textarea>
+    <div class="flex gap-2">
+      <button class="flex-1 py-2 bg-brand-blue rounded text-[10px] font-bold ai-action" id="ai-run">Run AI Action</button>
+      <button class="px-3 py-2 bg-white/5 rounded text-[10px] text-brand-muted hover:bg-white/10" id="ai-stop">Stop</button>
+    </div>
+    <div class="border border-brand-blue/20 rounded p-2 bg-brand-blue/5" id="ai-progress-container" style="display:none">
+      <div class="flex items-center gap-2">
+        <i data-lucide="loader" class="w-3 h-3 text-brand-blue animate-spin"></i>
+        <span class="text-[10px] text-brand-blue" id="ai-progress-text">Analyzing sequence...</span>
+      </div>
+      <div class="h-1 bg-black rounded mt-2 overflow-hidden">
+        <div class="h-full bg-brand-blue" id="ai-progress-bar" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="color-panel" class="editor-dock hidden" style="left:300px;bottom:285px;width:700px;height:310px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5">
+    <span class="text-[10px] font-semibold">COLOR PAGE / PRIMARY GRADE</span>
+    <button class="text-brand-muted hover:text-white text-[9px] px-1" data-close="color-panel">×</button>
+  </div>
+  <div class="grid grid-cols-[250px_1fr] h-[272px]">
+    <div class="p-3 border-r border-white/5">
+      <div class="panel-title">Color Wheels</div>
+      <div class="flex justify-between">
+        <div class="text-center">
+          <div class="wheel" id="wheel-lift"></div>
+          <span class="text-[8px] text-brand-muted">LIFT</span>
+        </div>
+        <div class="text-center">
+          <div class="wheel" id="wheel-gamma"></div>
+          <span class="text-[8px] text-brand-muted">GAMMA</span>
+        </div>
+        <div class="text-center">
+          <div class="wheel" id="wheel-gain"></div>
+          <span class="text-[8px] text-brand-muted">GAIN</span>
+        </div>
+      </div>
+      <div class="mt-3">
+        <div class="panel-title">Scopes Reference</div>
+        <div class="text-[8px] text-brand-muted text-center">Wheel rotation adjusts drive</div>
+      </div>
+    </div>
+    <div class="p-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <div class="panel-title">Primaries</div>
+          <label class="pro-label">Temperature</label>
+          <input type="range" min="-100" max="100" value="-8" id="temp-slider">
+          <span class="text-[9px] font-mono text-brand-muted" id="temp-value">-8</span>
+          <label class="pro-label mt-2">Tint</label>
+          <input type="range" min="-100" max="100" value="4" id="tint-slider">
+          <span class="text-[9px] font-mono text-brand-muted" id="tint-value">+4</span>
+          <label class="pro-label mt-2">Contrast</label>
+          <input type="range" min="-100" max="100" value="18" id="contrast-slider">
+          <span class="text-[9px] font-mono text-brand-muted" id="contrast-value">18</span>
+          <label class="pro-label mt-2">Pivot</label>
+          <input type="range" min="0" max="100" value="50" id="pivot-slider">
+          <span class="text-[9px] font-mono text-brand-muted" id="pivot-value">50</span>
+        </div>
+        <div>
+          <div class="panel-title">Curves / Qualifier</div>
+          <div class="h-32 border border-white/10 rounded bg-black/30 relative">
+            <canvas class="absolute inset-0" id="curves-canvas"></canvas>
+            <div class="absolute inset-4 border-l border-b border-white/10"></div>
+          </div>
+          <div class="flex gap-1 mt-2">
+            <button class="tool-btn active" data-channel="y">Y</button>
+            <button class="tool-btn" data-channel="r">R</button>
+            <button class="tool-btn" data-channel="g">G</button>
+            <button class="tool-btn" data-channel="b">B</button>
+            <button class="tool-btn" data-channel="hsl">HSL</button>
+          </div>
+          <div class="mt-2">
+            <div class="panel-title">Qualifiers</div>
+            <div class="flex gap-1">
+              <button class="tool-btn text-[8px]">HSL</button>
+              <button class="tool-btn text-[8px]">3D</button>
+              <button class="tool-btn text-[8px]">Light</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="audio-panel" class="editor-dock hidden" style="right:16px;bottom:285px;width:330px;height:320px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5">
+    <span class="text-[10px] font-semibold">FAIRLIGHT MIXER</span>
+    <button class="text-brand-muted hover:text-white text-[9px] px-1" data-close="audio-panel">×</button>
+  </div>
+  <div class="flex h-[280px] p-3 gap-4">
+    <div class="flex-1 flex justify-around">
+      <div class="flex flex-col items-center">
+        <div class="flex items-center gap-1">
+          <span class="text-[8px]">A1</span>
+          <button class="px-1 text-[7px] bg-brand-blue/20 text-brand-blue rounded hover:bg-brand-blue/30" id="mute-a1">M</button>
+          <button class="px-1 text-[7px] bg-white/5 text-brand-muted rounded hover:bg-white/10" id="solo-a1">S</button>
+        </div>
+        <div class="meter my-2" id="meter-a1">
+          <i style="height:68%"></i>
+        </div>
+        <input type="range" min="0" max="100" value="72" id="fader-a1" class="[writing-mode:vertical-lr]" style="width:14px;height:70px">
+        <span class="text-[8px] font-mono text-brand-green" id="db-a1">-2.4 dB</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <div class="flex items-center gap-1">
+          <span class="text-[8px]">A2</span>
+          <button class="px-1 text-[7px] bg-white/5 text-brand-muted rounded hover:bg-white/10" id="mute-a2">M</button>
+          <button class="px-1 text-[7px] bg-white/5 text-brand-muted rounded hover:bg-white/10" id="solo-a2">S</button>
+        </div>
+        <div class="meter my-2" id="meter-a2">
+          <i style="height:45%"></i>
+        </div>
+        <input type="range" min="0" max="100" value="58" id="fader-a2" class="[writing-mode:vertical-lr]" style="width:14px;height:70px">
+        <span class="text-[8px] font-mono" id="db-a2">-6.1 dB</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <div class="flex items-center gap-1">
+          <span class="text-[8px] font-bold">MSTR</span>
+          <button class="px-1 text-[7px] bg-brand-red/20 text-brand-red rounded hover:bg-brand-red/30" id="mute-mstr">M</button>
+        </div>
+        <div class="meter my-2" id="meter-mstr">
+          <i style="height:60%"></i>
+        </div>
+        <input type="range" min="0" max="100" value="65" id="fader-mstr" class="[writing-mode:vertical-lr]" style="width:14px;height:70px">
+        <span class="text-[8px] font-mono text-brand-green" id="db-mstr">-3.2 dB</span>
+      </div>
+    </div>
+    <div class="w-32 flex flex-col gap-2">
+      <div class="panel-title">Master Effects</div>
+      <div class="space-y-2 text-[9px]">
+        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" checked class="accent-brand-blue" id="eq-toggle"> Equalizer</label>
+        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" checked class="accent-brand-blue" id="compressor-toggle"> Compressor</label>
+        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue" id="noise-gate-toggle"> Noise Gate</label>
+        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue" id="ducker-toggle"> Auto Duck</label>
+      </div>
+      <div class="border border-white/5 rounded p-2 mt-2">
+        <div class="panel-title">Peak Meter</div>
+        <div class="h-8 bg-black rounded flex items-center">
+          <div class="h-full bg-brand-green/50 rounded flex-1" id="peak-master"></div>
+        </div>
+        <span class="text-[8px] font-mono text-brand-muted mt-1 block text-right" id="peak-value">-3.2 dB</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="deliver-panel" class="editor-dock hidden" style="left:50%;top:74px;width:620px;transform:translateX(-50%);">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5">
+    <span class="text-[10px] font-semibold">DELIVER / RENDER QUEUE</span>
+    <button class="text-brand-muted hover:text-white text-[9px] px-1" data-close="deliver-panel">×</button>
+  </div>
+  <div class="p-3 space-y-2">
+    <div class="flex items-center gap-2">
+      <span class="text-[9px] text-brand-muted">PRESET</span>
+      <select class="pro-input flex-1" id="export-preset">
+        <option>YouTube 4K H.264</option>
+        <option>Master ProRes 422</option>
+        <option>Instagram 1080x1920</option>
+        <option>Broadcast UHD</option>
+      </select>
+      <button class="tool-btn active" id="add-to-queue-btn">Add to Queue</button>
+    </div>
+    <div class="border border-white/5 rounded p-2" id="queue-list">
+      <div class="flex justify-between text-[9px]">
+        <span>AI_Commercial_V1</span>
+        <span class="text-brand-green">Ready</span>
+      </div>
+      <div class="h-1.5 bg-black rounded mt-2 overflow-hidden">
+        <div class="h-full w-[68%] bg-brand-blue"></div>
+      </div>
+      <div class="flex justify-between text-[8px] text-brand-muted mt-1">
+        <span>H.264 • 3840×2160 • 23.976</span>
+        <span>68%</span>
+      </div>
+    </div>
+    <div class="border border-white/5 rounded p-2">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-[9px] text-brand-muted">FORMAT</span>
+        <select class="pro-input flex-1" id="export-format">
+          <option>H.264 (.mp4)</option>
+          <option>HEVC (.mp4)</option>
+          <option>Apple ProRes 422</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="pro-label">Resolution</span>
+          <select class="pro-input w-full" id="export-resolution">
+            <option>4K UHD (3840x2160)</option>
+            <option>1080p HD</option>
+            <option>Vertical 9:16 (1080x1920)</option>
+          </select>
+        </div>
+        <div>
+          <span class="pro-label">Frame Rate</span>
+          <select class="pro-input w-full" id="export-framerate">
+            <option>23.976 fps</option>
+            <option>30 fps</option>
+            <option>60 fps</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="captions-overlay" class="editor-dock hidden" style="left:340px;bottom:285px;width:400px;height:260px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5">
+    <span class="text-[10px] font-semibold flex gap-2 items-center">
+      <i data-lucide="captions" class="w-3 h-3 text-brand-purple"></i> CAPTIONS / TRANSCRIPT
+    </span>
+    <button class="text-brand-muted hover:text-white text-[9px] px-1" data-close="captions-overlay">×</button>
+  </div>
+  <div class="p-3">
+    <div class="flex gap-1 mb-2">
+      <button class="tool-btn active transcript-mode">Transcript</button>
+      <button class="tool-btn captions-mode">Captions</button>
+      <button class="tool-btn">Text Styles</button>
+    </div>
+    <div class="relative" id="transcript-container">
+      <div class="absolute top-0 right-2 z-10">
+        <button class="text-[8px] bg-brand-blue/20 text-brand-blue px-1 rounded hover:bg-brand-blue/30" id="generate-captions-btn">
+          <i data-lucide="sparkles" class="w-2.5 h-2.5 mr-0.5"></i> Generate
+        </button>
+      </div>
+      <div class="space-y-1 text-[10px]" id="transcript-list">
+        <div class="transcript-item active" data-tc="00:14.12" data-end="00:16.31">
+          <div class="flex items-start">
+            <span class="tc">00:14.12</span>
+            <span class="text flex-1"><span class="word">We</span> <span class="word">are</span> <span class="word">building</span> <span class="word">the</span> <span class="word">future</span> <span class="word">of</span> <span class="word">video</span><span class="word filler">.</span></span>
+          </div>
+          <div class="mt-1 h-1.5 bg-black/30 rounded-full overflow-hidden transcript-wave-mini"></div>
+        </div>
+        <div class="transcript-item" data-tc="00:17.06" data-end="00:18.94">
+          <div class="flex items-start">
+            <span class="tc">00:17.06</span>
+            <span class="text flex-1"><span class="word">One</span> <span class="word">timeline</span><span class="word filler">,</span> <span class="word">one</span> <span class="word">creative</span> <span class="word">workspace</span><span class="word filler">.</span></span>
+          </div>
+          <div class="mt-1 h-1.5 bg-black/30 rounded-full overflow-hidden transcript-wave-mini"></div>
+        </div>
+        <div class="transcript-item" data-tc="00:20.11" data-end="00:22.49">
+          <div class="flex items-start">
+            <span class="tc">00:20.11</span>
+            <span class="text flex-1"><span class="word">From</span> <span class="word">edit</span> <span class="word">to</span> <span class="word">color</span> <span class="word">to</span> <span class="word">compositing</span><span class="word filler">.</span></span>
+          </div>
+          <div class="mt-1 h-1.5 bg-black/30 rounded-full overflow-hidden transcript-wave-mini"></div>
+        </div>
+        <div class="transcript-item" data-tc="00:25.03" data-end="00:28.17">
+          <div class="flex items-start">
+            <span class="tc">00:25.03</span>
+            <span class="text flex-1"><span class="word">AI</span> <span class="word">tools</span> <span class="word">analyze</span> <span class="word">every</span> <span class="word">frame</span> <span class="word">automatically</span><span class="word filler">.</span></span>
+          </div>
+          <div class="mt-1 h-1.5 bg-black/30 rounded-full overflow-hidden transcript-wave-mini"></div>
+        </div>
+        <div class="transcript-item" data-tc="00:30.22" data-end="00:33.55">
+          <div class="flex items-start">
+            <span class="tc">00:30.22</span>
+            <span class="text flex-1"><span class="word">The</span> <span class="word">result</span><span class="word filler">?</span> <span class="word">A</span> <span class="word">polished</span> <span class="word">edit</span> <span class="word">in</span> <span class="word">minutes</span><span class="word filler">.</span></span>
+          </div>
+          <div class="mt-1 h-1.5 bg-black/30 rounded-full overflow-hidden transcript-wave-mini"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    <!-- MAIN MIDDLE SECTION -->
+    <div class="flex-1 flex overflow-hidden relative">
+        
+        <!-- LEFT COLUMN: Media & Metadata -->
+        <aside class="w-[280px] glass-panel border-r border-white/5 flex flex-col z-30 shrink-0">
+            <!-- Media Browser -->
+            <div class="flex-1 flex flex-col border-b border-white/5 collapsible" data-collapse-id="project-media">
+                <div class="h-10 px-3 flex items-center justify-between border-b border-white/5 collapsible-header" data-collapse-target="project-media">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-1.5">
+                        <i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron"></i>Project Media
+                    </span>
+                    <div class="flex gap-1">
+                        <button class="p-1 hover:bg-white/10 rounded" title="Search"><i data-lucide="search" class="w-3.5 h-3.5"></i></button>
+                        <button class="p-1 hover:bg-white/10 rounded" title="Import"><i data-lucide="folder-plus" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+                <div class="p-2 border-b border-white/5 space-y-2">
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3 h-3 absolute left-2 top-1.5 text-brand-muted"></i>
+                        <input type="text" placeholder="Search project..." class="w-full bg-black/40 border border-white/10 rounded text-[10px] pl-6 py-1 text-white focus:outline-none focus:border-brand-blue" id="media-search">
+                    </div>
+                    <div class="flex gap-1 overflow-x-auto no-scrollbar">
+                        <span class="px-2 py-0.5 bg-brand-blue/20 text-brand-blue border border-brand-blue/30 rounded text-[9px] cursor-pointer whitespace-nowrap active-filter">All</span>
+                        <span class="px-2 py-0.5 bg-white/5 text-brand-muted hover:text-white rounded text-[9px] cursor-pointer whitespace-nowrap">Video</span>
+                        <span class="px-2 py-0.5 bg-white/5 text-brand-muted hover:text-white rounded text-[9px] cursor-pointer whitespace-nowrap">Audio</span>
+                        <span class="px-2 py-0.5 bg-white/5 text-brand-muted hover:text-white rounded text-[9px] cursor-pointer whitespace-nowrap">Comps</span>
+                    </div>
+                </div>
+                <!-- Bins -->
+                <div class="p-2 space-y-1 text-xs text-brand-text">
+                    <div class="flex items-center gap-2 p-1.5 hover:bg-white/5 rounded cursor-pointer">
+                        <i data-lucide="folder" class="w-4 h-4 text-brand-blue fill-brand-blue/20"></i> Videos (12)
+                    </div>
+                    <div class="flex items-center gap-2 p-1.5 hover:bg-white/5 rounded cursor-pointer">
+                        <i data-lucide="folder" class="w-4 h-4 text-brand-green fill-brand-green/20"></i> Audio (5)
+                    </div>
+                    <div class="flex items-center gap-2 p-1.5 hover:bg-white/5 rounded cursor-pointer">
+                        <i data-lucide="folder" class="w-4 h-4 text-brand-orange fill-brand-orange/20"></i> Assets (8)
+                    </div>
+                </div>
+                <!-- Thumbnails Grid -->
+                <div class="flex-1 overflow-y-auto p-2 grid grid-cols-2 gap-2 content-start" id="media-thumbnails">
+                    <!-- Clip 1 -->
+                    <div class="bg-black/50 border border-white/10 rounded hover:border-brand-blue cursor-grab group relative overflow-hidden h-20 media-item" draggable="true" data-clip="A001_C005.mp4">
+                        <div class="absolute inset-0 bg-gradient-to-br from-blue-900/40 to-slate-900 flex items-center justify-center">
+                            <i data-lucide="play" class="w-6 h-6 text-white/50 group-hover:text-white transition"></i>
+                        </div>
+                        <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded">A001_C005.mp4</div>
+                        <div class="absolute top-1 right-1 text-[9px] font-mono bg-brand-blue/80 text-white px-1 rounded">00:15</div>
+                        <div class="absolute top-1 left-1 proxy-badge hidden" id="proxy-badge-1">PROXY</div>
+                    </div>
+                    <!-- Clip 2 -->
+                    <div class="bg-black/50 border border-white/10 rounded hover:border-brand-blue cursor-grab group relative overflow-hidden h-20 media-item" draggable="true" data-clip="Drone_Shot.mov">
+                        <div class="absolute inset-0 bg-gradient-to-br from-emerald-900/40 to-slate-900 flex items-center justify-center">
+                            <i data-lucide="play" class="w-6 h-6 text-white/50 group-hover:text-white transition"></i>
+                        </div>
+                        <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded truncate w-11/12">Drone_Shot.mov</div>
+                        <div class="absolute top-1 right-1 text-[9px] font-mono bg-brand-blue/80 text-white px-1 rounded">02:34</div>
+                    </div>
+                    <!-- Clip Audio -->
+                    <div class="bg-black/50 border border-white/10 rounded hover:border-brand-blue cursor-grab group relative overflow-hidden h-20 media-item" draggable="true" data-clip="Ambient_Track.wav">
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <i data-lucide="music" class="w-6 h-6 text-brand-green/50"></i>
+                        </div>
+                        <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded">Ambient_Track.wav</div>
+                        <div class="absolute top-1 right-1 text-[9px] font-mono bg-brand-green/80 text-white px-1 rounded">03:45</div>
+                    </div>
+                    <!-- Clip 4 - new -->
+                    <div class="bg-black/50 border border-white/10 rounded hover:border-brand-blue cursor-grab group relative overflow-hidden h-20 media-item" draggable="true" data-clip="Interview_Broll_01.mp4">
+                        <div class="absolute inset-0 bg-gradient-to-br from-purple-900/40 to-slate-900 flex items-center justify-center">
+                            <i data-lucide="play" class="w-6 h-6 text-white/50 group-hover:text-white transition"></i>
+                        </div>
+                        <div class="absolute bottom-1 left-1 text-[9px] font-mono bg-black/60 px-1 rounded truncate w-11/12">Interview_Broll_01.mp4</div>
+                        <div class="absolute top-1 right-1 text-[9px] font-mono bg-brand-blue/80 text-white px-1 rounded">01:20</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Metadata Panel -->
+            <div class="h-1/3 bg-black/20 p-3 flex flex-col gap-2 overflow-y-auto collapsible" data-collapse-id="metadata">
+                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted border-b border-white/5 pb-2 collapsible-header" data-collapse-target="metadata">
+                    <i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron inline-block mr-1"></i>Metadata
+                </span>
+                <div class="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px]">
+                    <span class="text-brand-muted">File</span><span class="text-brand-text truncate" id="meta-file">A001_C005.mp4</span>
+                    <span class="text-brand-muted">Resolution</span><span class="text-brand-text" id="meta-res">3840 x 2160</span>
+                    <span class="text-brand-muted">FPS</span><span class="text-brand-text" id="meta-fps">23.976</span>
+                    <span class="text-brand-muted">Codec</span><span class="text-brand-text" id="meta-codec">Apple ProRes 422</span>
+                    <span class="text-brand-muted">Duration</span><span class="text-brand-text" id="meta-duration">00:00:15:00</span>
+                    <span class="text-brand-muted">Audio</span><span class="text-brand-text" id="meta-audio">48kHz / 24-bit</span>
+                    <span class="text-brand-muted">Proxy</span><span class="text-brand-text proxy-status" id="meta-proxy">Off</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- CENTER WORKSPACE: Node Canvas -->
+        <main id="canvas-viewport" class="flex-1 relative dot-grid overflow-hidden cursor-grab active:cursor-grabbing">
+            
+            <!-- Floating Preview Monitor (Draggable) -->
+            <div id="preview-monitor" class="absolute top-6 right-6 w-[420px] glass-panel rounded-xl overflow-hidden shadow-2xl z-40 border border-white/10 flex flex-col">
+                <div class="h-8 bg-white/5 flex items-center justify-between px-3 cursor-move border-b border-white/5" id="preview-header">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="monitor-play" class="w-3.5 h-3.5 text-brand-blue"></i>
+                        <span class="text-[11px] font-semibold text-brand-text tracking-wide">Program</span>
+                        <span class="text-[8px] text-brand-muted" id="preview-resolution">3840x2160</span>
+                    </div>
+                    <div class="flex gap-1">
+                        <button class="w-2.5 h-2.5 rounded-full bg-brand-muted hover:bg-brand-red transition" title="Close"></button>
+                    </div>
+                </div>
+                <!-- Video Area Placeholder -->
+                <div class="aspect-video bg-[#050505] relative flex flex-col items-center justify-center overflow-hidden" id="preview-frame">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent z-10 pointer-events-none"></div>
+                    <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop" class="absolute inset-0 w-full h-full object-cover opacity-60" alt="Preview Frame" id="preview-image">
+                    
+                    <!-- Center Overlay Info -->
+                    <div class="z-20 text-center">
+                        <p class="text-xs font-mono text-white/50 bg-black/50 px-2 rounded mb-1 border border-white/10" id="preview-source">V1: A001_C005.mp4</p>
+                        <h2 class="text-3xl font-bold tracking-tight text-white drop-shadow-lg" style="font-family: 'Inter', sans-serif;" id="preview-title">AI EDITORIAL</h2>
+                    </div>
+
+                    <!-- Safe Margins Mockup -->
+                    <div class="absolute inset-[5%] border border-white/20 border-dashed z-20 pointer-events-none hidden" id="safe-margins"></div>
+                    <div class="absolute inset-[10%] border border-brand-red/30 border-dashed z-20 pointer-events-none hidden" id="safe-margins-action"></div>
+                    
+                    <!-- Proxy indicator overlay -->
+                    <div class="absolute top-2 left-2 z-20 text-[8px] bg-brand-blue/30 text-brand-blue px-1 rounded hidden" id="preview-proxy-badge">PROXY</div>
+                </div>
+                <!-- Player Controls -->
+                <div class="h-10 bg-[#121214] flex items-center justify-between px-3 text-brand-muted">
+                    <span class="font-mono text-[10px]">Fit (<span id="preview-zoom-pct">42%</span>)</span>
+                    <div class="flex gap-3">
+                        <i data-lucide="skip-back" class="w-4 h-4 hover:text-white cursor-pointer"></i>
+                        <i data-lucide="play" class="w-4 h-4 hover:text-white cursor-pointer fill-current text-brand-text" id="preview-play-icon"></i>
+                        <i data-lucide="skip-forward" class="w-4 h-4 hover:text-white cursor-pointer"></i>
+                        <i data-lucide="repeat" class="w-4 h-4 hover:text-white cursor-pointer" id="preview-loop-icon"></i>
+                    </div>
+                    <span class="font-mono text-[10px] text-brand-blue" id="preview-timecode">00:00:14:12</span>
+                </div>
+            </div>
+
+            <!-- SVG Wiring Layer -->
+            <svg id="svg-wiring-layer" class="absolute inset-0 w-[10000px] h-[10000px] pointer-events-none z-10 transform-origin-top-left">
+                <g id="completed-wires"></g>
+                <path id="active-drag-wire" class="active-wire hidden" d=""></path>
+            </svg>
+
+            <!-- Zoom/Pan Container -->
+            <div id="canvas-content" class="absolute inset-0 w-[10000px] h-[10000px] transform-origin-top-left">
+                <!-- Nodes generated here -->
+            </div>
+
+            <div id="minimap">
+                <div id="minimap-content" class="relative w-full h-full"></div>
+                <div id="minimap-viewport"></div>
+            </div>
+
+            <div id="canvas-context-menu" class="context-menu">
+                <div class="context-menu-item" onclick="spawnMockNode('text', contextX, contextY, 'Text Layer')"><i data-lucide="type" class="w-3 h-3"></i> New Text</div>
+                <div class="context-menu-item" onclick="spawnMockNode('3d', contextX, contextY, '3D Camera')"><i data-lucide="video" class="w-3 h-3"></i> New Camera</div>
+                <div class="context-menu-item" onclick="spawnMockNode('null', contextX, contextY, 'Null Object')"><i data-lucide="box" class="w-3 h-3"></i> New Null</div>
+                <div class="context-menu-item" onclick="spawnMockNode('solid', contextX, contextY, 'Solid Layer')"><i data-lucide="square" class="w-3 h-3"></i> New Solid</div>
+                <div class="context-menu-divider"></div>
+                <div class="context-menu-item"><i data-lucide="settings" class="w-3 h-3"></i> Composition Settings</div>
+                <div class="context-menu-divider"></div>
+                <div class="context-menu-item"><i data-lucide="image" class="w-3 h-3"></i> Import Media</div>
+                <div class="context-menu-item"><i data-lucide="star" class="w-3 h-3"></i> Node Template</div>
+            </div>
+
+            <div id="node-context-menu" class="context-menu">
+                <div class="context-menu-item"><i data-lucide="layers" class="w-3 h-3"></i> Pre-compose...</div>
+                <div class="context-menu-item"><i data-lucide="clock" class="w-3 h-3"></i> Time Remapping</div>
+                <div class="context-menu-item"><i data-lucide="copy" class="w-3 h-3"></i> Duplicate</div>
+                <div class="context-menu-divider"></div>
+                <div class="context-menu-item"><i data-lucide="maximize" class="w-3 h-3"></i> Transform > Fit to Comp</div>
+                <div class="context-menu-item"><i data-lucide="blend" class="w-3 h-3"></i> Layer Styles</div>
+                <div class="context-menu-item"><i data-lucide="link" class="w-3 h-3"></i> Add to Flow</div>
+                <div class="context-menu-divider"></div>
+                <div class="context-menu-item text-brand-red"><i data-lucide="trash-2" class="w-3 h-3"></i> Delete Layer</div>
+            </div>
+        </main>
+
+        <!-- RIGHT COLUMN: Effect Controls -->
+        <aside class="w-[280px] glass-panel border-l border-white/5 flex flex-col z-30 shrink-0">
+            <div class="h-10 px-3 flex items-center border-b border-white/5 bg-[#151515] collapsible-header" data-collapse-target="effect-controls">
+                <span class="text-xs font-semibold uppercase tracking-wider text-brand-muted flex items-center gap-2">
+                    <i data-lucide="chevron-down" class="w-3 h-3 collapse-chevron"></i>
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Effect Controls
+                </span>
+                <span class="text-[8px] text-brand-muted ml-2" id="inspector-clip-name">Selected: None</span>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-3 space-y-4" id="properties-content" data-collapse-body="effect-controls">
+                <!-- Video Transform -->
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
+                            <span class="text-[11px] font-semibold text-brand-text">Transform</span>
+                        </div>
+                        <i data-lucide="rotate-ccw" class="w-3 h-3 text-brand-muted hover:text-white"></i>
+                    </div>
+                    <div class="p-2 space-y-3">
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active" title="Toggle Animation (click diamond)" id="kf-pos"></div>
+                            <span class="pro-label w-16 mb-0">Position</span>
+                            <div class="flex gap-1 flex-1">
+                                <input type="number" value="960" class="pro-input w-full text-center" id="pos-x">
+                                <input type="number" value="540" class="pro-input w-full text-center" id="pos-y">
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond" title="Toggle Animation" id="kf-scale"></div>
+                            <span class="pro-label w-16 mb-0">Scale</span>
+                            <div class="flex gap-1 flex-1 items-center">
+                                <input type="number" value="100" class="pro-input w-12 text-right" id="scale-val">
+                                <span class="text-[10px] text-brand-muted">%</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond" title="Toggle Animation" id="kf-rot"></div>
+                            <span class="pro-label w-16 mb-0">Rotation</span>
+                            <div class="flex gap-1 flex-1 items-center">
+                                <input type="number" value="0.0" class="pro-input w-12 text-right" id="rot-val">
+                                <span class="text-[10px] text-brand-muted">°</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active" title="Toggle Animation" id="kf-opacity"></div>
+                            <span class="pro-label w-16 mb-0">Opacity</span>
+                            <input type="range" value="100" class="flex-1 accent-brand-blue" id="opacity-slider">
+                            <span class="text-[10px] text-brand-text w-6 text-right" id="opacity-display">100%</span>
+                        </div>
+                        <!-- Keyframe list -->
+                        <div class="border border-white/5 rounded p-2 mt-2">
+                          <div class="flex items-center justify-between text-[8px] text-brand-muted mb-1">
+                            <span>Keyframes</span>
+                            <span class="text-brand-blue cursor-pointer" id="add-kf-btn">+ Add</span>
+                          </div>
+                          <div class="space-y-1 keyframe-list" id="keyframe-list">
+                            <div class="flex items-center gap-2 text-[9px]"><span class="text-brand-blue">●</span> <span class="font-mono">00:00:14:12</span> <span>Position</span><span class="text-[7px] text-brand-muted">(960, 540)</span></div>
+                          </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
+                            <span class="text-[11px] font-semibold text-brand-text">Text Properties</span>
+                        </div>
+                        <i data-lucide="type" class="w-3 h-3 text-brand-muted hover:text-white"></i>
+                    </div>
+                    <div class="p-2 space-y-3">
+                        <div>
+                            <span class="pro-label">Font Family</span>
+                            <select class="pro-input w-full" id="font-family-select">
+                                <option>Inter</option>
+                                <option>Helvetica Neue</option>
+                                <option>Bebas Neue</option>
+                                <option>Roboto</option>
+                                <option>Montserrat</option>
+                            </select>
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="flex-1">
+                                <span class="pro-label">Size</span>
+                                <input type="number" value="72" class="pro-input w-full" id="font-size">
+                            </div>
+                            <div class="flex-1">
+                                <span class="pro-label">Tracking</span>
+                                <input type="number" value="50" class="pro-input w-full" id="tracking-val">
+                            </div>
+                        </div>
+                        <div>
+                            <span class="pro-label">Color</span>
+                            <input type="color" value="#FFFFFF" class="w-full h-6 rounded cursor-pointer" id="font-color">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="pro-label mb-0">Bold</label>
+                            <input type="checkbox" class="accent-brand-blue" id="font-bold">
+                            <label class="pro-label mb-0 ml-3">Italic</label>
+                            <input type="checkbox" class="accent-brand-blue" id="font-italic">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="chevron-down" class="w-3 h-3 text-brand-muted"></i>
+                            <span class="text-[11px] font-semibold text-brand-text">3D Camera</span>
+                        </div>
+                        <i data-lucide="video" class="w-3 h-3 text-brand-muted hover:text-white"></i>
+                    </div>
+                    <div class="p-2 space-y-3">
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active" title="Toggle Animation" id="kf-zpos"></div>
+                            <span class="pro-label w-16 mb-0">Z-Position</span>
+                            <input type="number" value="-1500" class="pro-input flex-1 text-center" id="zpos-val">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond" title="Toggle Animation" id="kf-dof"></div>
+                            <span class="pro-label w-16 mb-0">Depth of Field</span>
+                            <input type="checkbox" checked class="accent-brand-blue" id="dof-check">
+                            <span class="text-[10px] text-brand-muted ml-2">Enabled</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="pro-label w-16 mb-0">Focal Length</span>
+                            <input type="number" value="35" class="pro-input w-16 text-center" id="focal-val">
+                            <span class="text-[10px] text-brand-muted">mm</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="pro-label w-16 mb-0">Aperture</span>
+                            <input type="number" value="2.8" class="pro-input w-16 text-center" id="aperture-val">
+                            <span class="text-[10px] text-brand-muted">f/</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Lumetri / Color -->
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between collapsible-header">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" checked class="accent-brand-blue" id="lumetri-toggle">
+                            <span class="text-[11px] font-semibold text-brand-text">Lumetri Color</span>
+                        </div>
+                        <i data-lucide="palette" class="w-3 h-3 text-brand-muted hover:text-white"></i>
+                    </div>
+                    <div class="p-2 space-y-2">
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="pro-label">Temperature</span>
+                                <span class="text-[10px] font-mono text-brand-muted" id="lumeti-temp-val">-15</span>
+                            </div>
+                            <input type="range" min="-100" max="100" value="-15" class="accent-brand-orange" id="lumeti-temp">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="pro-label">Contrast</span>
+                                <span class="text-[10px] font-mono text-brand-muted" id="lumeti-contrast-val">20</span>
+                            </div>
+                            <input type="range" min="-100" max="100" value="20" class="accent-brand-text" id="lumeti-contrast">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="pro-label">Saturation</span>
+                                <span class="text-[10px] font-mono text-brand-muted" id="lumeti-sat-val">110</span>
+                            </div>
+                            <input type="range" min="0" max="200" value="110" class="accent-brand-blue" id="lumeti-sat">
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="pro-label">Exposure</span>
+                                <span class="text-[10px] font-mono text-brand-muted" id="lumeti-exp-val">0</span>
+                            </div>
+                            <input type="range" min="-100" max="100" value="0" class="accent-brand-green" id="lumeti-exp">
+                        </div>
+                        <div class="flex gap-1 mt-2">
+                            <button class="tool-btn w-full text-[8px]">Reset</button>
+                            <button class="tool-btn w-full text-[8px]">Copy</button>
+                            <button class="tool-btn w-full text-[8px]">Paste</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Basic FX -->
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-brand-text">Add Effect</span>
+                        <i data-lucide="plus" class="w-3 h-3 text-brand-muted"></i>
+                    </div>
+                    <div class="p-2 space-y-2 text-xs">
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue"> Gaussian Blur</label>
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" checked class="accent-brand-blue"> Glow</label>
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue"> Film Grain</label>
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue"> Sharpen</label>
+                        <label class="flex items-center gap-2 text-brand-muted hover:text-white cursor-pointer"><input type="checkbox" class="accent-brand-blue"> LUT</label>
+                    </div>
+                </div>
+                
+                <!-- Clip Info -->
+                <div class="border border-white/5 rounded-lg bg-black/20 overflow-hidden">
+                    <div class="bg-white/5 px-2 py-1.5 flex items-center justify-between">
+                        <span class="text-[11px] font-semibold text-brand-text">Clip Info</span>
+                        <i data-lucide="info" class="w-3 h-3 text-brand-muted"></i>
+                    </div>
+                    <div class="p-2 text-[10px] space-y-1">
+                        <div class="flex justify-between"><span class="text-brand-muted">Name:</span><span class="text-brand-text truncate" id="clip-info-name">Intro_Shot.mp4</span></div>
+                        <div class="flex justify-between"><span class="text-brand-muted">Duration:</span><span class="text-brand-text font-mono" id="clip-info-dur">00:00:15:00</span></div>
+                        <div class="flex justify-between"><span class="text-brand-muted">Resolution:</span><span class="text-brand-text font-mono" id="clip-info-res">3840x2160</span></div>
+                        <div class="flex justify-between"><span class="text-brand-muted">FPS:</span><span class="text-brand-text font-mono" id="clip-info-fps">23.976</span></div>
+                        <div class="flex justify-between"><span class="text-brand-muted">Proxy:</span><span class="text-brand-text" id="clip-info-proxy"><span class="proxy-badge hidden">Off</span></span></div>
+                        <div class="flex justify-between"><span class="text-brand-muted">In Point:</span><span class="text-brand-text font-mono" id="clip-info-in">00:00:00:00</span></div>
+                        <div class="flex justify-between"><span class="text-brand-muted">Out Point:</span><span class="text-brand-text font-mono" id="clip-info-out">00:00:15:00</span></div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- BOTTOM TIMELINE SECTION -->
+    <div class="h-[260px] glass-panel border-t border-white/5 flex flex-col shrink-0 z-40 bg-[#0b0c10]/90">
+        
+        <!-- Timeline Toolbar -->
+        <div class="h-8 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between">
+            <div class="flex items-center gap-4 text-xs font-semibold text-brand-muted">
+                <span class="text-white bg-white/10 px-2 py-0.5 rounded cursor-pointer" id="sequence-name">Sequence 01</span>
+                <span class="hover:text-white cursor-pointer" id="draft-cut-name">AI Draft Cut</span>
+                <div class="flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-brand-green" id="auto-save-indicator"></span>
+                    <span class="text-[8px] text-brand-muted">Auto-saved</span>
+                </div>
+                <button class="flex items-center gap-1 text-brand-blue hover:text-blue-400 ml-4" id="ai-polish-btn">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Polish Edit
+                </button>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-[8px] text-brand-muted" id="timeline-info">100%</span>
+                <i data-lucide="minus" class="w-3 h-3 text-brand-muted cursor-pointer" id="timeline-zoom-out" title="Zoom Out"></i>
+                <input type="range" class="w-24 accent-brand-muted" value="50" id="timeline-zoom-slider" title="Timeline Zoom">
+                <i data-lucide="plus" class="w-3 h-3 text-brand-muted cursor-pointer" id="timeline-zoom-in" title="Zoom In"></i>
+                <div class="w-px h-3 bg-white/10 mx-1"></div>
+                <button class="tool-btn text-[8px]" id="add-track-btn"><i data-lucide="plus" class="w-2.5 h-2.5 mr-0.5"></i>Track</button>
+                <button class="tool-btn text-[8px]" id="delete-track-btn"><i data-lucide="trash-2" class="w-2.5 h-2.5 mr-0.5"></i></button>
+            </div>
+        </div>
+
+        <div class="flex-1 flex relative overflow-hidden">
+            <!-- Track Headers -->
+            <div class="w-20 bg-[#121214] border-r border-white/5 flex flex-col shrink-0 z-20">
+                <div class="h-6 bg-black/50 border-b border-white/5 text-[9px] text-brand-muted flex items-center px-2">Tracks <span class="text-[7px] ml-1" id="track-count">5</span></div>
+                <!-- Video Tracks -->
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-muted track-header" data-track="V3">
+                    <span class="font-bold text-white track-label">V3</span> 
+                    <div class="flex gap-1 track-controls">
+                        <i data-lucide="eye" class="w-3 h-3 cursor-pointer toggle-visibility" title="Show/Hide"></i>
+                        <i data-lucide="lock" class="w-3 h-3 cursor-pointer toggle-lock" title="Lock/Unlock"></i>
+                    </div>
+                </div>
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-muted track-header" data-track="V2">
+                    <span class="font-bold text-white track-label">V2</span> 
+                    <div class="flex gap-1 track-controls">
+                        <i data-lucide="eye" class="w-3 h-3 cursor-pointer toggle-visibility" title="Show/Hide"></i>
+                        <i data-lucide="lock" class="w-3 h-3 cursor-pointer toggle-lock" title="Lock/Unlock"></i>
+                    </div>
+                </div>
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-blue track-header" data-track="V1">
+                    <span class="font-bold">V1</span> 
+                    <div class="flex gap-1 track-controls">
+                        <i data-lucide="eye" class="w-3 h-3 cursor-pointer toggle-visibility" title="Show/Hide"></i>
+                        <i data-lucide="lock" class="w-3 h-3 cursor-pointer toggle-lock" title="Lock/Unlock"></i>
+                    </div>
+                </div>
+                
+                <!-- Divider -->
+                <div class="h-1 bg-black w-full border-b border-white/5"></div>
+                
+                <!-- Audio Tracks -->
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-green track-header" data-track="A1">
+                    <span class="font-bold">A1</span> 
+                    <div class="flex gap-1 track-controls">
+                        <span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer mute-btn">M</span>
+                        <span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer solo-btn">S</span>
+                    </div>
+                </div>
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-muted track-header" data-track="A2">
+                    <span class="font-bold text-white">A2</span> 
+                    <div class="flex gap-1 track-controls">
+                        <span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer mute-btn">M</span>
+                        <span class="px-0.5 border border-white/20 rounded hover:bg-white/10 cursor-pointer solo-btn">S</span>
+                    </div>
+                </div>
+                <!-- Captions track -->
+                <div class="h-[32px] flex items-center justify-between px-2 border-b border-white/5 text-[10px] font-mono text-brand-purple track-header" data-track="C1">
+                    <span class="font-bold text-brand-purple">C1</span> 
+                    <div class="flex gap-1 track-controls">
+                        <i data-lucide="eye" class="w-3 h-3 cursor-pointer toggle-visibility" title="Show/Hide"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timeline Canvas -->
+            <div class="flex-1 overflow-x-auto relative" id="timeline-area">
+                <!-- Ruler -->
+                <div class="h-6 bg-black/50 border-b border-white/5 relative overflow-hidden" id="timeline-ruler">
+                    <!-- Tick marks -->
+                    <div class="absolute inset-0" style="background-image: repeating-linear-gradient(to right, rgba(255,255,255,0.1) 0px, transparent 1px, transparent 100px); background-position: 0 100%; background-size: 100px 6px; background-repeat: repeat-x;"></div>
+                    <div class="absolute inset-0" style="background-image: repeating-linear-gradient(to right, rgba(255,255,255,0.05) 0px, transparent 1px, transparent 10px); background-position: 0 100%; background-size: 10px 3px; background-repeat: repeat-x;"></div>
+                    <!-- Timecodes -->
+                    <div class="absolute top-1 left-0 text-[9px] font-mono text-brand-muted px-1">00:00</div>
+                    <div class="absolute top-1 left-[100px] text-[9px] font-mono text-brand-muted px-1">00:05</div>
+                    <div class="absolute top-1 left-[200px] text-[9px] font-mono text-brand-muted px-1">00:10</div>
+                    <div class="absolute top-1 left-[300px] text-[9px] font-mono text-brand-muted px-1">00:15</div>
+                    <div class="absolute top-1 left-[400px] text-[9px] font-mono text-brand-muted px-1">00:20</div>
+                    <div class="absolute top-1 left-[500px] text-[9px] font-mono text-brand-muted px-1">00:25</div>
+                    
+                    <!-- Markers -->
+                    <i data-lucide="flag" class="w-3 h-3 marker-flag" style="left: 150px;" title="Scene Start"></i>
+                    <i data-lucide="flag" class="w-3 h-3 marker-flag text-brand-orange" style="left: 320px;" title="Key moment"></i>
+                    <i data-lucide="flag" class="w-3 h-3 marker-flag text-brand-blue" style="left: 450px;" title="Transition point"></i>
+                </div>
+
+                <!-- Lanes Container -->
+                <div class="relative w-[2000px]" id="timeline-lanes">
+                    <!-- V3 - Text -->
+                    <div class="track-lane" data-track="V3">
+                        <div class="tl-clip text" style="left: 120px; width: 150px;" data-clip="MAIN TITLE" data-type="text">
+                            <i data-lucide="type" class="w-3 h-3 mr-1"></i> MAIN TITLE
+                            <span class="proxy-badge hidden">PROXY</span>
+                        </div>
+                    </div>
+                    <!-- V2 - Video -->
+                    <div class="track-lane" data-track="V2">
+                        <div class="tl-clip video selected" style="left: 200px; width: 80px;" data-clip="B-Roll_02" data-type="video">
+                            <i data-lucide="image" class="w-3 h-3 mr-1"></i> B-Roll_02
+                            <canvas class="tl-waveform-canvas audio-wave" data-waveform="clip1"></canvas>
+                        </div>
+                    </div>
+                    <!-- V1 - Video -->
+                    <div class="track-lane" data-track="V1">
+                        <div class="tl-clip video" style="left: 0px; width: 140px; background: linear-gradient(90deg, rgba(10,132,255,0.2) 90%, rgba(255,255,255,0.1) 100%);" data-clip="Intro_Shot.mp4" data-type="video">
+                            <i data-lucide="video" class="w-3 h-3 mr-1"></i> Intro_Shot.mp4
+                        </div>
+                        <div class="tl-clip video" style="left: 140px; width: 220px;" data-clip="Interview_Main.mov" data-type="video">
+                            <i data-lucide="video" class="w-3 h-3 mr-1"></i> Interview_Main.mov
+                            <canvas class="tl-waveform-canvas audio-wave" data-waveform="clip2"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="h-1 w-full bg-black/50"></div>
+                    
+                    <!-- A1 - Audio -->
+                    <div class="track-lane has-waveform-audio" data-track="A1">
+                        <div class="tl-clip audio" style="left: 0px; width: 360px;" data-clip="Sync_Audio_Mic1.wav" data-type="audio">
+                            <span class="absolute top-0.5 left-1 z-10 text-[8px] text-white/70 font-mono">Sync_Audio_Mic1.wav</span>
+                            <canvas class="tl-waveform-canvas audio-wave" data-waveform="audio1"></canvas>
+                        </div>
+                    </div>
+                    <!-- A2 - Audio -->
+                    <div class="track-lane" data-track="A2">
+                        <div class="tl-clip audio" style="left: 50px; width: 400px; border-color: rgba(255,159,28,0.5);" data-clip="Cinematic_Riser_SFX.wav" data-type="audio">
+                            <span class="absolute top-0.5 left-1 z-10 text-[8px] text-white/70 font-mono">Cinematic_Riser_SFX.wav</span>
+                            <canvas class="tl-waveform-canvas music-wave" data-waveform="sfx1"></canvas>
+                        </div>
+                    </div>
+                    <!-- C1 - Captions -->
+                    <div class="track-lane" data-track="C1">
+                        <div class="tl-clip caption" style="left: 284px; width: 160px; background: rgba(191,90,242,0.25); border-color: rgba(191,90,242,0.6);" data-clip="CAPTION_001" data-type="caption">
+                            <i data-lucide="captions" class="w-3 h-3 mr-1"></i> CAPTION_001
+                        </div>
+                    </div>
+
+                    <!-- Playhead -->
+                    <div id="playhead" class="absolute top-0 bottom-0 z-50" style="left: 284px;">
+                        <div class="playhead-cap"></div>
+                        <div class="playhead-line"></div>
+                        <!-- Keyframe lane on playhead -->
+                        <div class="absolute top-0 left-0 right-0 h-4 bg-brand-blue/10 border-t border-white/5 z-40" id="playhead-keyframe-lane" style="display:none">
+                            <div class="absolute top-1 left-0 right-0 h-[2px] bg-brand-blue/30" id="playhead-keyframe-line"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Audio Mixer (Right panel in bottom) -->
+            <div class="w-32 bg-[#121214] border-l border-white/5 flex p-2 gap-2 shrink-0">
+                <div class="flex-1 flex flex-col items-center">
+                    <span class="text-[9px] font-bold text-brand-muted mb-2">MASTER</span>
+                    <div class="w-1.5 flex-1 bg-black rounded-full relative overflow-hidden border border-white/5 mb-2">
+                        <div class="absolute bottom-0 left-0 w-full h-[70%] bg-gradient-to-t from-brand-green via-brand-orange to-brand-red" id="master-meter-fill"></div>
+                    </div>
+                    <span class="text-[9px] font-mono text-brand-green" id="master-db">0.0 dB</span>
+                    <input type="range" min="0" max="100" value="65" class="[writing-mode:vertical-lr] mt-1 w-14 h-16" id="master-fader">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STATUS BAR -->
+    <footer class="h-6 bg-black border-t border-white/5 flex items-center justify-between px-3 text-[10px] text-brand-muted z-50 shrink-0">
+        <div class="flex items-center gap-4">
+            <span>Proj: <strong class="text-white font-normal" id="status-project">AI_Commercial_V1</strong></span>
+            <span>Selection: <strong class="text-white font-normal" id="status-selection">V2: B-Roll_02 (00:00:04:00)</strong></span>
+            <span class="hidden md:inline">FPS: <strong class="text-white font-normal">23.976</strong></span>
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="cursor-pointer hover:text-white" onclick="openShortcuts()">Keyboard Shortcuts</span>
+            <button id="open-shortcuts-btn" class="hover:text-white transition"><i data-lucide="keyboard" class="w-3 h-3 mr-1"></i>Shortcuts</button>
+            <span>Markers: <strong class="text-brand-orange font-normal" id="marker-count">3</strong></span>
+            <span id="zoom-display">Zoom: 100%</span>
+        </div>
+    </footer>
+
+
+    <!-- KEYBOARD SHORTCUTS -->
+    <div id="shortcut-overlay" class="shortcut-overlay" aria-hidden="true">
+        <div class="shortcut-window" role="dialog" aria-modal="true" aria-labelledby="shortcut-title">
+            <div class="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                <div>
+                    <div id="shortcut-title" class="text-sm font-semibold text-white">Keyboard Shortcuts</div>
+                    <div class="text-[9px] text-brand-muted mt-0.5">Cosmic-Nix Professional Shortcuts</div>
+                </div>
+                <button id="close-shortcuts" class="w-7 h-7 rounded hover:bg-white/10 text-brand-muted hover:text-white">×</button>
+            </div>
+            <div class="px-4 py-3 border-b border-white/5 flex items-center gap-2">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-brand-muted"></i>
+                <input id="shortcut-search" class="shortcut-search pro-input flex-1" placeholder="Search commands, tools or shortcuts..." autocomplete="off">
+                <span class="text-[8px] text-brand-muted">Press Esc to close</span>
+            </div>
+            <div class="shortcut-list" id="shortcut-list">
+                <div class="shortcut-category">Application</div>
+                <div class="shortcut-row" data-search="play pause space"><span>Play / Pause</span><span><kbd class="shortcut-key">Space</kbd></span><span class="text-brand-muted">Playback</span></div>
+                <div class="shortcut-row" data-search="save ctrl s"><span>Save Project</span><span><kbd class="shortcut-key">Ctrl+S</kbd></span><span class="text-brand-muted">File</span></div>
+                <div class="shortcut-row" data-search="undo ctrl z"><span>Undo</span><span><kbd class="shortcut-key">Ctrl+Z</kbd></span><span class="text-brand-muted">Edit</span></div>
+                <div class="shortcut-row" data-search="redo ctrl shift z"><span>Redo</span><span><kbd class="shortcut-key">Ctrl+Shift+Z</kbd></span><span class="text-brand-muted">Edit</span></div>
+                <div class="shortcut-row" data-search="shortcuts f1"><span>Keyboard Shortcuts</span><span><kbd class="shortcut-key">F1</kbd></span><span class="text-brand-muted">Help</span></div>
+                <div class="shortcut-row" data-search="new project ctrl n"><span>New Project</span><span><kbd class="shortcut-key">Ctrl+N</kbd></span><span class="text-brand-muted">File</span></div>
+                <div class="shortcut-row" data-search="import ctrl i"><span>Import Media</span><span><kbd class="shortcut-key">Ctrl+I</kbd></span><span class="text-brand-muted">File</span></div>
+                <div class="shortcut-row" data-search="export ctrl e"><span>Export</span><span><kbd class="shortcut-key">Ctrl+E</kbd></span><span class="text-brand-muted">File</span></div>
+
+                <div class="shortcut-category">Tools</div>
+                <div class="shortcut-row" data-search="selection v move"><span>Selection / Move Tool</span><span><kbd class="shortcut-key">V</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="hand h pan"><span>Hand / Pan</span><span><kbd class="shortcut-key">H</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="razor c cut"><span>Razor / Cut</span><span><kbd class="shortcut-key">C</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="text t typography"><span>Text Tool</span><span><kbd class="shortcut-key">T</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="shape s"><span>Shape Tool</span><span><kbd class="shortcut-key">S</kbd></span><span class="text-brand-muted">Tools</span></div>
+                <div class="shortcut-row" data-search="zoom z"><span>Zoom Tool</span><span><kbd class="shortcut-key">Z</kbd></span><span class="text-brand-muted">Tools</span></div>
+
+                <div class="shortcut-category">Timeline & Editing</div>
+                <div class="shortcut-row" data-search="marker m add marker"><span>Add Marker</span><span><kbd class="shortcut-key">M</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="split ctrl k edit split"><span>Split at Playhead</span><span><kbd class="shortcut-key">Ctrl+K</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="ripple shift delete"><span>Ripple Delete</span><span><kbd class="shortcut-key">Shift+Delete</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="snap n"><span>Toggle Snapping</span><span><kbd class="shortcut-key">N</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="zoom timeline plus minus"><span>Timeline Zoom</span><span><kbd class="shortcut-key">+ / −</kbd></span><span class="text-brand-muted">Timeline</span></div>
+                <div class="shortcut-row" data-search="previous frame left arrow"><span>Previous Frame</span><span><kbd class="shortcut-key">←</kbd></span><span class="text-brand-muted">Playback</span></div>
+                <div class="shortcut-row" data-search="next frame right arrow"><span>Next Frame</span><span><kbd class="shortcut-key">→</kbd></span><span class="text-brand-muted">Playback</span></div>
+                <div class="shortcut-row" data-search="go to start home"><span>Go to Start</span><span><kbd class="shortcut-key">Home</kbd></span><span class="text-brand-muted">Playback</span></div>
+                <div class="shortcut-row" data-search="go to end end"><span>Go to End</span><span><kbd class="shortcut-key">End</kbd></span><span class="text-brand-muted">Playback</span></div>
+                <div class="shortcut-row" data-search="loop l"><span>Toggle Loop</span><span><kbd class="shortcut-key">L</kbd></span><span class="text-brand-muted">Playback</span></div>
+
+                <div class="shortcut-category">Panels & Workspaces</div>
+                <div class="shortcut-row" data-search="effects f3 effects presets"><span>Effects & Presets</span><span><kbd class="shortcut-key">F3</kbd></span><span class="text-brand-muted">Panel</span></div>
+                <div class="shortcut-row" data-search="ai f4 artificial intelligence"><span>AI Editor</span><span><kbd class="shortcut-key">F4</kbd></span><span class="text-brand-muted">Panel</span></div>
+                <div class="shortcut-row" data-search="scopes f5 waveform vectorscope"><span>Scopes</span><span><kbd class="shortcut-key">F5</kbd></span><span class="text-brand-muted">Panel</span></div>
+                <div class="shortcut-row" data-search="color f6 grading"><span>Color Workspace</span><span><kbd class="shortcut-key">F6</kbd></span><span class="text-brand-muted">Workspace</span></div>
+                <div class="shortcut-row" data-search="audio f7 fairlight mixer"><span>Audio Workspace</span><span><kbd class="shortcut-key">F7</kbd></span><span class="text-brand-muted">Workspace</span></div>
+                <div class="shortcut-row" data-search="deliver f8 export render"><span>Deliver Workspace</span><span><kbd class="shortcut-key">F8</kbd></span><span class="text-brand-muted">Workspace</span></div>
+                <div class="shortcut-row" data-search="transcript f9 captions"><span>Transcript / Captions</span><span><kbd class="shortcut-key">F9</kbd></span><span class="text-brand-muted">Panel</span></div>
+                <div class="shortcut-row" data-search="fullscreen ctrl shift f"><span>Full Screen Workspace</span><span><kbd class="shortcut-key">Ctrl+Shift+F</kbd></span><span class="text-brand-muted">View</span></div>
+                <div class="shortcut-row" data-search="proxy p"><span>Toggle Proxy</span><span><kbd class="shortcut-key">P</kbd></span><span class="text-brand-muted">View</span></div>
+
+                <div class="shortcut-category">Viewer / Canvas</div>
+                <div class="shortcut-row" data-search="zoom wheel mouse scroll canvas"><span>Zoom Canvas</span><span><kbd class="shortcut-key">Mouse Wheel</kbd></span><span class="text-brand-muted">Viewer</span></div>
+                <div class="shortcut-row" data-search="zoom out wheel canvas"><span>Zoom Out Canvas</span><span><kbd class="shortcut-key">Wheel Down</kbd></span><span class="text-brand-muted">Viewer</span></div>
+                <div class="shortcut-row" data-search="pan middle mouse canvas"><span>Pan Canvas</span><span><kbd class="shortcut-key">Middle Mouse</kbd></span><span class="text-brand-muted">Viewer</span></div>
+                <div class="shortcut-row" data-search="fit to screen f"><span>Fit to Screen</span><span><kbd class="shortcut-key">F</kbd></span><span class="text-brand-muted">Viewer</span></div>
+            </div>
+            <div class="px-4 py-2 border-t border-white/5 bg-black/30 flex justify-between text-[8px] text-brand-muted">
+                <span>Shortcuts are editable in Preferences → Keyboard Shortcuts</span>
+                <span><kbd class="shortcut-key">Esc</kbd> Close</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXPORT MODAL -->
+    <div id="export-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
+        <div class="w-[550px] glass-panel rounded-xl border border-white/10 shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-white/5 flex items-center justify-between">
+                <h2 class="text-lg font-bold text-white">Export Sequence</h2>
+                <i data-lucide="x" class="w-5 h-5 text-brand-muted hover:text-white cursor-pointer" onclick="closeExport()"></i>
+            </div>
+            <div class="p-5 flex gap-5">
+                <!-- Settings -->
+                <div class="flex-1 space-y-4">
+                    <div>
+                        <span class="pro-label">Format</span>
+                        <select class="pro-input w-full" id="export-format-modal">
+                            <option>H.264 (.mp4)</option>
+                            <option>HEVC (.mp4)</option>
+                            <option>Apple ProRes 422</option>
+                        </select>
+                    </div>
+                    <div>
+                        <span class="pro-label">Resolution</span>
+                        <select class="pro-input w-full" id="export-resolution-modal">
+                            <option>4K UHD (3840x2160)</option>
+                            <option>1080p HD</option>
+                            <option>Vertical 9:16 (1080x1920)</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <span class="pro-label">Frame Rate</span>
+                            <select class="pro-input w-full" id="export-framerate-modal">
+                                <option>23.976 fps</option>
+                                <option>30 fps</option>
+                                <option>60 fps</option>
+                            </select>
+                        </div>
+                        <div>
+                            <span class="pro-label">Quality</span>
+                            <select class="pro-input w-full" id="export-quality-modal">
+                                <option>High</option>
+                                <option>Medium</option>
+                                <option>Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="pro-label">Estimated File Size</span>
+                        <span class="text-xs font-mono text-brand-blue" id="export-estimated-size">142 MB</span>
+                    </div>
+                    <div>
+                        <span class="pro-label">Export Destination</span>
+                        <div class="flex items-center gap-2 mt-1">
+                            <input type="text" class="pro-input flex-1" value="D:/AI video audit/Exports/" readonly>
+                            <button class="tool-btn text-[9px]">Browse</button>
+                        </div>
+                    </div>
+                    <div class="border border-brand-blue/20 rounded p-2 bg-brand-blue/5">
+                        <div class="flex items-center gap-2 text-[9px] text-brand-blue">
+                            <i data-lucide="info" class="w-3 h-3"></i>
+                            <span>GPU acceleration enabled (NVENC)</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Thumbnail -->
+                <div class="w-[180px] flex flex-col gap-2">
+                    <span class="pro-label">Preview</span>
+                    <div class="aspect-video bg-[#050505] rounded border border-white/10 relative overflow-hidden flex items-center justify-center">
+                        <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=300&auto=format&fit=crop" class="w-full h-full object-cover opacity-60">
+                        <span class="absolute text-[8px] bg-black/60 px-1 rounded bottom-1 right-1">3840x2160</span>
+                    </div>
+                    <button class="w-full py-1.5 bg-brand-blue/20 text-brand-blue rounded text-[9px] hover:bg-brand-blue/30 transition" id="export-preview-btn">
+                        <i data-lucide="play" class="w-3 h-3 mr-1"></i> Preview Export
+                    </button>
+                </div>
+            </div>
+            <!-- Progress Bar -->
+            <div id="export-progress" class="hidden px-5 pb-2">
+                <div class="flex justify-between text-[10px] text-brand-muted mb-1">
+                    <span id="export-status">Preparing...</span>
+                    <span><span id="export-pct">0</span>%</span>
+                </div>
+                <div class="h-1.5 w-full bg-black rounded-full overflow-hidden border border-white/10">
+                    <div id="export-bar" class="h-full bg-brand-blue w-0 export-progress-bar"></div>
+                </div>
+                <div class="flex justify-between text-[8px] text-brand-muted mt-1">
+                    <span id="export-time-remaining">Time remaining: --:--</span>
+                    <span id="export-speed">--x realtime</span>
+                </div>
+            </div>
+            <div class="px-5 py-4 border-t border-white/5 bg-black/40 flex justify-end gap-3">
+                <button class="px-4 py-1.5 rounded text-xs font-medium text-brand-muted hover:bg-white/5 hover:text-white transition" onclick="closeExport()">Cancel</button>
+                <button class="px-6 py-1.5 rounded text-xs font-bold bg-brand-blue hover:bg-blue-500 text-white transition shadow-[0_0_15px_rgba(10,132,255,0.4)]" onclick="startExport()" id="export-btn">
+                    <i data-lucide="download" class="w-3.5 h-3.5 mr-1"></i> Export Video
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="fixed bottom-10 right-4 flex flex-col gap-2 z-[9999] pointer-events-none"></div>
+
+
+</body>
+</html>
