@@ -192,8 +192,8 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 
 @app.route('/')
 def index():
-    """Serve the main Cosmic Nix HTML page."""
-    return render_template('cosmic-nix.html')
+    """Serve the main Cosmic Nix HTML page (Vite-built frontend)."""
+    return send_from_directory(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static'), 'index.html')
 
 
 @app.route('/uploads/<path:filename>')

@@ -1,6 +1,12 @@
 import './styles.css';
 import { Compositor, CompositorLayer } from './rendering/compositor';
 import { NodeType } from './rendering/types';
+import { ThreeDSceneManager } from './rendering/three-3d';
+import { CompositionEngine } from './rendering/3d-viewport';
+import { useEditorStore, Tool } from './stores/editor-store';
+import interactionManager from './interaction/interact-manager';
+import { PreviewPlayer, registerPlayer, getPlayer, syncAllPlayersToTime } from './media/media-engine';
+import gsap from 'gsap';
 
 // ========================================
 // WEBGL COMPOSITOR (Phase 4)
@@ -65,75 +71,136 @@ lucide.createIcons();
 // Initialize WebGL compositor (Phase 4)
 initCompositor();
 
+// Initialize Three.js 3D viewport (Phase 5)
+let compositionEngine: import('./rendering/3d-viewport').CompositionEngine | null = null;
+
+// Initialize Preview Player (Phase 7 - Media Engine)
+let previewPlayer: PreviewPlayer | null = null;
+
+// Format a time in seconds as SMPTE timecode (HH:MM:SS:FF)
+function formatTimecode(seconds: number, fps: number = 24): string {
+  if (!isFinite(seconds) || seconds < 0) seconds = 0;
+  const totalFrames = Math.round(seconds * fps);
+  const frames = totalFrames % fps;
+  const totalSeconds = Math.floor(totalFrames / fps);
+  const secs = totalSeconds % 60;
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const mins = totalMinutes % 60;
+  const hours = Math.floor(totalMinutes / 60);
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+}
+
+function initPreviewPlayer(canvas: HTMLCanvasElement | undefined): PreviewPlayer | null {
+  if (!canvas) return null;
+  const player = new PreviewPlayer({
+    canvas,
+    onTimeUpdate: (time: number) => {
+      updatePlayheadUI();
+      const tc = formatTimecode(time);
+      if (els.timecode) els.timecode.textContent = tc;
+      const previewTimecodeEl = document.querySelector('#preview-monitor .text-brand-blue');
+      if (previewTimecodeEl) (previewTimecodeEl as HTMLElement).textContent = tc;
+    },
+    onPlaybackStateChanged: (ps: any) => {
+      if (ps.status === 'playing') {
+        if (els.playIcon) els.playIcon.setAttribute('data-lucide', 'pause');
+      } else if (ps.status === 'paused') {
+        if (els.playIcon) els.playIcon.setAttribute('data-lucide', 'play');
+      }
+    },
+  });
+  registerPlayer('preview', previewPlayer);
+}
+
+function initThreeDViewport(): void {
+  const viewport = document.getElementById('canvas-viewport');
+  if (!viewport || !compositor) return;
+
+  const threeScene = new ThreeDSceneManager({
+    backgroundColor: 0x0a0a0c,
+    showGrid: true,
+    showAxes: true,
+    fov: 60,
+    near: 0.1,
+    far: 10000,
+  });
+
+  const threeContainer = document.createElement('div');
+  threeContainer.id = 'three-viewport';
+  threeContainer.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;pointer-events:none;z-index:4;transition:opacity 0.2s ease;';
+  viewport.appendChild(threeContainer);
+
+  compositionEngine = new CompositionEngine(compositor, threeScene);
+  compositionEngine.mount3D(threeContainer);
+
+  setTimeout(() => {
+    if (compositionEngine) {
+      compositionEngine.add3DNode('cam_1', 'camera', 'Main Camera', { x: 0, y: 0, z: 3000 });
+      compositionEngine.add3DNode('light_1', 'light', 'Key Light', { x: 3000, y: 4000, z: 2000 });
+      compositionEngine.add3DNode('light_2', 'light', 'Fill Light', { x: -2000, y: 1000, z: -2000 });
+      compositionEngine.add3DNode('mesh_1', 'mesh', '3D Object', { x: 1500, y: 100, z: 500 });
+      compositionEngine.add3DNode('mesh_2', 'mesh', 'Props', { x: -1500, y: 50, z: -300 });
+    }
+  }, 200);
+}
+
 // ========================================
-// GLOBAL STATE
+// GLOBAL STATE (Zustand-backed, Phase 6)
 // ========================================
-const state: {
-  panX: number;
-  panY: number;
-  zoom: number;
-  isPanning: boolean;
-  startX: number;
-  startY: number;
-  nodes: Array<unknown>;
-  connections: Array<unknown>;
-  playheadX: number;
-  isPlaying: boolean;
-  safeMargins: boolean;
-  isWiring: boolean;
-  wireStartNode: string | null;
-  wireStartPort: Element | null;
-  loopPlayback: boolean;
-  snapEnabled: boolean;
-  proxyMode: boolean;
-  currentTime: number;
-  sequenceDuration: number;
-  fps: number;
-  selectedNode: string | null;
-  selectedClip: string | null;
-  markers: Array<unknown>;
-  keyframes: Record<string, unknown>;
-  audioMeters: Record<string, number>;
-  scopeData: Record<string, unknown>;
-  scopeAnimationId: number | null;
-  exportProgress: number;
-  exportInterval: number | null;
-  aiRunning: boolean;
-  transcriptItems: Array<unknown>;
-  transcriptActiveIndex: number;
-} = {
-  panX: -4500,
-  panY: -4800,
-  zoom: 1,
-  isPanning: false,
-  startX: 0,
-  startY: 0,
-  nodes: [],
-  connections: [],
-  playheadX: 284,
-  isPlaying: false,
-  safeMargins: false,
-  isWiring: false,
-  wireStartNode: null,
-  wireStartPort: null,
-  loopPlayback: false,
-  snapEnabled: true,
-  proxyMode: false,
-  currentTime: 0,
-  sequenceDuration: 90,
-  fps: 23.976,
-  selectedNode: null,
-  selectedClip: null,
-  markers: [],
-  keyframes: {},
-  audioMeters: { a1: 0, a2: 0, master: 0 },
-  scopeData: { waveform: [], parade: { r: [], g: [], b: [] }, vectorscope: [] },
-  scopeAnimationId: null,
-  exportProgress: 0,
-  exportInterval: null,
-  aiRunning: false,
-  transcriptItems: [],
-  transcriptActiveIndex: 0,
+const editor = useEditorStore;
+
+// Legacy compatibility: expose getters/setters for existing code
+const state = {
+  get panX(): number { return editor.getState().panX; },
+  set panX(v: number) { editor.getState().setPan(v, editor.getState().panY); },
+  get panY(): number { return editor.getState().panY; },
+  set panY(v: number) { editor.getState().setPan(editor.getState().panX, v); },
+  get zoom(): number { return editor.getState().zoom; },
+  set zoom(v: number) { editor.getState().setZoom(v); },
+  get isPanning(): boolean { return editor.getState().activeTool === 'hand'; },
+  set isPanning(v: boolean) { editor.getState().setActiveTool(v ? 'hand' : 'select'); },
+  get startX(): number { return 0; },
+  get startY(): number { return 0; },
+  get nodes(): unknown[] { return []; },
+  get connections(): Array<{ from: string; to: string }> { return editor.getState().connections; },
+  set connections(v: Array<{ from: string; to: string }>) { /* no-op */ },
+  get playheadX(): number { return editor.getState().currentTime * (editor.getState().fps || 24) * 10; },
+  set playheadX(v: number) { editor.getState().setCurrentTime(v / (editor.getState().fps || 24) / 10); },
+  get isPlaying(): boolean { return editor.getState().isPlaying; },
+  get safeMargins(): boolean { return editor.getState().propertiesVisible; },
+  get isWiring(): boolean { return editor.getState().isWiring; },
+  set isWiring(v: boolean) { editor.getState().setIsWiring(v); },
+  get wireStartNode(): string | null { return editor.getState().wireStartNode; },
+  set wireStartNode(v: string | null) { editor.getState().setWireStartNode(v); },
+  get wireStartPort(): HTMLElement | null { return editor.getState().wireStartPort; },
+  set wireStartPort(v: HTMLElement | null) { editor.getState().setWireStartPort(v); },
+  get loopPlayback(): boolean { return editor.getState().loopEnabled; },
+  get snapEnabled(): boolean { return true; },
+  get proxyMode(): boolean { return false; },
+  get currentTime(): number { return editor.getState().currentTime; },
+  get sequenceDuration(): number { return editor.getState().duration; },
+  get fps(): number { return editor.getState().fps; },
+  get selectedNode(): string | null { return editor.getState().selectedNodeIds[0] || null; },
+  get selectedClip(): string | null { return null; },
+  get markers(): unknown[] { return []; },
+  get keyframes(): Record<string, unknown> { return {}; },
+  get audioMeters(): Record<string, number> { return { a1: 0, a2: 0, master: 0 }; },
+  get scopeData(): Record<string, unknown> { return { waveform: [], parade: { r: [], g: [], b: [] }, vectorscope: [] }; },
+  get scopeAnimationId(): number | null { return null; },
+  get exportProgress(): number { return editor.getState().exportProgress; },
+  get exportInterval(): number | null { return null; },
+  get aiRunning(): boolean { return editor.getState().aiRunning; },
+  get transcriptItems(): unknown[] { return []; },
+  get transcriptActiveIndex(): number { return 0; },
+
+  // Writable proxies for backward compatibility
+  set currentTime(v: number) { editor.getState().setCurrentTime(v); },
+  set isPlaying(v: boolean) { editor.getState().setIsPlaying(v); },
+  set safeMargins(v: boolean) { editor.getState().toggleProperties(); },
+  set proxyMode(v: boolean) { /* no-op */ },
+  set snapEnabled(v: boolean) { /* no-op */ },
+  set loopPlayback(v: boolean) { editor.getState().setLoopEnabled(v); },
+  set aiRunning(v: boolean) { editor.getState().setIsPlaying(v); }, // reuse setIsPlaying
 };
 
 let contextX = 0;
@@ -273,6 +340,12 @@ const els = {
   lumetiSatVal: document.getElementById('lumeti-sat-val'),
   curvesCanvas: document.getElementById('curves-canvas'),
   previewFrame: document.getElementById('preview-frame'),
+  previewCanvas: document.getElementById('preview-canvas'),
+  previewPlayBtn: document.getElementById('preview-play-btn'),
+  previewPauseBtn: document.getElementById('preview-pause-btn'),
+  previewStopBtn: document.getElementById('preview-stop-btn'),
+  previewSeek: document.getElementById('preview-seek'),
+  previewLoopBtn: document.getElementById('preview-loop-toggle'),
   propertiesContent: document.getElementById('properties-content'),
   safeMarginsBtn: document.getElementById('safe-margins-btn'),
   toggleAi: document.getElementById('toggle-ai'),
@@ -280,7 +353,59 @@ const els = {
   toggleEffects: document.getElementById('toggle-effects'),
   toggleCaptions: document.getElementById('toggle-captions'),
   workspaceStrip: document.getElementById('workspace-strip'),
+  timelineSeek: document.getElementById('timeline-seek') || (() => {
+    const slider = document.createElement('input');
+    slider.id = 'timeline-seek';
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = '1000';
+    slider.value = '0';
+    slider.className = 'timeline-seek-slider';
+    const timelineArea = document.getElementById('timeline-area');
+    if (timelineArea) {
+      const overlay = document.createElement('div');
+      overlay.className = 'absolute bottom-0 left-0 right-0 h-1 pointer-events-none';
+      overlay.appendChild(slider);
+      timelineArea.appendChild(overlay);
+    }
+    return slider;
+  })(),
 };
+
+// Add missing DOM refs for media engine
+els.previewCanvas = document.getElementById('preview-canvas') || (() => {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'preview-canvas';
+  canvas.className = 'absolute inset-0 w-full h-full object-cover';
+  const frame = document.getElementById('preview-frame');
+  if (frame) {
+    frame.querySelector('img')?.remove();
+    frame.appendChild(canvas);
+  }
+  return canvas;
+})();
+
+// Add timelineSeek to els
+els.timelineSeek = document.getElementById('timeline-seek') || (() => {
+  const slider = document.createElement('input');
+  slider.id = 'timeline-seek';
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '1000';
+  slider.value = '0';
+  slider.className = 'w-full h-1 bg-brand-muted rounded-lg appearance-none cursor-pointer';
+  const timelineArea = document.getElementById('timeline-area');
+  if (timelineArea) {
+    const existing = timelineArea.querySelector('.timeline-seek-overlay');
+    if (!existing) {
+      const overlay = document.createElement('div');
+      overlay.className = 'timeline-seek-overlay absolute bottom-0 left-0 right-0 h-1';
+      overlay.appendChild(slider);
+      timelineArea.appendChild(overlay);
+    }
+  }
+  return slider;
+})();
 
 // --- API CLIENT ---
 const API_BASE = '';  // Auto-detect: same origin
@@ -510,8 +635,7 @@ if (els.viewport) {
     if (e.button === 1 || e.button === 0) {
       state.isPanning = true;
       els.viewport.setPointerCapture(e.pointerId);
-      state.startX = e.clientX - state.panX;
-      state.startY = e.clientY - state.panY;
+      editor.getState().setPan(e.clientX - state.panX, e.clientY - state.panY);
       els.viewport.style.cursor = 'grabbing';
     }
   });
@@ -520,18 +644,17 @@ if (els.viewport) {
 if (els.viewport) {
   els.viewport.addEventListener('pointermove', (e) => {
     if (state.isPanning) {
-      state.panX = e.clientX - state.startX;
-      state.panY = e.clientY - state.startY;
+      editor.getState().setPan(e.clientX - (editor.getState().panX - (e.clientX - state.startX)), e.clientY - (editor.getState().panY - (e.clientY - state.startY)));
       updateTransform();
       updateMinimap();
     }
 
-    if (state.isWiring && e.clientX && e.clientY) {
+    if (editor.getState().isWiring) {
       const activeWire = document.getElementById('active-drag-wire');
-      const startCoords = getPortCoords(state.wireStartPort);
+      const startCoords = getPortCoords(editor.getState().wireStartPort ?? null);
       const contentRect = els.content.getBoundingClientRect();
-      const endX = (e.clientX - contentRect.left) / state.zoom;
-      const endY = (e.clientY - contentRect.top) / state.zoom;
+      const endX = (e.clientX - contentRect.left) / editor.getState().zoom;
+      const endY = (e.clientY - contentRect.top) / editor.getState().zoom;
 
       const ctrlX = (startCoords.x + endX) / 2;
       if (activeWire) {
@@ -545,9 +668,9 @@ if (els.viewport) {
         const portIn = dropTarget.closest('.port-container.in');
         if (portIn) {
           const targetNode = portIn.closest('.workflow-node');
-          if (targetNode && targetNode.id !== state.wireStartNode) {
+          if (targetNode && targetNode.id !== editor.getState().wireStartNode) {
             isHoveringPort = true;
-            const sourceNode = document.getElementById(state.wireStartNode);
+            const sourceNode = document.getElementById(editor.getState().wireStartNode);
             const sourceType = sourceNode?.dataset.type ?? '';
             const targetType = targetNode.dataset.type ?? '';
 
@@ -578,13 +701,14 @@ if (els.viewport) {
 }
 
 const stopPan = (e: PointerEvent) => {
-  if (state.isPanning) {
-    state.isPanning = false;
+  if (editor.getState().isPanning) {
+    editor.getState().setPan(0, 0);
     els.viewport.releasePointerCapture(e.pointerId);
     els.viewport.style.cursor = 'grab';
   }
-  if (state.isWiring) {
-    state.isWiring = false;
+  if (editor.getState().isWiring) {
+    editor.getState().setIsWiring(false);
+    editor.getState().setIsPlaying(false);
     const activeWire = document.getElementById('active-drag-wire');
     if (activeWire) activeWire.classList.add('hidden');
 
@@ -593,16 +717,16 @@ const stopPan = (e: PointerEvent) => {
       const portIn = dropTarget.closest('.port-container.in');
       if (portIn) {
         const targetNodeId = portIn.closest('.workflow-node')?.id;
-        if (targetNodeId && targetNodeId !== state.wireStartNode) {
-          const sourceNode = document.getElementById(state.wireStartNode);
+        if (targetNodeId && targetNodeId !== editor.getState().wireStartNode) {
+          const sourceNode = document.getElementById(editor.getState().wireStartNode);
           const targetNode = document.getElementById(targetNodeId);
           const sourceType = sourceNode?.dataset.type ?? '';
           const targetType = targetNode?.dataset.type ?? '';
 
           if (validateConnection(sourceType, targetType)) {
-            const exists = state.connections.some((c: unknown) => (c as Record<string, unknown>).from === state.wireStartNode && (c as Record<string, unknown>).to === targetNodeId);
+            const exists = editor.getState().connections.some((c) => c.from === editor.getState().wireStartNode && c.to === targetNodeId);
             if (!exists) {
-              state.connections.push({ from: state.wireStartNode, to: targetNodeId });
+              editor.getState().addConnection(editor.getState().wireStartNode!, targetNodeId);
               drawConnections();
               showToast("Nodes successfully linked.");
             }
@@ -632,9 +756,9 @@ if (els.viewport) {
       const mouseX = e.clientX - rect.left;
       const mouseY = e.clientY - rect.top;
 
-      state.panX = mouseX - (mouseX - state.panX) * (newZoom / state.zoom);
-      state.panY = mouseY - (mouseY - state.panY) * (newZoom / state.zoom);
-      state.zoom = newZoom;
+      state.panX = mouseX - (mouseX - editor.getState().panX) * (newZoom / state.zoom);
+      state.panY = mouseY - (mouseY - editor.getState().panY) * (newZoom / state.zoom);
+      editor.getState().setZoom(newZoom);
       updateTransform();
       updateMinimap();
     }
@@ -650,6 +774,18 @@ function getPortCoords(portEl: Element | null): { x: number; y: number } {
     x: (portRect.left + portRect.width / 2 - contentRect.left) / state.zoom,
     y: (portRect.top + portRect.height / 2 - contentRect.top) / state.zoom,
   };
+}
+
+function snapToGrid(value: number, gridSize: number): number {
+  if (gridSize <= 0) return value;
+  return Math.round(value / gridSize) * gridSize;
+}
+
+function snapNode(node: HTMLElement, gridSize: number): { x: number; y: number } {
+  const rect = node.getBoundingClientRect();
+  const x = snapToGrid(rect.left, gridSize);
+  const y = snapToGrid(rect.top, gridSize);
+  return { x, y };
 }
 
 function drawConnections(): void {
@@ -695,6 +831,7 @@ function drawConnections(): void {
 
 function spawnMockNode(type: string, x: number, y: number, title: string): string {
   const nodeId = 'node_' + Date.now() + Math.floor(Math.random() * 1000);
+  editor.getState().setCurrentTime(x); // sync with store
 
   if (currentProjectId) {
     const typeMap: Record<string, string> = {
@@ -717,7 +854,7 @@ function spawnMockNode(type: string, x: number, y: number, title: string): strin
     });
   }
 
-  // Register with compositor (Phase 4)
+  // Register with compositor (Phase 4) and Zustand store (Phase 6)
   if (compositor) {
     const layer: CompositorLayer = {
       id: nodeId,
@@ -733,6 +870,7 @@ function spawnMockNode(type: string, x: number, y: number, title: string): strin
     };
     compositor.registerLayer(layer);
   }
+  editor.getState().selectNode(nodeId);
 
   const node = document.createElement('div');
   node.className = 'workflow-node';
@@ -806,7 +944,26 @@ function spawnMockNode(type: string, x: number, y: number, title: string): strin
   let initLeft = 0;
   let initTop = 0;
 
+  // Register interact.js drag on the node
   if (header) {
+    const nodeId = node.id;
+    interactionManager.registerDrag(node, { inertia: true }, (event: any) => {
+      const dx = event.delta.x / editor.getState().zoom;
+      const dy = event.delta.y / editor.getState().zoom;
+      node.style.left = `${parseFloat(node.style.left || '0') + dx}px`;
+      node.style.top = `${parseFloat(node.style.top || '0') + dy}px`;
+      // Update compositor
+      if (compositor) {
+        const layer = compositor.getLayer(nodeId);
+        if (layer) {
+          compositor.updateLayer(nodeId, {
+            x: parseFloat(node.style.left || '0'),
+            y: parseFloat(node.style.top || '0'),
+          });
+        }
+      }
+    });
+
     header.addEventListener('pointerdown', (e: PointerEvent) => {
       isDraggingNode = true;
       header.setPointerCapture(e.pointerId);
@@ -815,13 +972,21 @@ function spawnMockNode(type: string, x: number, y: number, title: string): strin
       initLeft = parseFloat(node.style.left) || 0;
       initTop = parseFloat(node.style.top) || 0;
       node.classList.add('dragging');
+
+      // GSAP scale feedback
+      gsap.from(node, {
+        scale: 1.02,
+        duration: 0.1,
+        ease: 'power2.out',
+      });
+
       e.stopPropagation();
     });
 
     header.addEventListener('pointermove', (e: PointerEvent) => {
       if (!isDraggingNode) return;
-      const dx = (e.clientX - nodeStartX) / state.zoom;
-      const dy = (e.clientY - nodeStartY) / state.zoom;
+      const dx = (e.clientX - nodeStartX) / editor.getState().zoom;
+      const dy = (e.clientY - nodeStartY) / editor.getState().zoom;
       node.style.left = `${initLeft + dx}px`;
       node.style.top = `${initTop + dy}px`;
       drawConnections();
@@ -831,6 +996,20 @@ function spawnMockNode(type: string, x: number, y: number, title: string): strin
         const layer = compositor.getLayer(nodeId);
         if (layer) {
           compositor.updateLayer(nodeId, { x: initLeft + dx, y: initTop + dy });
+        }
+      }
+      // GSAP snap feedback
+      if (state.snapEnabled) {
+        const snapped = snapNode(node, 20);
+        const curX = parseFloat(node.style.left) || 0;
+        const curY = parseFloat(node.style.top) || 0;
+        if (snapped.x !== curX || snapped.y !== curY) {
+          gsap.to(node, {
+            x: snapped.x - curX,
+            y: snapped.y - curY,
+            duration: 0.08,
+            ease: 'power2.out',
+          });
         }
       }
     });
@@ -849,9 +1028,10 @@ function spawnMockNode(type: string, x: number, y: number, title: string): strin
   const portOut = node.querySelector('.port-container.out');
   if (portOut) {
     portOut.addEventListener('pointerdown', (e) => {
-      state.isWiring = true;
-      state.wireStartNode = nodeId;
-      state.wireStartPort = portOut;
+      editor.getState().setIsWiring(true);
+      editor.getState().setWireStartNode(nodeId);
+      state.wireStartPort = portOut as HTMLElement;
+      editor.getState().setWireStartPort(portOut as HTMLElement);
 
       const activeWire = document.getElementById('active-drag-wire');
       if (activeWire) activeWire.classList.remove('hidden');
@@ -911,6 +1091,7 @@ document.addEventListener('pointermove', (e) => {
   let newX = e.clientX - timelineRect.left;
   newX = Math.max(0, Math.min(newX, 2000));
   state.playheadX = newX;
+  editor.getState().setCurrentTime(newX / (editor.getState().fps * 10));
   updatePlayheadUI();
 });
 
@@ -927,6 +1108,7 @@ if (timelineRuler) {
     const timelineRect = document.getElementById('timeline-area')?.getBoundingClientRect();
     if (!timelineRect) return;
     state.playheadX = Math.max(0, e.clientX - timelineRect.left);
+    editor.getState().setCurrentTime(state.playheadX / (editor.getState().fps * 10));
     updatePlayheadUI();
   });
 }
@@ -951,21 +1133,28 @@ function updatePlayheadUI(): void {
 
 // --- PLAYBACK ---
 function togglePlay(): void {
-  state.isPlaying = !state.isPlaying;
+  const newState = !editor.getState().isPlaying;
+  editor.getState().setIsPlaying(newState);
   if (currentProjectId) {
     apiPost('/api/timeline/' + currentProjectId + '/play', {
-      playing: state.isPlaying,
+      playing: newState,
     });
   }
-  if (state.isPlaying) {
+  if (newState) {
     if (els.playIcon) els.playIcon.setAttribute('data-lucide', 'pause');
+    // Also start preview player if available
+    if (previewPlayer && els.previewCanvas) {
+      previewPlayer.play();
+    }
     playInterval = window.setInterval(() => {
       state.playheadX += 2;
       if (state.playheadX > 800) state.playheadX = 0;
+      editor.getState().setCurrentTime(state.playheadX / (editor.getState().fps * 10));
       updatePlayheadUI();
     }, 33);
   } else {
     if (els.playIcon) els.playIcon.setAttribute('data-lucide', 'play');
+    if (previewPlayer) previewPlayer.pause();
     if (playInterval) clearInterval(playInterval);
   }
   lucide.createIcons();
@@ -1078,10 +1267,15 @@ window.addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 's') showToast('Shape tool');
   if (e.key.toLowerCase() === 'h') showToast('Hand tool');
 
-  const panelKeys: Record<string, string> = {F3: 'effects-panel', F4: 'ai-panel', F5: 'scopes-panel'};
+  const panelKeys: Record<string, string> = {F2: '3d-viewport', F3: 'effects-panel', F4: 'ai-panel', F5: 'scopes-panel'};
   if (panelKeys[e.key]) {
     e.preventDefault();
-    togglePanel(panelKeys[e.key]);
+    if (e.key === 'F2') {
+      const in3D = compositionEngine?.toggle3DMode();
+      showToast(in3D ? '3D Viewport activated' : '3D Viewport deactivated');
+    } else {
+      togglePanel(panelKeys[e.key]);
+    }
   }
   if (e.key === 'F6') {
     e.preventDefault();
@@ -1163,19 +1357,19 @@ function showToast(msg: string): void {
   const container = document.getElementById('toast-container');
   if (!container) return;
   const toast = document.createElement('div');
-  toast.className = 'bg-brand-blue text-white px-4 py-2 rounded-lg shadow-xl text-xs font-medium border border-blue-400/30 transform transition-all translate-y-4 opacity-0 flex items-center gap-2';
+  toast.className =
+    'bg-brand-blue text-white px-4 py-2 rounded-lg shadow-xl text-xs font-medium border border-blue-400/30';
   toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> ${msg}`;
   container.appendChild(toast);
-  lucide.createIcons();
+  // @ts-ignore - lucide is global
+  window.lucide?.createIcons();
 
-  requestAnimationFrame(() => {
-    toast.classList.remove('translate-y-4', 'opacity-0');
+  gsap.from(toast, {
+    opacity: 0,
+    y: 20,
+    duration: 0.25,
+    ease: 'power2.out',
   });
-
-  setTimeout(() => {
-    toast.classList.add('opacity-0');
-    setTimeout(() => toast.remove(), 300);
-  }, 3000);
 }
 
 // Proxy toggle
@@ -1183,6 +1377,7 @@ const proxyBtn = document.getElementById('proxy-toggle-btn');
 if (proxyBtn) {
   proxyBtn.addEventListener('click', () => {
     state.proxyMode = !state.proxyMode;
+    editor.getState().setZoom(state.proxyMode ? 0.7 : 1); // proxy zoom effect
     const icon = proxyBtn.querySelector('i');
     if (icon) icon.setAttribute('data-lucide', state.proxyMode ? 'monitor-play' : 'monitor');
     proxyBtn.innerHTML = state.proxyMode ? 'Proxy: On' : 'Proxy: Off';
@@ -1207,6 +1402,7 @@ const snapBtn = document.getElementById('snap-toggle');
 if (snapBtn) {
   snapBtn.addEventListener('click', () => {
     state.snapEnabled = !state.snapEnabled;
+    editor.getState().setLoopEnabled(state.snapEnabled);
     snapBtn.classList.toggle('active', state.snapEnabled);
     showToast(state.snapEnabled ? "Snapping enabled" : "Snapping disabled");
   });
@@ -1217,6 +1413,7 @@ const safeBtn = document.getElementById('safe-margins-btn');
 if (safeBtn) {
   safeBtn.addEventListener('click', () => {
     state.safeMargins = !state.safeMargins;
+    editor.getState().toggleProperties();
     document.getElementById('safe-margins')?.classList.toggle('hidden', !state.safeMargins);
     document.getElementById('safe-margins-action')?.classList.toggle('hidden', !state.safeMargins);
     showToast(state.safeMargins ? "Safe margins enabled" : "Safe margins disabled");
@@ -1247,6 +1444,10 @@ document.querySelectorAll('[data-close]').forEach((b) => {
 document.getElementById('toggle-ai')?.addEventListener('click', () => togglePanel('ai-panel'));
 document.getElementById('toggle-scopes')?.addEventListener('click', () => togglePanel('scopes-panel'));
 document.getElementById('toggle-effects')?.addEventListener('click', () => togglePanel('effects-panel'));
+document.getElementById('toggle-3d')?.addEventListener('click', () => {
+  const in3D = compositionEngine?.toggle3DMode();
+  showToast(in3D ? '3D Viewport activated' : '3D Viewport deactivated');
+});
 document.querySelectorAll('.workspace-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.workspace-tab').forEach((t) => t.classList.remove('active'));
@@ -1524,12 +1725,113 @@ document.querySelectorAll('.collapsible-header').forEach((header) => {
 });
 
 // ============================================================
+// PREVIEW PLAYBACK (Phase 7 - Media Engine)
+// ============================================================
+
+// --- PLAY BUTTON ---
+if (els.previewPlayBtn) {
+  els.previewPlayBtn.addEventListener('click', () => {
+    if (!previewPlayer) {
+      initPreviewPlayer(els.previewCanvas as unknown as HTMLCanvasElement || undefined);
+      if (!previewPlayer) return;
+    }
+    previewPlayer.play();
+    togglePlay();
+  });
+}
+
+if (els.previewPauseBtn) {
+  els.previewPauseBtn.addEventListener('click', () => {
+    if (previewPlayer) previewPlayer.pause();
+    togglePlay();
+  });
+}
+
+if (els.previewStopBtn) {
+  els.previewStopBtn.addEventListener('click', () => {
+    if (previewPlayer) previewPlayer.stop();
+    togglePlay();
+  });
+}
+
+// --- PREVIEW SEEK SLIDER ---
+if (els.previewSeek) {
+  els.previewSeek.addEventListener('input', (e) => {
+    const val = parseFloat((e.target as HTMLInputElement).value);
+    if (previewPlayer) {
+      previewPlayer.seek(val);
+    }
+    state.playheadX = val * (editor.getState().fps * 10);
+    updatePlayheadUI();
+  });
+}
+
+// --- TIMELINE SEEK (adds preview player sync) ---
+els.timelineSeek?.addEventListener('input', (e) => {
+  const val = parseFloat((e.target as HTMLInputElement).value);
+  state.playheadX = val * (editor.getState().fps * 10);
+  updatePlayheadUI();
+  syncAllPlayersToTime(state.playheadX);
+});
+
+// --- PREVIEW LOOP TOGGLE ---
+if (els.previewLoopBtn) {
+  els.previewLoopBtn.addEventListener('click', () => {
+    const isLooping = !previewPlayer?.isLooping;
+    if (previewPlayer) {
+      previewPlayer.setLooping(isLooping);
+    }
+    els.previewLoopIcon.setAttribute('data-lucide', isLooping ? 'repeat' : 'repeat-off');
+    els.previewLoopIcon.parentElement?.classList.toggle('active', isLooping);
+    lucide.createIcons();
+    showToast(isLooping ? 'Loop enabled' : 'Loop disabled');
+  });
+}
+
+// --- KEYBOARD SHORTCUTS ---
+els.viewport?.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  switch (e.key.toLowerCase()) {
+    case ' ':
+    case 'k':
+      e.preventDefault();
+      togglePlay();
+      break;
+    case 'arrowleft':
+      e.preventDefault();
+      state.playheadX = Math.max(0, state.playheadX - editor.getState().fps);
+      updatePlayheadUI();
+      syncAllPlayersToTime(state.playheadX);
+      break;
+    case 'arrowright':
+      e.preventDefault();
+      state.playheadX += editor.getState().fps;
+      updatePlayheadUI();
+      syncAllPlayersToTime(state.playheadX);
+      break;
+    case 'f':
+      e.preventDefault();
+      if (previewPlayer) previewPlayer.setFullscreen(!previewPlayer.isFullscreen);
+      break;
+    case 'm':
+      e.preventDefault();
+      if (previewPlayer) previewPlayer.toggleMute();
+      break;
+    case 'escape':
+      if (els.shortcutOverlay?.classList.contains('show')) {
+        els.shortcutOverlay?.classList.remove('show');
+      }
+      break;
+  }
+});
+
+// ============================================================
 // ENHANCED FUNCTIONALITY LAYER
 // ============================================================
 
 window.stepForward = function () {
-  if (state.isPlaying) {
-    state.isPlaying = false;
+  if (editor.getState().isPlaying) {
+    editor.getState().setIsPlaying(false);
     if (playInterval) {
       clearInterval(playInterval);
       playInterval = null;
@@ -1543,8 +1845,8 @@ window.stepForward = function () {
 };
 
 window.stepBackward = function () {
-  if (state.isPlaying) {
-    state.isPlaying = false;
+  if (editor.getState().isPlaying) {
+    editor.getState().setIsPlaying(false);
     if (playInterval) {
       clearInterval(playInterval);
       playInterval = null;

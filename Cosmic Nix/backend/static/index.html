@@ -6,8 +6,8 @@
     <title>Video Editor AI - Pro Studio</title>
     <script src="https://unpkg.com/lucide@latest"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/main-BU9vWhzK.js"></script>
-  <link rel="stylesheet" crossorigin href="/main-GT_AVdof.css">
+  <script type="module" crossorigin src="/main-up9_Plo4.js"></script>
+  <link rel="stylesheet" crossorigin href="/main-Bvw3WfkF.css">
 </head>
 <body class="flex flex-col h-screen overflow-hidden">
 
@@ -106,6 +106,7 @@
     <button class="tool-btn" id="toggle-ai"><i data-lucide="bot" class="w-3 h-3"></i>AI</button>
     <button class="tool-btn" id="toggle-scopes"><i data-lucide="activity" class="w-3 h-3"></i>Scopes</button>
     <button class="tool-btn" id="toggle-effects"><i data-lucide="wand-2" class="w-3 h-3"></i>Effects</button>
+    <button class="tool-btn" id="toggle-3d"><i data-lucide="git-branch" class="w-3 h-3"></i>3D</button>
     <button class="tool-btn" id="toggle-captions"><i data-lucide="captions" class="w-3 h-3"></i>Transcript</button>
   </span>
 </div>
@@ -563,7 +564,8 @@
                 <!-- Video Area Placeholder -->
                 <div class="aspect-video bg-[#050505] relative flex flex-col items-center justify-center overflow-hidden" id="preview-frame">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent z-10 pointer-events-none"></div>
-                    <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop" class="absolute inset-0 w-full h-full object-cover opacity-60" alt="Preview Frame" id="preview-image">
+                    <canvas id="preview-canvas" class="absolute inset-0 w-full h-full object-cover" style="z-index: 15;"></canvas>
+                    <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1000&auto=format&fit=crop" class="absolute inset-0 w-full h-full object-cover opacity-60" alt="Preview Frame" id="preview-image" style="z-index: 5;">
                     
                     <!-- Center Overlay Info -->
                     <div class="z-20 text-center">
