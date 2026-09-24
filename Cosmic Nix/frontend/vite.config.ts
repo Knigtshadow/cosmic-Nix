@@ -10,6 +10,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: './index.html',
+        react: './src/react/react-entry.tsx',
       },
     },
   },

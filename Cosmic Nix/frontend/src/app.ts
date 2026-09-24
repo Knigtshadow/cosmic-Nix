@@ -5,8 +5,10 @@ import { ThreeDSceneManager } from './rendering/three-3d';
 import { CompositionEngine } from './rendering/3d-viewport';
 import { useEditorStore, Tool } from './stores/editor-store';
 import interactionManager from './interaction/interact-manager';
+import { initPanelResizing } from './interaction/panel-resize';
 import { PreviewPlayer, registerPlayer, getPlayer, syncAllPlayersToTime } from './media/media-engine';
 import gsap from 'gsap';
+import { initAiPanel } from './ai/ai-panel';
 
 // ========================================
 // WEBGL COMPOSITOR (Phase 4)
@@ -76,6 +78,12 @@ let compositionEngine: import('./rendering/3d-viewport').CompositionEngine | nul
 
 // Initialize Preview Player (Phase 7 - Media Engine)
 let previewPlayer: PreviewPlayer | null = null;
+
+// Initialize AI Panel (Phase 11 - AI Layer)
+initAiPanel();
+
+// Initialize panel resizing (responsive, space-saving)
+initPanelResizing();
 
 // Format a time in seconds as SMPTE timecode (HH:MM:SS:FF)
 function formatTimecode(seconds: number, fps: number = 24): string {
@@ -1358,8 +1366,8 @@ function showToast(msg: string): void {
   if (!container) return;
   const toast = document.createElement('div');
   toast.className =
-    'bg-brand-blue text-white px-4 py-2 rounded-lg shadow-xl text-xs font-medium border border-blue-400/30';
-  toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> ${msg}`;
+    'toast-notification text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium';
+  toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-brand-blue mr-2"></i> <span class="truncate">${msg}</span>`;
   container.appendChild(toast);
   // @ts-ignore - lucide is global
   window.lucide?.createIcons();
@@ -1367,8 +1375,22 @@ function showToast(msg: string): void {
   gsap.from(toast, {
     opacity: 0,
     y: 20,
-    duration: 0.25,
+    scale: 0.92,
+    duration: 0.3,
     ease: 'power2.out',
+  });
+
+  // Auto-fade after 2 seconds
+  gsap.to(toast, {
+    opacity: 0,
+    y: -10,
+    scale: 0.95,
+    duration: 0.5,
+    delay: 2,
+    ease: 'power2.inOut',
+    onComplete: () => {
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }
   });
 }
 

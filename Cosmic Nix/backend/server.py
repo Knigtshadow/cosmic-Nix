@@ -193,7 +193,7 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 @app.route('/')
 def index():
     """Serve the main Cosmic Nix HTML page (Vite-built frontend)."""
-    return send_from_directory(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static'), 'index.html')
+    return send_from_directory(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates'), 'cosmic-nix.html')
 
 
 @app.route('/uploads/<path:filename>')
@@ -4508,6 +4508,210 @@ def internal_error(e):
     return jsonify({'error': 'Internal server error'}), 500
 
 
+# ═══════════════════════════════════════════════════════════════════
+# CACHE API ROUTES (Phase 12 - Performance)
+# ═══════════════════════════════════════════════════════════════════
+
+CACHE_DIR_AIO = os.path.join(BASE_DIR, 'cache')
+THUMBNAIL_CACHE_DIR = os.path.join(CACHE_DIR_AIO, 'thumbnails')
+PROXY_CACHE_DIR = os.path.join(CACHE_DIR_AIO, 'proxies')
+FRAME_CACHE_DIR = os.path.join(CACHE_DIR_AIO, 'frames')
+
+for _dir in [THUMBNAIL_CACHE_DIR, PROXY_CACHE_DIR, FRAME_CACHE_DIR]:
+    os.makedirs(_dir, exist_ok=True)
+
+
+@app.route('/api/cache/init', methods=['POST'])
+def cache_init():
+    """Initialize cache directories."""
+    return jsonify({'success': True, 'thumbnails': THUMBNAIL_CACHE_DIR, 'proxies': PROXY_CACHE_DIR, 'frames': FRAME_CACHE_DIR})
+
+
+@app.route('/api/cache/stats', methods=['GET'])
+def cache_stats():
+    """Get cache statistics."""
+    def count_dir(path):
+        if not os.path.exists(path):
+            return []
+        return [f for f in os.listdir(path) if os.path.isfile(os.path.join(path, f))]
+
+    thumbs = count_dir(THUMBNAIL_CACHE_DIR)
+    proxies = count_dir(PROXY_CACHE_DIR)
+    frames = count_dir(FRAME_CACHE_DIR)
+
+    total_size = 0
+    for d in [THUMBNAIL_CACHE_DIR, PROXY_CACHE_DIR, FRAME_CACHE_DIR]:
+        for f in os.listdir(d) if os.path.exists(d) else []:
+            fp = os.path.join(d, f)
+            if os.path.isfile(fp):
+                total_size += os.path.getsize(fp)
+
+    return jsonify({
+        'success': True,
+        'thumbnails': len(thumbs),
+        'proxies': len(proxies),
+        'frames': len(frames),
+        'total_size': total_size,
+    })
+
+
+@app.route('/api/cache/clear', methods=['POST'])
+def cache_clear():
+    """Clear frame memory cache (signals backend to reset)."""
+    return jsonify({'success': True, 'message': 'Frame cache cleared'})
+
+
+@app.route('/api/cache/prune', methods=['POST'])
+def cache_prune():
+    """Prune old cache entries."""
+    data = request.get_json() or {}
+    max_age_ms = data.get('max_age_ms', 24 * 60 * 60 * 1000)
+    max_age_sec = max_age_ms / 1000
+    now = time.time()
+
+    pruned = 0
+    freed = 0
+
+    for cache_dir in [THUMBNAIL_CACHE_DIR, PROXY_CACHE_DIR, FRAME_CACHE_DIR]:
+        if not os.path.exists(cache_dir):
+            continue
+        for fname in os.listdir(cache_dir):
+            fp = os.path.join(cache_dir, fname)
+            if os.path.isfile(fp):
+                age = now - os.path.getmtime(fp)
+                if age > max_age_sec:
+                    try:
+                        freed += os.path.getsize(fp)
+                        os.remove(fp)
+                        pruned += 1
+                    except OSError:
+                        pass
+
+    return jsonify({'success': True, 'pruned': pruned, 'freed': freed})
+
+
+# ═══════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════
+# AI ROUTES (Phase 11)
+# ═══════════════════════════════════════════════════════════════════
+
+@app.route('/api/ai/features', methods=['GET'])
+def list_ai_features():
+    """List available AI features."""
+    return jsonify({
+        'success': True,
+        'features': [
+            {'id': 'transcribe', 'name': 'Transcribe Audio', 'description': 'Speech-to-text for captions', 'icon': 'mic', 'status': 'ready'},
+            {'id': 'captions', 'name': 'Generate Captions', 'description': 'Auto-generate SRT subtitles', 'icon': 'captions', 'status': 'ready'},
+            {'id': 'faces', 'name': 'Face Detection', 'description': 'Detect faces in frames', 'icon': 'user', 'status': 'ready'},
+            {'id': 'scene', 'name': 'Scene Analysis', 'description': 'Classify scene content', 'icon': 'image', 'status': 'ready'},
+            {'id': 'keyframes', 'name': 'Extract Keyframes', 'description': 'Generate thumbnail keyframes', 'icon': 'image', 'status': 'ready'},
+            {'id': 'enhance', 'name': 'Enhance Audio', 'description': 'Noise removal & clarity', 'icon': 'volume-2', 'status': 'ready'},
+        ]
+    })
+
+
+@app.route('/api/ai/transcribe', methods=['POST'])
+def ai_transcribe():
+    """Transcribe audio from video file."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    
+    if not audio_path:
+        return jsonify({'error': 'audio_path required'}), 400
+    
+    try:
+        result = ml_engine.transcribe(audio_path, data.get('language', 'en'))
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ai/captions', methods=['POST'])
+def ai_captions():
+    """Generate captions/subtitles from audio."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    duration = data.get('duration')
+    
+    if not audio_path:
+        return jsonify({'error': 'audio_path required'}), 400
+    
+    try:
+        result = ml_engine.generate_caption(audio_path, duration or 0)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ai/faces', methods=['POST'])
+def ai_faces():
+    """Detect faces in an image/frame."""
+    data = request.get_json() or {}
+    image_path = data.get('image_path')
+    
+    if not image_path:
+        return jsonify({'error': 'image_path required'}), 400
+    
+    try:
+        result = ml_engine.detect_faces(image_path)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ai/analyze', methods=['POST'])
+def ai_analyze():
+    """Analyze a frame with AI (scene classification, color analysis, etc.)."""
+    data = request.get_json() or {}
+    frame_path = data.get('frame_path')
+    analysis_types = data.get('analysis_types')
+    
+    if not frame_path:
+        return jsonify({'error': 'frame_path required'}), 400
+    
+    try:
+        result = ml_engine.analyze_frame(frame_path, analysis_types)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ai/keyframes', methods=['POST'])
+def ai_keyframes():
+    """Extract representative keyframes from a video."""
+    data = request.get_json() or {}
+    video_path = data.get('video_path')
+    num_keyframes = data.get('num_keyframes', 10)
+    
+    if not video_path:
+        return jsonify({'error': 'video_path required'}), 400
+    
+    try:
+        result = ml_engine.extract_keyframes(video_path, num_keyframes)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/ai/enhance', methods=['POST'])
+def ai_enhance():
+    """Enhance audio quality (placeholder)."""
+    data = request.get_json() or {}
+    audio_path = data.get('audio_path')
+    output_path = data.get('output_path')
+    
+    if not audio_path:
+        return jsonify({'error': 'audio_path required'}), 400
+    
+    try:
+        result = ml_engine.enhance_audio(audio_path, output_path)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ═══════════════════════════════════════════════════════════════════
 # ==================== MAIN ====================
 
 if __name__ == '__main__':

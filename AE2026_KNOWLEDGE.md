@@ -1055,3 +1055,409 @@ $._ADBE_LIBS_CORE.writeToLog(source, msg)
 **SVG resources:** Libraries/resources/*.svg — file type icons (aac, aiff, aif, CCXSparkles), Libraries/extensions/capture/resources/capture_merchandising.svg, com.adobe.frameio/img/frameio-symbol-white.svg + premiere-sprite.svg.
 
 **cr_win_client_config.cfg:** Windows client configuration file for Creative Cloud integration.
+
+### Complete aerender.exe CLI Reference (from Adobe Docs + Frame.io Production Code)
+
+**All documented arguments:**
+| Argument | Description |
+|----------|-------------|
+| `-h` / `--help` | Print usage message |
+| `--version` | Display version, don't render |
+| `-v verbose_flag` | `ERRORS` (fatal only) or `ERRORS_AND_PROGRESS` (progress too) |
+| `--reuse` | Use already-running AE instance instead of launching new one |
+| `-mfr ON max_cpu_percent` | Multi-Frame Rendering ON/OFF + CPU% limit (1-100) |
+| `-project project_path` | .aep file to open (uses current if none) |
+| `-comp comp_name` | Comp to render (adds to queue if not there; renders whole queue if omitted) |
+| `-s start_frame` | First frame to render |
+| `-e end_frame` | Last frame (inclusive) |
+| `-i increment` | Frame increment (1=default, higher=skip frames for preview) |
+| `-RStemplate name` | Apply render settings template |
+| `-OMtemplate name` | Apply output module template |
+| `-sound ON/OFF` | Play sound when render finishes |
+| `-close flag` | `SAVE_CHANGES` / `DO_NOT_SAVE_CHANGES` / `DO_NOT_CLOSE` (only with --reuse) |
+| `-rqindex index` | Render specific render queue item by index |
+| `-log log_file_path` | Write log to file |
+| `-mem_usage imageCachePercent maxMemPercent` | Memory limits |
+| `-continueOnMissingFootage` | Don't stop on missing footage, render color bars placeholder |
+
+**Production Pattern from Frame.io (919 lines of AfterEffects.jsx):**
+```javascript
+// 1. Generate temp project copy for render isolation
+var tempProjectPath = projectPath + sep + randomID + ".aep";
+app.project.file.copy(File(tempProjectPath));
+
+// 2. Build aerender args array
+var args = [
+    '-s', String(startFrame),
+    '-e', String(endFrame),
+    '-comp', comp.name,
+    '-project', tempProjectPath,
+    '-OMtemplate', outputModuleTemplate,
+    '-output', outputPath
+];
+if (rsTemplateName !== 'RQ_DEFAULT') args.push('-RStemplate', rsTemplateName);
+
+// 3. Get aerender binary path
+var aePath = new Folder(Folder.appPackage);
+var aerenderPath = aePath.parent.fsName + "\\Support Files\\aerender.exe";
+
+// 4. Iterate render queue items for batch rendering
+for (var i = 1; i <= render_queue.numItems; i++) {
+    var rq_item = render_queue.item(i);
+    if (rq_item.status !== RQItemStatus.QUEUED) continue;
+    for (var omIdx = 1; omIdx <= rq_item.outputModules.length; omIdx++) {
+        var outputModule = rq_item.outputModules[omIdx];
+        var outputPath = outputModule.file.fsName;
+        // Generate per-output-module command
+    }
+}
+```
+
+### New API Methods Discovered (from Frame.io + AEFT main.jsx)
+
+```javascript
+// Application-level
+app.ccUserGuid                          // Current user's Creative Cloud GUID
+app.areToolTipsEnabled                  // Tooltip display state
+app.log(msg, category)                  // Write to AE log
+app.project.placeAsset(pathStr, is_psdB, elemName)  // Place asset into project
+app.project.itemByID(id)                // Get item by internal ID (Frame.io uses this)
+app.project.rootFolder                  // Root folder (Frame.io traverses bins)
+
+// Composition
+comp.id                                 // Internal unique ID
+comp.workAreaStart                      // Work area start time
+comp.workAreaDuration                   // Work area duration
+comp.displayStartTime                   // Comp display start
+comp.time                               // Set playhead time
+comp.openInViewer()                     // Open comp in viewer, returns success bool
+comp.layer("Name")                      // Get layer by name (Frame.io pattern)
+comp.layers.addText("")                 // Add text layer
+
+// Layer properties not in main DOM ref
+layer.comment                           // Layer comment (Frame.io stores JSON here!)
+layer.guideLayer = true                 // Mark as guide layer
+layer.label = 10                        // Label color index
+layer.moveToBeginning()                 // Move to top of layer order
+layer.locked = false                    // Lock/unlock
+layer.duplicate()                       // Duplicate layer
+layer.remove()                          // Delete layer
+
+// Text layer (Frame.io annotation rendering)
+var textProp = layer.property("Layer Text");
+var sourceText = layer.property("Source Text").value;
+sourceText.justification = ParagraphJustification.CENTER_JUSTIFY;
+sourceText.fontSize = 28;
+sourceText.fillColor = [1, 1, 1];
+sourceText.strokeColor = [0, 0, 0];
+sourceText.applyStroke = true;
+sourceText.strokeWidth = 2;
+
+// Text animator (for Frame.io comment popups)
+var animator = layer.property("Text").property("Animators").addProperty("ADBE Text Animator");
+animator.property("Properties").addProperty("ADBE Text Position 3D").setValueAtTime(time, [x, y, z]);
+
+// Mask + Stroke for Frame.io annotations (vector drawing)
+var newMask = layer.Masks.addProperty("Mask");
+var maskShape = newMask.property("maskShape");
+maskShape.value.vertices = [[x1,y1], [x2,y2], ...];
+newMask.inverted = true;
+newMask.color = [r, g, b];
+var stroke = layer.property("Effects").addProperty("Stroke");
+stroke.property("Path").setValue(maskIndex);
+stroke.property("Brush Size").setValue(5.0);
+
+// XMP Metadata (Frame.io sync protocol)
+// Stores JSON data in project XMP packet for cross-app sync
+ExternalObject.AdobeXMPScript = new ExternalObject('lib:AdobeXMPScript');
+var xmp = new XMPMeta(app.project.xmpPacket);
+var schemaNS = XMPMeta.getNamespaceURI("xmp");
+xmp.setProperty(schemaNS, "xmp:FileRefs", JSON.stringify(metadata));
+app.project.xmpPacket = xmp.serialize();
+
+// RenderQueueItem
+rq_item.outputModules.length            // Count output modules
+rq_item.outputModules[index]            // Access specific output module
+outputModule.file.fsName                // Full output file path
+outputModule.name                       // Output module name
+
+// Folder/bin traversal (Frame.io)
+app.project.rootFolder.numItems         // Items in root
+app.project.rootFolder.items[i]         // Access root items
+folderItem.numItems                     // Items in subfolder
+folderItem.items[i]                     // Access subfolder items
+
+// CSXSEvent dispatch (CEP → JS communication)
+var eo = new ExternalObject("lib:\\PlugPlugExternalObject.dll");
+var eventObj = new CSXSEvent();
+eventObj.type = "frameio.events.sync";
+eventObj.data = '{"type":"end","data":"..."}';
+eventObj.dispatch();
+
+// Marker (Frame.io comment markers)
+var marker_value = new MarkerValue("");
+layer.property("Marker").setValueAtTime(time, marker_value);
+
+// ImportOptions (Frame.io import)
+var importOpts = new ImportOptions(File(filePath));
+var imported = project.importFile(importOpts);
+imported.parentFolder = targetFolder;   // Organize into bin
+```
+
+### CEP Extension Manifest Structure (from susi-dva)
+```xml
+<ExtensionManifest ExtensionBundleId="..." ExtensionBundleName="..." Version="5.0">
+  <ExtensionList>
+    <Extension Id="com.xxx.extension" Version="1.0"/>
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="AEFT" Version="[13.5,99.9]"/>     <!-- After Effects -->
+      <Host Name="PPRO" Version="[9.0,99.9]"/>      <!-- Premiere Pro -->
+      <Host Name="AME" Version="[9.0,99.9]"/>       <!-- Media Encoder -->
+    </HostList>
+    <LocaleList><Locale Code="All"/></LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="6.0"/>
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.xxx.extension">
+      <DispatchInfo>
+        <Resources><MainPath>./index.html</MainPath></Resources>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>Menu Name</Menu>
+          <Geometry>
+            <Size><Height>680</Height><Width>850</Width></Size>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>
+```
+
+### .aep File Format Details
+- **Binary .aep**: Primary format, contains compositions, layers, keyframes, effects, expressions, plus references (links) to source footage (NOT the footage itself)
+- **XML .aepx**: Alternative format, same data in XML — useful for version control and programmatic inspection
+- **Internal structure**: Each comp has a unique `id` (integer), layers reference comps via internal IDs, footage items reference external files via paths
+- **secret.aep**: Found in `Required/` folder, format is RIFF big-endian (like many Adobe internal formats)
+
+### .csod Shader Internals
+- `.csod` = Container for compiled HLSL/DirectCompute shaders
+- Entrypoints.json inside each .csod directory lists the actual GPU kernel function names:
+  - GaussianBlur: `VerticalRecursiveGaussianRGBAF16_kernel`, `VerticalRecursiveGaussianRGBAF32_kernel`, `HorizontalRecursiveGaussianRGBAF16_kernel`, `HorizontalRecursiveGaussianRGBAF32_kernel`
+  - This reveals the algorithm: **separable gaussian blur** with vertical+horizontal passes, supporting both half (F16) and full (F32) float precision
+  - Other shaders use similar naming: `kernel` suffix = DirectCompute kernel entry point
+- Variant directories (e.g., `16_16_1_4096`) contain precompiled binaries for different GPU tile sizes
+- `.sig` files (853 total) = integrity/identity signatures per compiled variant
+- `.clz` = precompiled OpenCL shaders (274 files) for cross-vendor GPU support
+
+### Shader Naming Conventions (Algorithm → Name)
+| Pattern | Algorithm |
+|---------|-----------|
+| `*H` + `*V` (e.g., ConvolveH, ConvolveV, fxBloomH/V) | Separable convolution — horizontal + vertical passes |
+| `fx*AntiAlias*` | Anti-aliasing filter |
+| `*Sharpen_NVIDIA` / `*Deinterlace_NVIDIA` | Vendor-specific optimized paths |
+| `ACEOpt*` | Adobe Color Engine optimized operations |
+| `AEFX_*` | After Effects-specific effect shaders |
+| `COMPOP_*` | Compositing operations (LUT, fade, etc.) |
+| `PrColor*` | Premiere Pro color pipeline shaders (reused in AE) |
+| `PixelFormatConvert_*` | Color space / chroma subsampling conversion |
+| `TextureConv*` | Texture-based convolution operations |
+| `OpticalFlowKernels*` | Motion estimation (debug, filter, flow, image variants) |
+| `StabilizerWarp` | Warp Stabilizer GPU implementation |
+| `ToneMapMain` | HDR tone mapping |
+| `VR*` | VR/360° video processing |
+| `NeuralNoiseProfile` | ML-based noise reduction |
+
+### SystemCompatibilityReport — Multi-Language Support
+`blocklist.*.json` available in: en_US, de_DE, es_ES, fr_FR, it_IT, ja_JP, ko_KR, pt_BR, ru_RU, zh_CN
+This is a localized GPU hardware compatibility database.
+
+### USD (Universal Scene Description) Pipeline — NEW in AE2026
+
+AE2026 now includes a full **Pixar USD** import pipeline. Found in `usd_plugins/`:
+
+**Core USD library:** `adobeusd_usd.dll`
+
+**16 USD plugin modules:**
+| Plugin | Purpose |
+|--------|---------|
+| `ar/` | Asset Resolution |
+| `ndr/` | Node Definition Registry |
+| `sdf/` | Scene Description Foundation |
+| `usd/` | Core USD (primary) |
+| `usdFbx/` | FBX interchange |
+| `usdGeom/` | Geometry primitives |
+| `usdGltf/` | glTF interchange |
+| `usdHydra/` | Hydra rendering (with GLSLFX shaders) |
+| `usdLux/` | Lighting |
+| `usdMedia/` | Media assets |
+| `usdObj/` | OBJ interchange |
+| `usdRender/` | Rendering |
+| `usdShade/` | Shading |
+| `usdSkel/` | Skeletons |
+| `usdStl/` | STL interchange |
+| `usdVol/` | Volumes |
+
+Each plugin has:
+- `plugInfo.json` — schema definitions, type registrations, file format handlers
+- `schema.usda` — ASCII schema definition (human-readable)
+- `generatedSchema.usda` — auto-generated by `usdGenSchema`
+- `LibraryPath` — points to compiled DLL (e.g., `../../adobeusd_usd.dll`)
+
+**USD file formats supported:** `.usd`, `.usda` (text), `.usdc` (crate/binary), `.usdz` (package)
+
+**USD schemas include:** `UsdAPISchemaBase`, `UsdClipsAPI`, `UsdCollectionAPI`, `UsdColorSpaceAPI`, `UsdColorSpaceDefinitionAPI`, `UsdModelAPI`, `UsdTyped`, `UsdUsdFileFormat`, `UsdUsdaFileFormat`, `UsdUsdcFileFormat`, `UsdUsdzFileFormat`
+
+**Hydra shaders:** `usdHydra/resources/shaders/empty.glslfx` + `shaderDefs.usda` — GLSL shader definitions for USD viewport rendering.
+
+### UXP Plugin System — NEW in AE2026
+
+Found in `UXP/plugins/com.adobe.ccx.start/` — the new Unified Extensibility Platform replacing CEP.
+
+**manifest.json v5 format:**
+```json
+{
+  "name": "Home Screen",
+  "id": "com.adobe.ccx.start",
+  "version": "10.5.1.3",
+  "manifestVersion": 5,
+  "main": "index.html",
+  "host": [
+    {"app": "PS", "minVersion": "25.1.0"},
+    {"app": "AI", "minVersion": "29.2.0"},
+    {"app": "AN", "minVersion": "20.0.0"},
+    {"app": "premierepro", "minVersion": "26.0.0"},
+    {"app": "aftereffects", "minVersion": "24.0.0"},
+    {"app": "ID", "minVersion": "19.3.0"},
+    {"app": "indesign", "minVersion": "19.3.0"},
+    {"app": "XD", "minVersion": "57.2.0"}
+  ],
+  "entryPoints": [
+    {"type": "homescreen", "id": "panel1"},
+    {"type": "welcome", "id": "onShowWelcomeScreen"},
+    {"type": "welcome-picker", "id": "onShowPicker"},
+    {"type": "import-picker", "id": "multiInstanceImportDocumentPicker"},
+    {"type": "link-assets", "id": "linkAssetsPicker"},
+    {"type": "saveas-picker", "id": "multiInstanceSaveAsDocumentPicker"},
+    {"type": "relink-assets", "id": "relinkAssetsPicker"},
+    {"type": "close-saveas-picker", "id": "closeSaveAsDocumentPicker"},
+    {"type": "close-import-picker", "id": "closeMultiInstanceImportDocumentPicker"},
+    {"type": "popover", "id": "cloud-sync-popdown"}
+  ],
+  "requiredPermissions": {
+    "webview": {
+      "allow": "yes",
+      "domains": ["https://*.adobe.com"],
+      "enableMessageBridge": "localAndRemote"
+    }
+  }
+}
+```
+
+**Key differences from CEP:**
+- `manifestVersion: 5` (vs CEP's XML manifest)
+- JSON format (vs XML)
+- `host` array with `app` codes (PS, AI, AN, premierepro, aftereffects, ID, indesign, XD)
+- `entryPoints` array with typed entry points (homescreen, welcome, picker, popover)
+- `requiredPermissions.webview.enableMessageBridge: "localAndRemote"` — cross-app communication
+- 30+ locale directories with `strings.json` for internationalization
+
+**UXP entry point types:**
+- `homescreen` — main panel
+- `welcome` — welcome screen
+- `welcome-picker` — template picker
+- `import-picker` — import dialog
+- `link-assets` — asset linking
+- `saveas-picker` — save-as dialog
+- `relink-assets` — relink broken assets
+- `close-saveas-picker` / `close-import-picker` — close dialogs
+- `popover` — dropdown/popup
+
+### NGL (Next Generation Launch) — NEW
+
+`ngl/resources/cef_strings.json` — 30+ language localization for CEF-based UI strings. Contains auth dialog, error messages, and UI labels for the new launch experience.
+
+### SUSI-DVA Extension
+
+`com.adobe.susi-dva.extension/` — Adobe SUSI login panel. Targets PPRO, AME, AEFT. CSXS manifest with Panel UI (850x680 fixed size).
+
+### Cineware by Maxon (Cinema 4D Integration)
+
+`Plug-ins/Cineware by Maxon/support/res/dialogs/` — 10+ JSX dialog scripts:
+- `dlg_about.jsx`, `dlg_camera.jsx`, `dlg_layer.jsx`, `dlg_missing_lite.jsx`
+- `dlg_multipass.jsx`, `dlg_savescene.jsx`, `dlg_settings.jsx`
+- `dlg_startup_settings.jsx`, `dlg_take.jsx`, `dlg_textexport.jsx`
+- `includes/JSON.jsx` — JSON library for C4D dialogs
+- `strings/` — localized string tables for each dialog
+
+### Frame.io Extension — Production Reference Implementation
+
+`com.adobe.frameio/` — 400 files, full CEP extension. Key files:
+
+**jsx/AfterEffects.jsx (919 lines):**
+- `fio_generate_aerender_command_for_comp()` — builds aerender args array
+- `fio_generate_active_comp_aerender_command()` — generates command for active comp
+- `fio_generate_temp_project_for_render()` — copies project for render isolation
+- `fio_generate_render_queue_aerender_commands()` — iterates all queued items
+- `fio_get_output_module_templates()` — gets available OM templates
+- `fio_get_render_setting_templates()` — gets available RS templates
+- `fio_add_comments_to_item()` — adds Frame.io comments as text layers + markers
+- `fio_add_frameio_layer()` — creates annotation layer with text animator
+- `fio_set_comp_metadata_properties()` — stores JSON in layer comment + XMP
+- `fio_create_metadata_object()` — writes to project XMP packet
+- `fio_get_composition_metadata()` — reads from XMP packet
+- `fio_write_metadata_to_packet()` — updates XMP packet
+- `fio_delete_version()` — removes version from metadata
+- `fio_dispatch_sync_event()` — CSXSEvent dispatch for CEP→JS
+- `fio_get_bins_at_root()` — traverses project bin structure
+- `fio_get_contents_of_bin()` — lists folder contents recursively
+
+**jsx/Annotations.jsx (67 lines):**
+- `fio_create_and_import_title()` — creates Premiere Pro title XML
+- `_fio_create_title_xml_string()` — generates Adobe Inscriber XML format
+- Supports pen, line, rect, arrow drawing tools
+- Uses `ParagraphJustification.CENTER_JUSTIFY`, `ADBE Text Animator`, `ADBE Text Position 3D`
+
+**jsx/Premiere.jsx** — cross-app support for Premiere Pro
+
+**CSXS/manifest.xml:**
+- Targets PPRO 13.0+ and AEFT 15.0+
+- CEF flags: `--enable-nodejs`, `--mixed-context`, `--allow-file-access`, `--allow-file-access-from-files`
+- Panel size: 550x460 (min/max)
+
+**node_modules:** hls.js, mux-embed, jwt-decode, uglify-js, coffee-script, yargs, source-map, style-object-to-css-string, etc.
+
+**fonts:** 2BBD24_0_0.ttf, 2BBD24_0_unhinted_0.ttf, 2BBD24_1_0.ttf, 2BBD24_1_unhinted_0.ttf, 2BBD24_2_0.ttf (Frame.io custom font)
+
+### AEFT main.jsx — Adobe Confidential Library
+
+`Libraries/applications/AEFT/jsx/main.jsx` — Adobe's internal AEFT library:
+```javascript
+$._ADBE_LIBS_AEFT = {
+    log: function(msg, category) { app.log(msg, category); },
+    getTooltipState: function() { return app.areToolTipsEnabled; },
+    getIMSUserID: function() { return app.ccUserGuid; },
+    placeAsset: function(pathStr, is_psdB, elemName) { app.project.placeAsset(pathStr, is_psdB, elemName); },
+    getUserData: function() { return app.getCCXUserJSONData(); }
+};
+```
+
+Reveals internal app methods: `app.ccUserGuid`, `app.areToolTipsEnabled`, `app.log()`, `app.project.placeAsset()`, `app.getCCXUserJSONData()`.
+
+### Other Application Libraries
+
+`Libraries/applications/` contains JSX libraries for all Adobe apps:
+- `AEFT/` — After Effects
+- `DRWV/` — Draw
+- `FLPR/` — Flash Professional (brush, color, core, main)
+- `IDSN/` — InDesign (color, main, text)
+- `ILST/` — Illustrator (brush, color, main, material, text, util)
+- `KBRG/` — KBRG
+- `PHXS/` — Photoshop (brush, color, constants, gradient, layerstyle, main, text, util)
+- `PPRO/` — Premiere Pro (main)
+
+Each has a `jsx/main.jsx` with app-specific utilities.
