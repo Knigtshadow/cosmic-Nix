@@ -13,7 +13,7 @@ const backendUrl = 'http://127.0.0.1:5000/';
 // --- Inline sub-components (self-contained, no external deps) ---
 
 interface AppShellProps {
-  store: ReturnType<typeof useAppStore>;
+  store: any;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({ store }) => {
@@ -402,7 +402,7 @@ export const AppShell: React.FC<AppShellProps> = ({ store }) => {
                 </div>
               </div>
             </div>
-          ))}
+          )}
         </div>
 
         {/* Scopes Panel (floating) */}

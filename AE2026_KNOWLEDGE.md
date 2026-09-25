@@ -2130,5 +2130,273 @@ var args = ['-s', String(startFrame), '-e', String(endFrame), '-comp', comp.name
 | `Libraries/CSXS/manifest.xml` | 24KB | CEP extension manifest spec (CSXS v7.0, CEF flags) |
 | `UXP/plugins/com.adobe.ccx.start/manifest.json` | 126 lines | UXP manifest v5 — modern extension format |
 | `ngl/resources/cef_strings.json` | — | CEF UI localization strings — reference for multilingual UI |
-| `AEFT/jsx/main.jsx` | 75 lines | Adobe internal AEFT library — reveals `app.ccUserGuid`, `app.log()`, `app.placeAsset()` |
+|| `AEFT/jsx/main.jsx` | 75 lines | Adobe internal AEFT library — reveals `app.ccUserGuid`, `app.log()`, `app.placeAsset()` |
+| `commandLineRenderer.jsx` render flow | 524-1118 | Full render() → parseInArgs() → AddCompToRenderQueue() → ReallyRender() pipeline — the authoritative reference for how aerender actually works |
+| CompItem properties (AfterEffects.jsx) | 678-696 | `active_comp.frameRate`, `active_comp.name`, `active_comp.id`, `active_comp.time` — the core comp attributes used by Frame.io |
+| Render queue item lifecycle (commandLineRenderer) | 965-1018 | `rq.items.add(comp)` → `rq.items[i].render = true` → `app.project.renderQueue.render(true)` → `app.exitCode` — the canonical render flow |
+| Layer parenting & hierarchy | AE Scripting Ref | `layer.parent` (layer or null), `layer.index` (1-based z-order), `layer.moveToBeginning()`, `layer.moveBefore(target)` — layers form a tree, comp.layers is flattened z-order |
+| Guide layers | AfterEffects.jsx:128-157 | `layer.guideLayer = true` — non-rendering layers used for annotations, text refs, markers; `layer.enabled = true/false` — enables/disables without removing |
+| Label colors | AE Scripting Ref | `layer.label = 1..16` — 16-color label index for visual layer grouping in timeline panel |
+| Work area vs render range | commandLineRenderer:387-392 | `comp.workAreaStart + comp.displayStartTime` → start; `workAreaStart + workAreaDuration` → end; aerender `-s`/`-e` are frame numbers (1-based), `-i` for frame increment |
+| Preview panel integration | AfterEffects.jsx:751-781 | `comp.openInViewer()` opens comp in preview; `comp.time = frame/frameRate` seeks; `app.project.activeItem` is the preview target; Frame.io dispatches sync events to move playhead from web UI |
+| Render queue item settings | commandLineRenderer:1022-1040 | `rq.items[i].logType = LogType.ERRORS_AND_PER_FRAME_INFO` — per-frame progress logging; `app.reportErrorOnMissingFrame` — skip or abort on missing frames |
+| CEP sync event dispatch | AfterEffects.jsx:885-895 | `new CSXSEvent()` → `.type = "frameio.events.sync"` → `.data = JSON` → `.dispatch()` — how Frame.io sends playhead/time changes back to the web panel |
+| XMP metadata packet | AfterEffects.jsx:557-629 | `ExternalObject.AdobeXMPScript` → `new XMPMeta(app.project.xmpPacket)` → `setProperty(schemaNS, key, JSON)` → `app.project.xmpPacket = xmp.serialize()` — the cross-app metadata bridge |
+| Bin/folder tree traversal | AfterEffects.jsx:826-873 | Recursive `proj_item.items[i]` tree walk → `typeName == "Footage"` vs `FolderItem` → `{path, address, parent_bin}` JSON — the project panel asset browser pattern |
+[/table]
+
+## 22. Timeline Properties, Layering System & Preview Panel — Deep System Integration
+
+### 22.1 Composition Model (CompItem)
+
+After Effects compositions are the core timeline unit. Every render, preview, and annotation operates on a `CompItem`. Key properties discovered in the AE 2026 installation:
+
+**Core comp attributes** (from `AfterEffects.jsx` Frame.io production code, lines 678-696, and `commandLineRenderer.jsx`):
+
+| Property | Type | Description |
+|---|---|---|
+| `comp.name` | string | Composition name — used by `-comp` CLI arg and render queue |
+| `comp.id` | number | Unique comp ID within project — Frame.io uses this as `seq_id` in XMP metadata |
+| `comp.width` / `comp.height` | number | Comp dimensions in pixels — drives annotation coordinate scaling |
+| `comp.frameRate` | float | Frames per second (e.g. 23.976, 24, 25, 29.97, 30, 60) — Frame.io uses `Math.round(time * frameRate) / frameRate` for frame-snapped marker times |
+| `comp.frameDuration` | float | Seconds per frame = `1/frameRate` |
+| `comp.duration` | float | Comp duration in seconds |
+| `comp.displayStartTime` | float | Start time of display (usually 0, but can offset for 24p pulldown etc.) |
+| `comp.workAreaStart` | float | Work area start in comp time |
+| `comp.workAreaDuration` | float | Work area duration — Frame.io uses `workAreaStart + workAreaDuration` as render end |
+| `comp.backgroundColor` | [R,G,B] | Background color as 0-1 RGB array |
+| `comp.pixelAspect` | float | Pixel aspect ratio (1.0 = square pixels) |
+| `comp.time` | float | Current playhead time (seconds) — set by preview panel and Frame.io playhead sync |
+| `comp.markers` | MarkerCollection | Layer/time markers — Frame.io stores comment markers here |
+| `comp.layers` | LayerCollection | All layers in z-order (1-based index) |
+| `comp.comment` | string | Comp-level comment (used by Frame.io to store `file_ref_id` JSON) |
+| `comp.locked` | boolean | Lock state |
+| `comp.enabled` | boolean | Enabled state |
+| `comp.guideLayer` | boolean | Guide layer (non-rendering) — used for Frame.io annotation base layer |
+| `comp.label` | number | 1-16 label color index |
+
+**Critical insight for Cosmic Nix:** The Frame.io annotation system stores all metadata on a hidden text layer named `"Frame.io "` (with trailing space) via `layer.comment = JSON.stringify(...)`. The layer uses `guideLayer = true` so it doesn't render in output, and `enabled = true` so it stays visible in the UI. This is the pattern Cosmic Nix should replicate for its own annotation/metadata system.
+
+### 22.2 Layer System — Hierarchy, Properties & Z-Order
+
+AE layers form a tree via `layer.parent`, but `comp.layers` presents them as a flat z-ordered collection indexed from 1. Key layer properties:
+
+**Layer identity & state:**
+- `layer.name` — display name in timeline
+- `layer.index` — 1-based z-order position (read-only, changes when layers are reordered)
+- `layer.parent` — parent layer or `null`; setting creates a parent-child relationship; parenting affects transform propagation
+- `layer.moveToBeginning()` / `layer.moveBefore(target)` / `layer.moveAfter(target)` — reordering
+- `layer.comment` — free-text comment (Frame.io stores JSON metadata here)
+- `layer.guideLayer` — `true` = non-rendering, visible in UI only (annotation layers)
+- `layer.enabled` — `false` disables without removing (useful for toggling annotation visibility)
+- `layer.locked` — lock to prevent changes
+- `layer.label` — 1-16 color code for timeline visual grouping
+
+**Transform properties** (per layer, animatable):
+- `layer.transform.position` — [x, y, z] array
+- `layer.transform.scale` — [x, y, z] or single value
+- `layer.transform.rotation` — degrees
+- `layer.transform.opacity` — 0-100 percentage
+- `layer.transform.startTime` — when layer begins (seconds)
+- `layer.transform.inPoint` / `layer.transform.outPoint` — source in/out points
+
+**Composite properties:**
+- `layer.blendMode` — string: `"normal"`, `"multiply"`, `"screen"`, `"overlay"`, `"difference"`, etc. (16 modes)
+- `layer.motionBlur` — boolean, per-layer motion blur toggle
+- `layer.threeDLayer` — boolean, enables 3D space
+- `layer.prespectve` — boolean, enables depth
+
+**Key frame pattern** (from `commandLineRenderer.jsx` and AE scripting docs):
+```javascript
+// Single keyframe at time
+layer.property("Position").setValueAtTime(1.5, [960, 540, 0]);
+
+// Multiple keyframes at once (more efficient for many keyframes)
+layer.property("Position").setValuesAtTimes([0, 0.5, 1.0], [[0,0,0], [480,540,0], [960,540,0]]);
+
+// Keyframe interpolation control
+var prop = layer.property("Position");
+prop.addKey(0.5);
+prop.setValueAtKey(1, [480, 540, 0]);
+var keyInfo = prop.keyInfoAtKey(1);
+keyInfo.temporalEase = [easeIn, easeOut]; // ease settings
+```
+
+### 22.3 Timeline/Track/Clip Mapping to AE
+
+Cosmic Nix's timeline model (tracks → clips) maps to AE as follows:
+
+| Cosmic Nix concept | AE equivalent | Notes |
+|---|---|---|
+| Timeline (project) | `app.project` | Root container |
+| Composition | `CompItem` | Created via `app.project.items.addComp()` |
+| Track (video) | Layer group via `comp.layers` | AE doesn't have "tracks" — layers are the tracks |
+| Track (audio) | Audio layer | `layer.audio` properties, `layer.audioLevels` |
+| Clip | `FootageItem` + `Layer` | Import footage → `app.project.importFile()` → `comp.layers.add(footage)` |
+| Clip in-point | `layer.inPoint` | Source start within footage |
+| Clip out-point | `layer.outPoint` | Source end within footage |
+| Clip start time | `layer.startTime` | When layer begins in comp timeline |
+| Clip duration | `outPoint - inPoint` or `comp.duration - startTime` | Computed |
+| Trim/roll edits | Adjust `inPoint`/`outPoint`/`startTime` | Ripple edit via layer repositioning |
+| Transition | Effect between two layers | `ADBE CrossFade` or opacity keyframes on adjacent layers |
+| Speed change | `layer.startTime` + time remapping | `layer.property("Time Remapping")` for variable speed |
+
+**Critical ABE render behavior:** `commandLineRenderer.jsx` line 988-989 shows that `app.project.renderQueue.items.add(desired_comp)` adds a comp to the render queue, and the comp's `workAreaStart + workAreaDuration` defines the render range when `-comp` is used (lines 387-392). The `-s` and `-e` flags override this with explicit frame numbers (1-based for aerender).
+
+### 22.4 Preview Panel Integration
+
+The preview panel (Composition panel) is where the user sees the comp playing. Frame.io controls it from the web panel via CEP events:
+
+**Opening & controlling the preview:**
+```javascript
+// Open comp in its own viewer window
+comp.openInViewer();  // Frame.io line 775
+
+// Set playhead position (seconds)
+comp.time = Math.floor(time * comp.frameRate) / comp.frameRate;  // Frame.io line 754-755
+
+// Get active comp from project
+var active_comp = app.project.activeItem;  // Frame.io line 752, 759
+if (active_comp instanceof CompItem) { ... }
+```
+
+**The preview flow** (from `AfterEffects.jsx` lines 751-792):
+1. Web panel (CEP) sends a sync event with playhead time
+2. `fio_move_sequence_playhead(comp_id, time)` checks if `comp_id` matches `active_comp.id`
+3. If match: `active_comp.time = Math.floor(time * active_comp.frameRate) / active_comp.frameRate`
+4. Frame.io also has `fio_move_active_sequence_playhead_to_frame(frame)` which converts frame number → time
+
+**Critical for Cosmic Nix:** The preview panel and the render use different time models:
+- Preview: `comp.time` is in seconds, set directly
+- Render: `-s`/`-e` are 1-based frame numbers passed to aerender
+- Frame.io bridges them with `Math.round(time * frameRate) / frameRate` for frame-snapping
+
+### 22.5 Render Pipeline — Full Flow (from commandLineRenderer.jsx)
+
+The authoritative render pipeline from Adobe's own `commandLineRenderer.jsx` (1118 lines):
+
+```
+aerender.exe -project file.jsx -comp "Main" -output out.mp4 -s 1 -e 150 ...
+    │
+    ├─ my_Render() [line 529]
+    │   ├─ app.beginSuppressDialogs()
+    │   ├─ checkParentDied() — check if parent process died
+    │   ├─ my_ParseInArgs() — parse all CLI flags
+    │   ├─ my_SaveAndSetRenderSoundSetting()
+    │   ├─ my_SetLogPerFrameInfoInRQ()
+    │   └─ my_ReallyRender()
+    │       ├─ app.reportErrorOnMissingFrame = this.in_stop_on_missing_frame
+    │       ├─ Get render queue item (by -comp name or -rqindex)
+    │       │   └─ my_AddCompToRenderQueue(comp_name) [line 970]
+    │       │       ├─ Loop app.project.numItems → find CompItem by name
+    │       │       └─ app.project.renderQueue.items.add(desired_comp)
+    │       ├─ Apply -RStemplate to rqItem.itemSettings
+    │       ├─ Apply -OMtemplate to rqItem.outputModule(1)
+    │       ├─ Set outputModule.file = new File(outputPath)
+    │       ├─ Set -renderSettings / -outputSettings via _setPropertiesFromObj()
+    │       ├─ my_EstablishAsOnlyQueuedItem(rqi) — only this item renders
+    │       ├─ app.project.renderQueue.render(true) — start rendering
+    │       └─ app.endSuppressDialogs(false)
+    │
+    └─ Exit codes (0=OK, 1=app error, 3=syntax, 7=aerender runtime, etc.)
+```
+
+**Key render args discovered** (full list, lines 22-53):
+```
+-s N          : Start frame (1-based, inclusive)
+-e N          : End frame (inclusive)
+-i N          : Frame increment (1=all frames, 2=every other, etc.)
+-RStemplate N : Render settings template name
+-OMtemplate N : Output module template name
+-renderSettings k:v;k2:v2 : Render settings dict (semicolon-separated key:value)
+-outputSettings k:v;k2:v2 : Output module settings dict
+-rqindex N    : Render queue item index (1-based)
+-render       : Render flag (deprecated, use -comp/-rqindex)
+-output path  : Output file path
+-log path     : Log file path
+-port host:port : Socket for progress logging
+-mfr ON/OFF N : Multi-Frame Rendering + CPU percent
+-mem_usage N N : Image cache % + max memory %
+-sound ON/OFF : Play render-done sound
+-close SAVE_CHANGES|DO_NOT_SAVE_CHANGES|DO_NOT_CLOSE
+-teamproject name : Team project name
+-continueOnMissingFootage : Don't stop on missing footage
+-doSavePrefsOnQuit : Save preferences on exit
+```
+
+**Crucial detail:** `-s` and `-e` are 1-based frame numbers in aerender, but AE's internal `comp.time` is 0-based seconds. The Frame.io code (line 389) converts: `startFrame = Math.round(startTime / comp.frameDuration)` where `startTime = comp.workAreaStart + comp.displayStartTime`. And `endFrame = Math.round(endTime * comp.frameRate) - 1` (line 391 — note the `-1` for inclusive end).
+
+### 22.6 Annotation System — Production Pattern from Frame.io
+
+The Frame.io `AfterEffects.jsx` (919 lines) contains the complete production annotation system. Cosmic Nix's `ae_annotations.py` already replicates much of this, but there are key details from the production code:
+
+**Annotation layer creation** (lines 128-157, `fio_add_frameio_layer`):
+1. `comp.layers.addText("")` — create empty text layer
+2. Get `source_text = layer.property("Source Text").value`
+3. Add `ADBE Text Animator` → `animator.property("Properties").addProperty("ADBE Text Position 3D")`
+4. Set `layer.name = title`, `layer.moveToBeginning()`, `layer.comment = comment`
+5. `layer.guideLayer = true`, `layer.enabled = true`, `layer.label = 10`
+6. Style: `justification = CENTER_JUSTIFY`, `fontSize = 28` (22 if <720px, 30 if >3000px)
+7. `fillColor = [1,1,1]`, `strokeColor = [0,0,0]`, `applyStroke = true`, `strokeWidth = 2`
+8. Duplicate layer → name result `"Frame.io "`, remove temp layer
+
+**Annotation drawing** (lines 236-347, inside `fio_add_comments_to_item`):
+- For each marker → for each drawing in `annotations.draw_data`:
+  - Compute vertices with 16:9 aspect ratio compensation (portrait video expands canvas)
+  - `layer.Masks.addProperty("Mask")` → set `maskShape.vertices`, `maskShape.closed`
+  - `layer.property("Effects").addProperty("Stroke")` → set Path, Color, Brush Hardness (0.94), Brush Size (5.0), Paint Style (1=transparent)
+  - Animate Stroke Opacity: `setValueAtTime(marker_time - 1/frameRate, 0)` → `setValueAtTime(marker_time, 1)` → `setValueAtTime(marker_time + 1/frameRate, 0)`
+  - For arrows: also `addProperty("Fill")` with same opacity animation
+  - `total_annotations++` counter used as Stroke Path index
+
+**XMP metadata storage** (lines 557-629):
+- Uses `ExternalObject.AdobeXMPScript` bridge
+- Stores two namespaces: `xmp:FileRefs` (file reference → metadata mapping) and `xmp:FIOCompositions` (comp ID → comp metadata)
+- Metadata includes: `file_ref_id`, `name`, `seq_id`, `versions`, `sync`, `offset`, `uploaded`
+- Written via `xmp_packet.setProperty()` → `app.project.xmpPacket = xmp.serialize()`
+
+### 22.7 CEP/UXP Bridge — How Frame.io Talks to AE
+
+The CEP (Common Extensibility Platform) bridge uses `PlugPlugExternalObject.dll`:
+
+```javascript
+// From AfterEffects.jsx lines 885-895
+var eoName = "lib:\\PlugPlugExternalObject.dll";
+var mylib = new ExternalObject(eoName);
+var eventObj = new CSXSEvent();
+eventObj.type = "frameio.events.sync";
+eventObj.data = JSON.stringify({type: "progress"|"end"|"error", data: ...});
+eventObj.dispatch();
+```
+
+This is how the web panel (running in CEF) sends commands to AE and receives events back. Cosmic Nix's Flask backend can't use CEP directly (it's a web app, not a CEP panel), but the patterns are:
+1. **JSX generation** — Flask generates JSX, writes to file, calls `aerender.exe` with `-project file.jsx`
+2. **Progress tracking** — aerender's `-port` socket sends progress lines that Flask can read
+3. **XMP metadata** — if AE is running interactively, Flask could use `AfterFX.exe -script` to run JSX that reads/writes XMP
+
+### 22.8 Key Improvements for Cosmic Nix
+
+Based on this deep dive, the following improvements should be made:
+
+1. **Layer metadata storage**: Store composition metadata (file_ref_id, sync, offset) on a hidden text layer named with a consistent pattern, mirroring Frame.io's `"Frame.io "` layer approach. This enables cross-session state persistence within the .aep file.
+
+2. **Work area rendering**: Support `-comp` + work area rendering (not just `-s`/`-e` frame ranges). The `commandLineRenderer` uses `comp.workAreaStart + comp.displayStartTime` and `workAreaStart + workAreaDuration` as defaults.
+
+3. **Frame increment support**: Pass `-i` flag for render frame skipping (every 2nd, 3rd frame etc.) — useful for draft/previews.
+
+4. **Preview-time sync**: When generating preview JSX (for interactive AE sessions), use `comp.time = frame/frameRate` pattern for playhead control, matching Frame.io's approach.
+
+5. **Annotation coordinate system**: Match Frame.io's exact 16:9 compensation math: for portrait video (`width/height <= 1`), expand canvas to `height * 1.777778` wide, center the comp within it. This ensures annotations drawn on 16:9 assume correctly on portrait footage.
+
+6. **Layer labels**: Use `layer.label = 10` (or other color index) for annotation/metadata layers so they're visually distinct in the AE timeline panel.
+
+7. **Guide layers for annotations**: Set `guideLayer = true` on annotation layers so they don't render in output but remain visible in the composition panel.
+
+8. **Text animator for comments**: Use `ADBE Text Animator` with `ADBE Text Position 3D` for animated comment text, exactly as Frame.io does — this gives smooth fade-in/out text animations.
+
+9. **XMP metadata bridge**: Add XMP metadata writing to the render pipeline so compositions carry `file_ref_id`, `uploaded`, `sync`, `offset` metadata in the .aep file — enables round-tripping with Frame.io or other XMP-aware tools.
+
+10. **Render queue item settings**: Instead of only using templates, also support direct `itemSettings` property setting (renderQuality, renderMode, etc.) as `commandLineRenderer` does — gives more control than templates alone.
+
+[/section]
 

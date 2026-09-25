@@ -26,7 +26,7 @@ AE_INSTALL   = Path(r"E:/Adobe Apps/Adobe After Effects 2026")
 AE_AERENDER = AE_INSTALL / "Support Files" / "aerender.exe"
 AE_AFTERFX  = AE_INSTALL / "Support Files" / "AfterFX.exe"
 
-# Full CLI arg reference (from Adobe docs + commandLineRenderer.jsx)
+# Full CLI arg reference (from Adobe docs + commandLineRenderer.jsx lines 22-53, 387-392)
 # -h/--help     : Print usage
 # --version     : Display version, don't render
 # -v ERRORS|ERRORS_AND_PROGRESS : Verbose flag
@@ -34,18 +34,32 @@ AE_AFTERFX  = AE_INSTALL / "Support Files" / "AfterFX.exe"
 # -mfr ON/OFF max_cpu% : Multi-Frame Rendering
 # -project      : .aep or .jsx file
 # -comp         : Composition name
-# -s start      : Start frame (1-based for aerender)
+# -s start      : Start frame (1-based for aerender, inclusive)
 # -e end        : End frame (inclusive)
 # -i increment  : Frame increment (1=every frame, 2=every other, etc.)
 # -RStemplate   : Render settings template name
 # -OMtemplate   : Output module template name
-# -renderSettings : key:value; key2:value2 settings dict
+# -renderSettings : key:value; key2:value2 settings dict (semicolon-separated)
 # -outputSettings : key:value; key2:value2 settings dict
-# -rqindex      : Render queue item index
+# -rqindex      : Render queue item index (1-based)
 # -output       : Output file path
 # -log          : Log file path
 # -sound ON/OFF : Play render-done sound
 # -close SAVE_CHANGES|DO_NOT_SAVE_CHANGES|DO_NOT_CLOSE : Close behaviour
+# -port host:port : Socket for progress logging
+# -mem_usage imageCachePercent maxMemPercent : Memory limits
+# -teamproject  : Team project name
+# -continueOnMissingFootage : Don't stop on missing footage
+# -doSavePrefsOnQuit : Save preferences on exit
+#
+# Render range logic (commandLineRenderer.jsx lines 387-392):
+#   workAreaStart = comp.workAreaStart + comp.displayStartTime
+#   startTime = renderRange == "ENCODE_ENTIRE" ? comp.displayStartTime : workAreaStart
+#   startFrame = Math.round(startTime / comp.frameDuration)    # 0-based frame
+#   endTime = renderRange == "ENCODE_ENTIRE" ? comp.duration + comp.displayStartTime : workAreaStart + comp.workAreaDuration
+#   endFrame = Math.round(endTime * comp.frameRate) - 1        # 0-based frame (inclusive)
+#   totalFrames = endFrame - startFrame + 1
+# aerender -s/-e are 1-based frame numbers (add 1 to 0-based frames)
 # -port host:port : Socket for progress logging
 # -mem_usage imageCachePercent maxMemPercent : Memory limits
 # -teamproject  : Team project name
@@ -211,9 +225,9 @@ def build_jsx_from_timeline(
         for clip in clips:
             clip_id = clip.get("id", 0)
             clip_name = _esc(clip.get("name", f"Clip_{clip_id}"))
-            source_path = clip.get("source_path", "")
+            source_path = clip.get("source_path", clip.get("media_path", ""))
             in_point = clip.get("in_point", 0.0)
-            duration = clip.get("duration", 1.0)
+            duration = clip.get("duration", clip.get("duration_sec", 1.0))
             out_point = in_point + duration
             start_time = clip.get("start_time", 0.0)
             opacity = clip.get("opacity", 100)
@@ -354,6 +368,13 @@ def build_jsx_from_timeline(
         jsx += '    $.writeln("WARNING: No layers created — nothing to render.");\n'
 
     # ── 4. Render queue ─────────────────────────────────────────────────────
+    # Set work area on comp (commandLineRenderer.jsx pattern, lines 387-392)
+    jsx += f"""
+    // Comp work area configuration
+    comp.workAreaStart = 0;
+    comp.workAreaDuration = {duration_sec};
+    comp.displayStartTime = 0;
+"""
     jsx += f"""
     // ── 4. Render queue ────────────────────────────────────────────────────
     var rqItem = app.project.renderQueue.items.add(comp);
@@ -362,20 +383,20 @@ def build_jsx_from_timeline(
     rqItem.skipFrames = 0;
 
     // Output settings
-    var outputFile = new File("{_esc(os.path.abspath('render_output.mp4)'))}");
+    var outputFile = new File({_esc(os.path.abspath('render_output.mp4'))});
     var outputMod = rqItem.outputModule(1);
     outputMod.file = outputFile;
     outputMod.applyTemplate("{_esc(output_module_template)}");
 
-    // Render settings
+    // Render settings (direct itemSettings — commandLineRenderer pattern)
     var renderSettings = rqItem.itemSettings;
     renderSettings.renderQuality = 1;   // Best
     renderSettings.renderMode = 1;      // Straight (no alpha)
     rqItem.applyTemplate("{_esc(render_template)}");
 
     // ── 5. Render ───────────────────────────────────────────────────────────
-    $.writeln("Starting render: " + comp.name + " → " + outputFile.fsName);
-    app.project.renderQueue.render(true);  // suppress dialogs
+    $.writeln("Starting render: " + comp.name + " -> " + outputFile.fsName);
+    app.project.renderQueue.render(true);
     $.writeln("Render complete. Exit code: " + app.exitCode);
 
     // Clean up
@@ -550,6 +571,10 @@ def render_with_ae(
 
     # Close behaviour
     cmd += ["-close", "SAVE_CHANGES"]
+
+    # Missing footage handling
+    if data.get("continue_on_missing_footage", False):
+        cmd += ["-continueOnMissingFootage"]
 
     # Socket port for progress (optional — pick a free port)
     port = 0
