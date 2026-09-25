@@ -1,188 +1,53 @@
 // ============================================================
-// XState Editor Machine — playback/workflow state machine
+// editor-machine.ts — XState workflow machine (Phase 8 placeholder)
+// Architecture §8: Manages editor state transitions
+// NOTE: Real XState integration deferred to Phase 8; this is a stub
 // ============================================================
 
-import { createMachine, assign } from 'xstate';
+// Placeholder types for future XState integration
+export interface EditorWorkflowState {
+  status: 'idle' | 'editing' | 'reviewing' | 'exporting' | 'rendering';
+  lastActionId: string | null;
+  lastActionLabel: string | null;
+  undoStack: string[];
+  redoStack: string[];
+}
 
-// Helper to silence xstate v4 assign type inference issues
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const TAssign = assign as any;
+export interface EditorWorkflowContext {
+  status: string;
+  lastActionId: string | null;
+  lastActionLabel: string | null;
+  undoStack: string[];
+  redoStack: string[];
+}
 
-export type EditorMachineEvent =
-  | { type: 'PROJECT_LOAD' }
-  | { type: 'PROJECT_UNLOAD' }
-  | { type: 'PLAY' }
-  | { type: 'PAUSE' }
-  | { type: 'STOP' }
-  | { type: 'SEEK'; time: number }
-  | { type: 'TOGGLE_PANEL'; panel: string }
-  | { type: 'TOGGLE_TOOL'; tool: string }
-  | { type: 'NODE_SELECT'; id: string }
-  | { type: 'NODE_DESELECT'; id: string }
-  | { type: 'RENDER_START' }
-  | { type: 'RENDER_PROGRESS'; progress: number }
-  | { type: 'RENDER_COMPLETE' }
-  | { type: 'EXPORT_START' }
-  | { type: 'EXPORT_PROGRESS'; progress: number }
-  | { type: 'EXPORT_COMPLETE' }
-  | { type: 'AI_START' }
-  | { type: 'AI_COMPLETE' }
-  | { type: 'ERROR'; message: string }
-  | { type: 'RESET' };
+// Editor action helpers (used by Phase 8 XState integration)
+export function editorStartEdit(label = 'Edit'): { type: string; actionId: string; label: string } {
+  const actionId = `edit-${Date.now()}`;
+  return { type: 'EDIT_START', actionId, label };
+}
 
-export type EditorMachineContext = {
-  projectId: string | null;
-  projectName: string;
-  currentTime: number;
-  duration: number;
-  fps: number;
-  selectedNodeIds: string[];
-  activeTool: string;
-  activePanel: string | null;
-  isPlaying: boolean;
-  volume: number;
-  zoom: number;
-  panX: number;
-  panY: number;
-  exportProgress: number;
-  aiRunning: boolean;
-  error: string | null;
-  notifications: Array<{ id: string; message: string; type: 'info' | 'success' | 'warning' | 'error'; timestamp: number }>;
-};
+export function editorEndEdit(): { type: string } {
+  return { type: 'EDIT_END' };
+}
 
-const editorMachine = createMachine({
-  id: 'editor',
-  initial: 'idle',
-  context: {
-    projectId: null,
-    projectName: 'Untitled Project',
-    currentTime: 0,
-    duration: 0,
-    fps: 24,
-    selectedNodeIds: [] as string[],
-    activeTool: 'select',
-    activePanel: null,
-    isPlaying: false,
-    volume: 1,
-    zoom: 1,
-    panX: 0,
-    panY: 0,
-    exportProgress: 0,
-    aiRunning: false,
-    error: null,
-    notifications: [] as Array<{ id: string; message: string; type: 'info' | 'success' | 'warning' | 'error'; timestamp: number }>,
-  },
-  states: {
-    idle: {
-      on: {
-        PROJECT_LOAD: {
-          actions: assign({
-            projectId: () => 'loaded',
-            projectName: () => 'Loaded Project',
-          }),
-        },
-        PLAY: { target: 'playing' },
-        RENDER_START: { target: 'rendering' },
-        EXPORT_START: { target: 'exporting' },
-        AI_START: { target: 'aiProcessing' },
-        TOGGLE_PANEL: {
-          actions: TAssign({
-            activePanel: (context: EditorMachineContext, event: EditorMachineEvent) => {
-              if (event.type !== 'TOGGLE_PANEL') return context.activePanel;
-              const panel = event.panel as string;
-              return context.activePanel === panel ? null : panel;
-            },
-          }),
-        },
-        NODE_SELECT: {
-          actions: TAssign({
-            selectedNodeIds: (ctx: EditorMachineContext, evt: EditorMachineEvent) => {
-              if (evt.type !== 'NODE_SELECT') return ctx.selectedNodeIds;
-              const id = evt.id as string;
-              return ctx.selectedNodeIds.includes(id)
-                ? ctx.selectedNodeIds.filter((nid) => nid !== id)
-                : [...ctx.selectedNodeIds, id];
-            },
-          }),
-        },
-      },
-    },
-    playing: {
-      on: {
-        PAUSE: { target: 'idle' },
-        STOP: { target: 'idle', actions: assign({ currentTime: 0 }) },
-        SEEK: {
-          actions: TAssign({
-            currentTime: (ctx: EditorMachineContext, evt: EditorMachineEvent) => {
-              if (evt.type !== 'SEEK') return ctx.currentTime;
-              return evt.time as number;
-            },
-          }),
-        },
-        RENDER_START: { target: 'rendering' },
-        EXPORT_START: { target: 'exporting' },
-      },
-    },
-    exporting: {
-      on: {
-        EXPORT_PROGRESS: {
-          actions: TAssign({
-            exportProgress: (ctx: EditorMachineContext, evt: EditorMachineEvent) => {
-              if (evt.type !== 'EXPORT_PROGRESS') return ctx.exportProgress;
-              return evt.progress as number;
-            },
-          }),
-        },
-        EXPORT_COMPLETE: {
-          target: 'idle',
-          actions: assign({ exportProgress: 0 }),
-        },
-        RESET: { target: 'idle' },
-      },
-    },
-    rendering: {
-      on: {
-        RENDER_PROGRESS: {
-          actions: TAssign({
-            exportProgress: (ctx: EditorMachineContext, evt: EditorMachineEvent) => {
-              if (evt.type !== 'RENDER_PROGRESS') return ctx.exportProgress;
-              return evt.progress as number;
-            },
-          }),
-        },
-        RENDER_COMPLETE: {
-          target: 'idle',
-          actions: assign({ exportProgress: 0 }),
-        },
-        RESET: { target: 'idle' },
-      },
-    },
-    aiProcessing: {
-      on: {
-        AI_COMPLETE: {
-          target: 'idle',
-          actions: assign({ aiRunning: false }),
-        },
-        RESET: { target: 'idle' },
-      },
-    },
-    error: {
-      entry: assign({
-        error: (ctx: EditorMachineContext, evt: EditorMachineEvent) => {
-          if (evt.type !== 'ERROR') return ctx.error;
-          return evt.message as string;
-        },
-      }),
-      on: {
-        RESET: {
-          target: 'idle',
-          actions: assign({ error: null }),
-        },
-      },
-    },
-  },
-});
+export function editorCancelEdit(): { type: string } {
+  return { type: 'EDIT_CANCEL' };
+}
 
-export { editorMachine };
-// Aliases kept for backward compat with existing imports
-export type { EditorMachineEvent as EditorMachineEvent_Alias, EditorMachineContext as EditorMachineContext_Alias };
+// Multi-step workflow orchestration (used by task queues)
+export function orchestrateSteps(steps: Array<() => Promise<{ success: boolean; label: string }>>) {
+  return async (send: (msg: { type: string }) => void) => {
+    for (let i = 0; i < steps.length; i++) {
+      const stepResult = await steps[i]();
+      if (!stepResult.success) {
+        send({ type: 'EXPORT_CANCEL' });
+        return { success: false, step: i };
+      }
+    }
+    send({ type: 'EXPORT_DONE' });
+    return { success: true };
+  };
+}
+
+export default null;

@@ -1,37 +1,27 @@
-import React, { useEffect } from 'react';
+import React, { useMemo } from 'react';
 import { useAppStore } from '@/stores/appStore';
 import CosmicApp from './components/CosmicApp';
 
 function App() {
-  const { project, timeline, playback, tools, panels, properties, preferences } = useAppStore();
+  const store = useAppStore();
 
-  useEffect(() => {
-    // Load existing project data if available
-    const savedProject = localStorage.getItem('cosmic-nix-project');
-    if (savedProject) {
-      const parsed = JSON.parse(savedProject);
-      useAppStore.getState().setProject(parsed);
-    }
-  }, []);
+  // Memoize actions to avoid recreating them on every render
+  const actions = useMemo(() => ({
+    setProject: store.setProject,
+    setComposition: store.setComposition,
+    addLayer: store.addLayer,
+    setCurrentTime: store.setCurrentTime,
+    togglePlay: store.togglePlay,
+    setTool: store.setTool,
+    togglePanel: store.togglePanel,
+    setSelectedLayer: store.setSelectedLayer,
+    setPreference: store.setPreference,
+  }), [store]);
 
   return (
     <CosmicApp
-      project={project}
-      timeline={timeline}
-      playback={playback}
-      tools={tools}
-      panels={panels}
-      properties={properties}
-      preferences={preferences}
-      setProject={useAppStore.getState().setProject}
-      setComposition={useAppStore.getState().setComposition}
-      addLayer={useAppStore.getState().addLayer}
-      setCurrentTime={useAppStore.getState().setCurrentTime}
-      togglePlay={useAppStore.getState().togglePlay}
-      setTool={useAppStore.getState().setTool}
-      togglePanel={useAppStore.getState().togglePanel}
-      setSelectedLayer={useAppStore.getState().setSelectedLayer}
-      setPreference={useAppStore.getState().setPreference}
+      {...store}
+      {...actions}
     />
   );
 }

@@ -36,6 +36,7 @@ from system1_project_mgr import ProjectManager
 from system2_media_import import MediaImporter, AssetBrowser, DragDropHandler
 from system3_timeline import Timeline, Track, Clip, Playhead, TimelineMarker
 from system4_compositor import CompositorEngine
+from ae_integration import register_ae_routes
 
 # ==================== FLASK APP SETUP ====================
 
@@ -4731,5 +4732,8 @@ if __name__ == '__main__':
     print(f"System 3 (Timeline): Ready — tracks, clips, slip/slide/ripple, markers")
     print(f"\nPress Ctrl+C to stop the server")
     print("=" * 70 + "\n")
-    
+
+    # ── Register AE Integration routes (App Integration Update) ──────────────
+    register_ae_routes(app)
+
     app.run(host=SERVER_HOST, port=SERVER_PORT, debug=DEBUG)
