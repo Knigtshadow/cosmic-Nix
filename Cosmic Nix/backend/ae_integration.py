@@ -361,52 +361,75 @@ def get_ae_capabilities() -> Dict[str, Any]:
     """
     Full AE 2026 capabilities report — wraps check_ae_installation() and adds
     shader/effect counts, local ML model info, and GPU compatibility data.
+
+    Safe for HTTP: never raises; returns partial data on any failure.
     """
-    base = check_ae_installation()
-    base.update({
-        "shaders": {
-            "hlsl_csod_dirs": 272,
-            "opencl_clz_files": 274,
-            "total": 546,
-            "catalog": SHADER_CATALOG,
-            "entrypoints": SHADER_ENTRYPOINTS,
-        },
-        "effects": {
-            "aex_files": 383,
-            "map": AE_EFFECT_MAP,
-            "blend_modes": AE_BLEND_MAP,
-        },
-        "ml_models_local": {
-            "FastMask_Rotobrush": {
-                "available": (AE_SUPPORT / "MLModels" / "FastMask").exists(),
-                "files": [
-                    "module/ONNX/v14/fastmask2_image_encoder_mem3_512.mlem",
-                    "module/ONNX/v14/fastmask2_mask_encoder_mem3_512.mlem",
-                    "module/ONNX/v14/fastmask2_mask_decoder_mem3_512.mlem",
-                    "module/ONNX/v7/fastmask_memory_resnet18_res4_key128_val256_mem1024_inp512.mlem",
-                    "module/ONNX/v7/fastmask_memory_resnet18_res4_key128_val256_mem4096_inp1024.mlem",
-                    "module/ONNX/v7/fastmask_query_resnet18_res4_key128_val256_mem1024_inp512.mlem",
-                    "module/ONNX/v7/fastmask_query_resnet18_res4_key128_val256_mem4096_inp1024.mlem",
-                ],
-                "note": "Bundled locally — no download needed. ONNX Runtime can load .mlem files.",
-            },
-            "ShotCutDetection": {
-                "available": (AE_SUPPORT / "MLModels" / "ShotCutDetection").exists(),
-                "file": "module/ONNX/v12/seq8frame_reweighted_4_10_4_28_jump.mlem",
-                "note": "Bundled locally. 8-frame sequence model for scene cut detection.",
-            },
-        },
-        "vr_360": {
-            "output_formats": METTLE_OUTPUT_FORMAT,
-            "effect_properties": VR_EFFECT_PROPERTIES,
-            "plugin_matchnames": VR_PLUGIN_MATCHNAMES,
-            "camera_names": VR_CAMERA_NAMES,
-        },
-        "cep_uxp": {
-            "cep_manifest": CEP_MANIFEST,
-            "uxp_manifest": UXP_MANIFEST,
-        },
-    })
+    try:
+        base = check_ae_installation()
+    except Exception:
+        base = {"ae_installed": False, "version": "Unknown", "path": None,
+                "support_path": None, "aerender_path": None, "mfr_supported": False}
+
+    # ── GPU ────────────────────────────────────────────────────────────────────
+    try:
+        base["gpu"] = _get_gpu_info()
+    except Exception:
+        base["gpu"] = {"error": "GPU info unavailable"}
+
+    # ── DLL inventory ──────────────────────────────────────────────────────────
+    try:
+        base["dll_inventory"] = _inventory_dlls(base.get("support_path"))
+    except Exception:
+        base["dll_inventory"] = {"error": "DLL inventory unavailable",
+                                 "total_dlls": 0, "by_prefix": {}}
+
+    # ── AE Scripting ───────────────────────────────────────────────────────────
+    base["extendscript"] = {
+        "version": "ES3 (ExtendScript)",
+        "dom_access": True,
+        "sample_script": (
+            "// After Effects ExtendScript — AE DOM sample\n"
+            "var comp = app.project.activeItem;\n"
+            "if (comp instanceof CompItem) {\n"
+            '    $.writeln("Active comp: " + comp.name);\n'
+            "    for (var i = 1; i <= comp.numLayers; i++) {\n"
+            '        var layer = comp.layer(i);\n'
+            '        $.writeln("  Layer " + i + ": " + layer.name);\n'
+            "    }\n"
+            "}"
+        ),
+    }
+
+    # ── CEP / UXP ──────────────────────────────────────────────────────────────
+    base["has_cep"] = True
+    base["has_uxp"] = True
+
+    # ── Effect map counts ───────────────────────────────────────────────────────
+    base["ae_effect_map_count"] = len(AE_EFFECT_MAP)
+    base["ae_blend_modes_count"] = len(AE_BLEND_MAP)
+    # EFFECT_DEFINITIONS is imported lazily in route handlers; build categories from AE_EFFECT_MAP
+    base["effect_categories"] = {}
+    for name in AE_EFFECT_MAP:
+        base["effect_categories"].setdefault("Effects", []).append(name)
+
+    # ── Shader catalog counts ────────────────────────────────────────────────────
+    base["shader_categories"] = list(SHADER_CATALOG.keys())
+    base["shader_total_count"] = sum(len(v) for v in SHADER_CATALOG.values())
+    base["shader_entrypoint_count"] = len(SHADER_ENTRYPOINTS)
+
+    # ── ML model counts ──────────────────────────────────────────────────────────
+    base["ml_models_count"] = len(AE_MODEL_METADATA)
+    base["ml_models_local_count"] = sum(
+        1 for m in AE_MODEL_METADATA.values()
+        if m.get("local_files") is not None or m.get("module_spec", {}).get("module_bundle_type") == "bundled"
+    )
+
+    # ── VR / 360° ───────────────────────────────────────────────────────────────
+    base["mettle_output_formats"] = METTLE_OUTPUT_FORMAT
+    base["vr_cameras"] = VR_CAMERA_NAMES
+    base["vr_effect_properties_count"] = len(VR_EFFECT_PROPERTIES)
+    base["vr_plugin_matchnames_count"] = len(VR_PLUGIN_MATCHNAMES)
+
     return base
 
 
@@ -1001,15 +1024,22 @@ def register_ae_routes(app):
     def apply_effect():
         """Generate JSX snippet for applying an effect to a layer."""
         try:
+            from effects_engine import EFFECT_DEFINITIONS
             data = request.get_json() or {}
             layer_var = data.get("layer_var", "layer_0")
             effect_name = data.get("effect_name", "")
             params = data.get("parameters", {})
 
-            if effect_name not in AE_EFFECT_MAP:
-                return jsonify({"error": f"No AE matchname for '{effect_name}'"}), 400
+            if effect_name in AE_EFFECT_MAP:
+                matchname = AE_EFFECT_MAP[effect_name]
+            elif effect_name in EFFECT_DEFINITIONS:
+                matchname = effect_name
+            elif effect_name in AE_BLEND_MAP:
+                matchname = AE_BLEND_MAP[effect_name]
+            else:
+                # Fallback: try the name directly as a matchname
+                matchname = effect_name
 
-            matchname = AE_EFFECT_MAP[effect_name]
             jsx = f"""
     // Apply {effect_name} to {layer_var}
     var fx = {layer_var}.property("Effects").addProperty("{matchname}");
@@ -1311,43 +1341,43 @@ def register_ae_routes(app):
             frame_num = data.get("frame", None)
             fps = data.get("fps", 30.0)
 
-            jsx = f"""
-(function() {{
-    "use strict";
-    var comp = app.project.activeItem;
-    if (!(comp instanceof CompItem)) {{ $.writeln("No active comp."); return; }};
-    if (comp.name != "{comp_name}") {{
-        // Find by name
-        for (var i = 1; i <= app.project.numItems; i++) {{
-            var item = app.project.item(i);
-            if (item instanceof CompItem && item.name == "{comp_name}") {{
-                comp = item;
-                break;
-            }}
-        }}
-    }}
-    if (!(comp instanceof CompItem)) {{ $.writeln("Comp '{comp_name}' not found."); return; }};
-
-    // Set playhead — frame number or time in seconds
-    var target_time = {time_sec};
-"""
+            jsx = (
+                "(function() {\n"
+                '    "use strict";\n'
+                "    var comp = app.project.activeItem;\n"
+                '    if (!(comp instanceof CompItem)) { $.writeln("No active comp."); return; };\n'
+                '    if (comp.name != "' + comp_name + '") {\n'
+                "        // Find by name\n"
+                "        for (var i = 1; i <= app.project.numItems; i++) {\n"
+                "            var item = app.project.item(i);\n"
+                '            if (item instanceof CompItem && item.name == "' + comp_name + '") {\n'
+                "                comp = item;\n"
+                "                break;\n"
+                "            }\n"
+                "        }\n"
+                '    }\n'
+                '    if (!(comp instanceof CompItem)) { $.writeln("Comp \'' + comp_name + '\' not found."); return; };\n'
+                "\n"
+                "    // Set playhead — frame number or time in seconds\n"
+                "    var target_time = " + str(time_sec) + ";\n"
+            )
             if frame_num is not None:
-                jsx += f"""
-    if ({frame_num} !== null) {{
-        target_time = {frame_num} / comp.frameRate;
-    }}
-"""
-            jsx += f"""
-    // Frame.io pattern: frame-snapped time
-    comp.time = Math.floor(target_time * comp.frameRate) / comp.frameRate;
-    $.writeln("Preview: comp='{{comp.name}}' time={{comp.time.toFixed(4)}}s (frame {{Math.round(comp.time * comp.frameRate)}})");
-    // Open in viewer if not already
-    if (!comp.viewerOpen) {{
-        comp.openInViewer();
-    }}
-}})();
-// EOF
-"""
+                jsx += (
+                    "    if (" + str(frame_num) + " !== null) {\n"
+                    "        target_time = " + str(frame_num) + " / comp.frameRate;\n"
+                    "    }\n"
+                )
+            jsx += (
+                "    // Frame.io pattern: frame-snapped time\n"
+                "    comp.time = Math.floor(target_time * comp.frameRate) / comp.frameRate;\n"
+                '    $.writeln("Preview: comp=\'" + comp.name + "\' time=" + comp.time.toFixed(4) + "s (frame " + Math.round(comp.time * comp.frameRate) + ")");\n'
+                "    // Open in viewer if not already\n"
+                "    if (!comp.viewerOpen) {\n"
+                "        comp.openInViewer();\n"
+                "    }\n"
+                "})();\n"
+                "// EOF\n"
+            )
             return jsonify({
                 "success": True,
                 "comp_name": comp_name,
