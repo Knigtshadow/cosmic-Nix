@@ -4476,25 +4476,7 @@ def get_effect_categories():
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
-@app.route('/api/effects-vfx/apply', methods=['POST'])
-def apply_effect_to_clip():
-    """Apply an effect to a clip."""
-    data = request.get_json() or {}
-    project_id = data.get('project_id')
-    clip_id = data.get('clip_id')
-    effect_name = data.get('effect_name')
-    if not all([project_id, clip_id, effect_name]):
-        return jsonify({'error': 'project_id, clip_id, effect_name required'}), 400
-    try:
-        from system5_effects_vfx import System5EffectsEngine
-        engine = System5EffectsEngine()
-        result = engine.add_effect(clip_id, effect_name, {})
-        return jsonify({'success': True, 'result': result})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
 
-
-@app.errorhandler(413)
 def too_large(e):
     return jsonify({'error': 'File too large. Maximum size: 500MB'}), 413
 
