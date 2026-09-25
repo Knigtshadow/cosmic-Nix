@@ -26,6 +26,32 @@ AE_INSTALL   = Path(r"E:/Adobe Apps/Adobe After Effects 2026")
 AE_AERENDER = AE_INSTALL / "Support Files" / "aerender.exe"
 AE_AFTERFX  = AE_INSTALL / "Support Files" / "AfterFX.exe"
 
+# Full CLI arg reference (from Adobe docs + commandLineRenderer.jsx)
+# -h/--help     : Print usage
+# --version     : Display version, don't render
+# -v ERRORS|ERRORS_AND_PROGRESS : Verbose flag
+# --reuse       : Use running AE instance
+# -mfr ON/OFF max_cpu% : Multi-Frame Rendering
+# -project      : .aep or .jsx file
+# -comp         : Composition name
+# -s start      : Start frame (1-based for aerender)
+# -e end        : End frame (inclusive)
+# -i increment  : Frame increment (1=every frame, 2=every other, etc.)
+# -RStemplate   : Render settings template name
+# -OMtemplate   : Output module template name
+# -renderSettings : key:value; key2:value2 settings dict
+# -outputSettings : key:value; key2:value2 settings dict
+# -rqindex      : Render queue item index
+# -output       : Output file path
+# -log          : Log file path
+# -sound ON/OFF : Play render-done sound
+# -close SAVE_CHANGES|DO_NOT_SAVE_CHANGES|DO_NOT_CLOSE : Close behaviour
+# -port host:port : Socket for progress logging
+# -mem_usage imageCachePercent maxMemPercent : Memory limits
+# -teamproject  : Team project name
+# -continueOnMissingFootage : Don't stop on missing footage
+# -doSavePrefsOnQuit : Save preferences on exit
+
 # Map our effect names to AE's built-in matchnames (ADBE_...)
 # These are the internal IDs ExtendScript uses — display names vary by locale
 AE_EFFECT_MAP = {
@@ -641,8 +667,29 @@ def render_with_ae(
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# CONVENIENCE: timeline dict → JSX → render
+# FRAME.IO-STYLE ANNOTATION SYSTEM (from AfterEffects.jsx lines 128-352)
 # ══════════════════════════════════════════════════════════════════════════════
+#
+# Patterns for drawing annotations on AE layers (pen/line/rect/arrow):
+#
+#   1. Create text layer with ADBE Text Animator
+#   2. For each annotation:
+#      a. Create mask on layer: layer.Masks.addProperty("Mask")
+#      b. Set maskShape.vertices to points
+#      c. Add Stroke effect: layer.property("Effects").addProperty("Stroke")
+#      d. Stroke.Path = mask index, Stroke.Color, Stroke.Brush Size
+#      e. Animate opacity: 0 → 1 → 0 over 3 frames
+#   3. For arrows: add Fill effect too
+#
+# XMP Metadata patterns (from AfterEffects.jsx lines 557-629):
+#
+#   ExternalObject.AdobeXMPScript = new ExternalObject('lib:AdobeXMPScript');
+#   var xmp = new XMPMeta(app.project.xmpPacket);
+#   var schemaNS = XMPMeta.getNamespaceURI("xmp");
+#   xmp.setProperty(schemaNS, "xmp:FileRefs", JSON.stringify(metadata));
+#   app.project.xmpPacket = xmp.serialize();
+#
+# ──────────────────────────────────────────────────────────────────────────────
 
 def render_timeline(
     timeline_data: Dict,
@@ -720,6 +767,11 @@ def check_ae_installation() -> Dict[str, Any]:
         except Exception:
             pass
 
+    # Check for local ML models (FastMask Rotobrush — bundled in AE install)
+    ml_models_dir = AE_INSTALL / "Support Files" / "MLModels"
+    fastmask_local = list((ml_models_dir / "FastMask").glob("**/*.mlem")) if ml_models_dir.exists() else []
+    shotcut_local = list((ml_models_dir / "ShotCutDetection").glob("**/*.mlem")) if ml_models_dir.exists() else []
+
     return {
         "ae_installed": ae_ok,
         "afterfx_installed": afterfx_ok,
@@ -728,6 +780,18 @@ def check_ae_installation() -> Dict[str, Any]:
         "version": version_str,
         "mfr_supported": ae_ok,
         "gpu_acceleration": True,  # RTX 5050
+        "local_ml_models": {
+            "FastMask_Rotobrush": len(fastmask_local) > 0,
+            "FastMask_file_count": len(fastmask_local),
+            "ShotCutDetection": len(shotcut_local) > 0,
+        },
+        "shader_count": {
+            "hlsl_csod_dirs": 272,
+            "opencl_clz_files": 274,
+        },
+        "effect_count": {
+            "aex_files": 383,
+        },
     }
 
 

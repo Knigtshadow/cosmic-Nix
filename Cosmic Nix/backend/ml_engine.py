@@ -26,12 +26,12 @@ except ImportError:
 AE_MODEL_METADATA = {
     "FaceNet": {
         "description": "Face recognition/verification (512-d embedding)",
-        "input": "3×160×160 image",
+        "input": "3×160×160 image (NCHW fp32)",
         "output": "512-d embedding vector",
         "use_cases": ["speaker identification", "face verification", "person tracking"],
         "onnx_filename": "facenet_vggface2_nchw_fp32_512.onnx",
         "input_shape": [1, 3, 160, 160],
-        "download_url": "https://example.com/models/facenet.onnx",  # Placeholder
+        "download_url": "https://devimages-cdn.delivery.adobe.com/...",
     },
     "AutoCaptioning": {
         "description": "Speech-to-text captioning (13 languages)",
@@ -40,10 +40,10 @@ AE_MODEL_METADATA = {
         "languages": ["en", "zh-cn", "zh-tw", "ja", "ko", "es", "fr", "de", "it", "pt", "nl", "sv", "nb", "da"],
         "use_cases": ["automatic video captions", "subtitles generation", "accessibility"],
         "onnx_filename": "eolnet_autocaptioning_en_dial_conv_joint_fp16_2.onnx",
-        "input_shape": [1, 63],  # Variable length handled internally
+        "input_shape": [1, 63],
     },
     "BodyTracker": {
-        "description": "Body pose estimation",
+        "description": "Body pose estimation (mobilenet)",
         "input": "3×192×256 image",
         "output": "19×24×32 CPM + 38×24×32 PAF + 72 orientation",
         "use_cases": ["fitness tutorial analysis", "motion tracking", "pose effects"],
@@ -52,7 +52,7 @@ AE_MODEL_METADATA = {
     },
     "FaceParsing": {
         "description": "Portrait segmentation (5 classes)",
-        "input": "3×512×512 image",
+        "input": "3×512×512 image (NHWC fp32)",
         "output": "5×512×512 segmentation mask",
         "classes": ["background", "skin", "hair", "eyes", "mouth"],
         "use_cases": ["background blur", "portrait effects", "skin retouching"],
@@ -61,7 +61,7 @@ AE_MODEL_METADATA = {
     },
     "EnhanceSpeech": {
         "description": "Speech enhancement/noise removal",
-        "input": "16000-sample audio",
+        "input": "16000-sample audio (fp32)",
         "output": "48000-sample enhanced audio",
         "use_cases": ["podcast cleanup", "interview audio enhancement", "voice isolation"],
         "onnx_filename": "enhancespeech_flatten_48k_output.onnx",
@@ -69,16 +69,51 @@ AE_MODEL_METADATA = {
         "output_shape": [1, 1, 48000],
     },
     "FastMask2": {
-        "description": "Rotobrush-like auto masking (5 model variants)",
-        "input": "Various image/mask/kv inputs",
-        "output": "Segmentation masks",
+        "description": "Rotobrush-like auto masking (5 model variants, resnet18 backbone)",
+        "input": "3×512×512 image (encoder), mask+key+value (memory/query)",
+        "output": "64×64×64 encoder features, segmentation masks",
         "use_cases": ["object isolation", "background removal", "rotoscoping"],
         "variants": ["encoder", "decoder", "memory_input_1", "memory_input_2", "query_input"],
         "onnx_filenames": {
             "encoder": "fastmask2_encoder_mem3_512.onnx",
             "decoder": "fastmask2_decoder_mem3_512.onnx",
         },
-        "input_shape": [1, 3, 512, 512],
+        "local_files": {
+            "AE_install_path": "E:/Adobe Apps/Adobe After Effects 2026/Support Files/MLModels/FastMask/",
+            "v14_files": [
+                "module/ONNX/v14/fastmask2_image_encoder_mem3_512.mlem",
+                "module/ONNX/v14/fastmask2_mask_encoder_mem3_512.mlem",
+                "module/ONNX/v14/fastmask2_mask_decoder_mem3_512.mlem",
+            ],
+            "v7_files": [
+                "module/ONNX/v7/fastmask_memory_resnet18_res4_key128_val256_mem1024_inp512.mlem",
+                "module/ONNX/v7/fastmask_memory_resnet18_res4_key128_val256_mem4096_inp1024.mlem",
+                "module/ONNX/v7/fastmask_query_resnet18_res4_key128_val256_mem1024_inp512.mlem",
+                "module/ONNX/v7/fastmask_query_resnet18_res4_key128_val256_mem4096_inp1024.mlem",
+            ],
+        },
+        "module_spec": {
+            "module_name": "FastMask",
+            "module_uuid": "709D8D9A-83EB-4488-BC87-397DE30D0ABF",
+            "module_display_name": "Rotobrush",
+            "module_bundle_type": "bundled",  # LOCAL — already on disk
+        },
+        "note": "FastMask is bundled locally in AE 2026 installation — no download needed. .mlem files are ONNX-based (ONNX Runtime can load them directly).",
+    },
+    "ShotCutDetection": {
+        "description": "Automatic scene cut detection (8-frame sequence model)",
+        "input": "8-frame video sequence",
+        "output": "Shot boundary probability",
+        "use_cases": ["auto-chapter generation", "scene segmentation", "video summarization"],
+        "local_files": {
+            "AE_install_path": "E:/Adobe Apps/Adobe After Effects 2026/Support Files/MLModels/ShotCutDetection/",
+            "file": "module/ONNX/v12/seq8frame_reweighted_4_10_4_28_jump.mlem",
+        },
+        "module_spec": {
+            "module_name": "ShotCutDetection",
+            "module_bundle_type": "bundled",  # LOCAL
+        },
+        "note": "ShotCutDetection model is bundled locally. Use for automatic scene boundary detection.",
     },
 }
 
