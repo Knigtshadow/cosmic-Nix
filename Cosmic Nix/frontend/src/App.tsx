@@ -1,6 +1,25 @@
 import React, { useMemo } from 'react';
-import { useAppStore } from './stores/appStore.ts';
+import { useAppStore } from './stores/appStore';
 import CosmicApp from './components/CosmicApp';
+
+// Wire in existing modules so they're compiled into the bundle
+import './ui/shadcn-primitives';
+import './rendering/three-3d';
+import './rendering/3d-viewport';
+import './rendering/compositor';
+import './rendering/shader-pipeline';
+import './rendering/layer-quad';
+import './rendering/types';
+import './rendering/effects/effect-chain';
+import './rendering/proxy-cache';
+import './rendering/virtualized-timeline';
+import './ai/ai-client';
+import './ai/ai-panel';
+import './interaction/dnd-timeline';
+import './interaction/gsap-helpers';
+import './interaction/interact-manager';
+import './interaction/panel-resize';
+import './media/media-engine';
 
 function App() {
   const store = useAppStore();
