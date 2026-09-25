@@ -1,5 +1,4 @@
 import React from 'react';
-import './CosmicApp.css';
 
 interface CosmicAppProps {
   project: any;

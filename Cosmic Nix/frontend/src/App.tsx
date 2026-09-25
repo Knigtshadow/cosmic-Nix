@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { useAppStore } from '@/stores/appStore';
+import { useAppStore } from './stores/appStore.ts';
 import CosmicApp from './components/CosmicApp';
 
 function App() {

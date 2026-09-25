@@ -1,6 +1,57 @@
 import { create } from 'zustand';
 
-const useAppStore = create((set, get) => ({
+interface AppStoreState {
+  project: {
+    id: string;
+    name: string;
+    path: string;
+    composition: any;
+    lastModified: number;
+  };
+  timeline: {
+    currentTime: number;
+    playbackRate: number;
+    zoom: number;
+    selectedClips: any[];
+    playheadPosition: number;
+    mode: string;
+  };
+  playback: {
+    isPlaying: boolean;
+    startTime: number;
+    endTime: number;
+    loopStart: number;
+    loopEnd: number;
+  };
+  tools: {
+    activeTool: string;
+    tools: string[];
+  };
+  panels: {
+    visible: Record<string, boolean>;
+    layout: Record<string, boolean>;
+  };
+  properties: {
+    selectedLayer: any;
+    properties: Record<string, any>;
+  };
+  preferences: {
+    theme: string;
+    fontScale: number;
+    autoSave: boolean;
+  };
+  setProject: (project: AppStoreState['project']) => void;
+  setComposition: (composition: any) => void;
+  addLayer: (layer: any) => void;
+  setCurrentTime: (time: number) => void;
+  togglePlay: () => void;
+  setTool: (tool: string) => void;
+  togglePanel: (panel: string, visible: boolean) => void;
+  setSelectedLayer: (layer: any) => void;
+  setPreference: (key: string, value: any) => void;
+}
+
+const useAppStore = create<AppStoreState>((set, get) => ({
   project: {
     id: 'default',
     name: 'Untitled',
