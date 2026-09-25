@@ -21,6 +21,9 @@ import './interaction/interact-manager';
 import './interaction/panel-resize';
 import './media/media-engine';
 
+// Phase 9 (React full adoption): wire the React entry alongside the vanilla app
+import './react/react-entry';
+
 function App() {
   const store = useAppStore();
 
