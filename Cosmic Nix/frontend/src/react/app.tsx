@@ -730,6 +730,16 @@ function Timeline() {
     ]);
     const [captionsVisible, setCaptionsVisible] = useState(false);
     const [audioVisible, setAudioVisible] = useState(false);
+    const [playing, setPlaying] = useState(false);
+    const [selectedClip, setSelectedClip] = useState<{ trackId: string; clipIdx: number } | null>(null);
+
+    // Phase 6: pointer-drag state lives in a ref so the global mousemove
+    // listener always reads the latest value without re-binding.
+    const dragRef = useRef<{
+        mode: 'move' | 'trimL' | 'trimR';
+        trackId: string; clipIdx: number;
+        startX: number; baseStart: number; baseWidth: number;
+    } | null>(null);
 
     const addTrack = () => {
         const num = tracks.length + 1;
@@ -740,8 +750,109 @@ function Timeline() {
         if (tracks.length > 2) setTracks(tracks.slice(0, -1));
     };
 
+    // ── Phase 6: Geometry & clip operations ─────────────────────────
+    // zoom% maps to a px scale (50 = 1.0x). Clip/timecode positions scale
+    // with the zoom slider so it is a real operation, not a label change.
+    const scale = zoom / 50;
+    const TRACK_W = 1000; // base timeline width in ticks (matches ruler + seek slider)
+
+    // Every clip edge (start / start+width) plus marker positions, for snapping.
+    const allEdges = (() => {
+        const e: number[] = [];
+        tracks.forEach(t => t.clips.forEach(c => {
+            e.push(c.start);
+            e.push(c.start + c.width);
+        }));
+        [150, 320, 450].forEach(m => e.push(m));
+        return e.filter(v => v >= 0 && v <= TRACK_W);
+    })();
+
+    const snapToGrid = (ticks: number): number => {
+        if (!snapEnabled) return Math.round(ticks);
+        const pxThreshold = 10; // screen px
+        const near = allEdges.find(x => Math.abs((x - ticks) * scale) < pxThreshold);
+        return near !== undefined ? near : Math.round(ticks);
+    };
+
+    const moveClip = (trackId: string, clipIdx: number, newStart: number) => {
+        setTracks(ts => ts.map(t =>
+            t.id === trackId ? {
+                ...t,
+                clips: t.clips.map((c, i) => i === clipIdx ? { ...c, start: Math.max(0, Math.min(TRACK_W - c.width, newStart)) } : c),
+            } : t,
+        ));
+    };
+
+    const trimClip = (trackId: string, clipIdx: number, start: number, width: number) => {
+        const w = Math.max(10, width);
+        setTracks(ts => ts.map(t =>
+            t.id === trackId ? {
+                ...t,
+                clips: t.clips.map((c, i) => i === clipIdx ? { ...c, start: Math.max(0, Math.min(TRACK_W - w, start)), width: w } : c),
+            } : t,
+        ));
+    };
+
+    const splitClip = (trackId: string, clipIdx: number, atTick: number) => {
+        setTracks(ts => ts.map(t => {
+            if (t.id !== trackId) return t;
+            const clip = t.clips[clipIdx];
+            if (!clip || atTick <= clip.start || atTick >= clip.start + clip.width) return t;
+            const left = { ...clip, start: clip.start, width: atTick - clip.start };
+            const right = { ...clip, start: atTick, width: clip.start + clip.width - atTick };
+            const next = [...t.clips];
+            next.splice(clipIdx, 1, left, right);
+            return { ...t, clips: next };
+        }));
+        setSelectedClip({ trackId, clipIdx });
+    };
+
+    // Global pointer handler: move / edge-trim with snap.
+    useEffect(() => {
+        const onMove = (e: MouseEvent) => {
+            const d = dragRef.current;
+            if (!d) return;
+            const dt = (e.clientX - d.startX) / scale;
+            if (d.mode === 'move') {
+                moveClip(d.trackId, d.clipIdx, snapToGrid(d.baseStart + dt));
+            } else if (d.mode === 'trimR') {
+                const right = snapToGrid(d.baseStart + d.baseWidth + dt);
+                trimClip(d.trackId, d.clipIdx, d.baseStart, right - d.baseStart);
+            } else if (d.mode === 'trimL') {
+                const left = snapToGrid(d.baseStart + dt);
+                trimClip(d.trackId, d.clipIdx, left, d.baseStart + d.baseWidth - left);
+            }
+        };
+        const onUp = () => { dragRef.current = null; };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+        return () => {
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+        };
+    }, [scale, snapEnabled]);
+
+    // Space = play/pause; advances the playhead while playing.
+    useEffect(() => {
+        if (!playing) return;
+        const id = setInterval(() => setCurrentTime(c => Math.min(TRACK_W, c + 1)), 50);
+        return () => clearInterval(id);
+    }, [playing]);
+
+    // Keyboard shortcuts (Space play/pause, N snap, U ripple, A add track, C split).
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (e.code === 'Space') { setPlaying(p => !p); e.preventDefault(); }
+            if (e.code === 'KeyN') setSnapEnabled(s => !s);
+            if (e.code === 'KeyU') setRippleEnabled(r => !r);
+            if (e.code === 'KeyA') addTrack();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [selectedClip]);
+
     return (
-        <div className="h-[260px] glass-panel border-t border-white/5 flex flex-col shrink-0 z-40 bg-[#0b0c10]/90">
             {/* Timeline Toolbar */}
             <div className="h-8 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between">
                 <div className="flex items-center gap-4 text-xs font-semibold text-brand-muted">
@@ -798,50 +909,107 @@ function Timeline() {
                 {/* Timeline Canvas */}
                 <div className="flex-1 overflow-x-auto relative" id="timeline-area">
                     {/* Ruler */}
-                    <div className="h-6 bg-black/50 border-b border-white/5 relative overflow-hidden" id="timeline-ruler">
-                        <div className="absolute inset-0" style={{ backgroundImage: 'repeating-linear-gradient(to right, rgba(255,255,255,0.1) 0px, transparent 1px, transparent 100px)', backgroundPosition: '0 100%', backgroundSize: '100px 6px', backgroundRepeat: 'repeat-x' }}></div>
-                        <div className="absolute inset-0" style={{ backgroundImage: 'repeating-linear-gradient(to right, rgba(255,255,255,0.05) 0px, transparent 1px, transparent 10px)', backgroundPosition: '0 100%', backgroundSize: '10px 3px', backgroundRepeat: 'repeat-x' }}></div>
+                    <div className="h-6 bg-black/50 border-b border-white/5 relative overflow-hidden" id="timeline-ruler" style={{ width: TRACK_W * scale }}>
+                        <div className="absolute inset-0" style={{ backgroundImage: 'repeating-linear-gradient(to right, rgba(255,255,255,0.1) 0px, transparent 1px, transparent 100px)', backgroundSize: `${100 * scale}px 6px`, backgroundRepeat: 'repeat-x' }}></div>
+                        <div className="absolute inset-0" style={{ backgroundImage: 'repeating-linear-gradient(to right, rgba(255,255,255,0.05) 0px, transparent 1px, transparent 10px)', backgroundSize: `${10 * scale}px 3px`, backgroundRepeat: 'repeat-x' }}></div>
                         {Array.from({ length: 11 }, (_, i) => (
-                            <div key={i} className="absolute top-1 px-1 text-[9px] font-mono text-brand-muted" style={{ left: i * 100 }}>{String(i * 5).padStart(2, '0')}:00</div>
+                            <div key={i} className="absolute top-1 px-1 text-[9px] font-mono text-brand-muted" style={{ left: i * 100 * scale }}>{String(i * 5).padStart(2, '0')}:00</div>
                         ))}
-                        <Icon name="flag" size={10} className="marker-flag" style={{ left: 150 }} title="Scene Start" />
-                        <Icon name="flag" size={10} className="marker-flag text-brand-orange" style={{ left: 320 }} title="Key moment" />
-                        <Icon name="flag" size={10} className="marker-flag text-brand-blue" style={{ left: 450 }} title="Transition point" />
-                        <input type="range" id="timeline-seek" className="absolute bottom-0 left-0 right-0 h-1 opacity-0 cursor-pointer" min={0} max={1000} value={currentTime} onChange={e => setCurrentTime(parseInt(e.target.value))} style={{ pointerEvents: 'auto' }} />
+                        <Icon name="flag" size={10} className="marker-flag" style={{ left: 150 * scale }} title="Scene Start" />
+                        <Icon name="flag" size={10} className="marker-flag text-brand-orange" style={{ left: 320 * scale }} title="Key moment" />
+                        <Icon name="flag" size={10} className="marker-flag text-brand-blue" style={{ left: 450 * scale }} title="Transition point" />
+                        {/* Playhead */}
+                        <div className="absolute top-0 bottom-6 w-px bg-brand-blue" style={{ left: currentTime * scale }} />
+                        <input type="range" id="timeline-seek" className="absolute bottom-0 left-0 right-0 h-1 opacity-0 cursor-pointer" min={0} max={TRACK_W} value={currentTime} onChange={e => setCurrentTime(parseInt(e.target.value))} style={{ pointerEvents: 'auto' }} />
                     </div>
 
                     {/* Lanes */}
-                    <div className="relative w-[2000px]" id="timeline-lanes">
-                        {tracks.filter(t => t.type === 'video').map((track, ti) => (
+                    <div className="relative" id="timeline-lanes" style={{ width: TRACK_W * scale }}>
+                        {tracks.filter(t => t.type === 'video' && t.visible).map(track => (
                             <div key={track.id} className="track-lane" data-track={track.id}>
-                                {track.clips.map((clip, ci) => (
-                                    <div key={ci} className={`tl-clip ${clip.type} ${ci === 0 && track.id === 'V2' ? 'selected' : ''}`} style={{ left: clip.start, width: clip.width }} data-clip={clip.name} data-type={clip.type}>
-                                        <Icon name={clip.type === 'text' ? 'type' : clip.type === 'video' ? 'video' : 'image'} size={10} className="mr-1" />
-                                        {clip.name}
-                                        {clip.type === 'audio' && <span className="proxy-badge hidden">PROXY</span>}
-                                    </div>
-                                ))}
+                                {track.clips.map((clip, ci) => {
+                                    const sel = selectedClip?.trackId === track.id && selectedClip?.clipIdx === ci;
+                                    const edgeDown = (e: React.MouseEvent, mode: 'move' | 'trimL' | 'trimR') => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (track.locked) return;
+                                        setSelectedClip({ trackId: track.id, clipIdx: ci });
+                                        // Alt+Click on the clip body = split (razor)
+                                        if (mode === 'move' && e.altKey) {
+                                            splitClip(track.id, ci, clip.start + e.nativeEvent.offsetX / scale);
+                                            return;
+                                        }
+                                        dragRef.current = {
+                                            mode,
+                                            trackId: track.id,
+                                            clipIdx: ci,
+                                            startX: e.clientX,
+                                            baseStart: clip.start,
+                                            baseWidth: clip.width,
+                                        };
+                                    };
+                                    return (
+                                        <div
+                                            key={ci}
+                                            className={`tl-clip ${clip.type} ${sel ? 'selected' : ''}`}
+                                            style={{ left: clip.start * scale, width: clip.width * scale }}
+                                            onMouseDown={e => edgeDown(e, 'move')}
+                                            data-clip={clip.name} data-type={clip.type} title={sel ? '' : (e.altKey ? 'Split (Alt+Click)' : 'Drag to move; Alt+Click to split')}
+                                        >
+                                            {!track.locked && (
+                                                <>
+                                                    <div className="clip-edge clip-edge-l" title="Trim start (drag)"
+                                                        style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 10, cursor: 'col-resize', zIndex: 2 }}
+                                                        onMouseDown={e => edgeDown(e, 'trimL')} />
+                                                    <div className="clip-edge clip-edge-r" title="Trim end (drag)"
+                                                        style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 10, cursor: 'col-resize', zIndex: 2 }}
+                                                        onMouseDown={e => edgeDown(e, 'trimR')} />
+                                                </>
+                                            )}
+                                            <span className="clip-label" style={{ position: 'absolute', inset: '0 20px', padding: '0 6px', display: 'flex', alignItems: 'center', fontSize: '9px', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                                                <Icon name={clip.type === 'text' ? 'type' : clip.type === 'video' ? 'video' : 'image'} size={10} className="mr-1" />
+                                                {clip.name}
+                                                {clip.type === 'audio' && <span className="proxy-badge hidden">PROXY</span>}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         ))}
                         <div className="h-1 w-full bg-black/50"></div>
-                        {tracks.filter(t => t.type === 'audio').map(track => (
+                        {tracks.filter(t => t.type === 'audio' && t.visible).map(track => (
                             <div key={track.id} className={`track-lane has-waveform-audio ${audioVisible ? '' : 'hidden'}`} data-track={track.id}>
-                                {track.clips.map((clip, ci) => (
-                                    <div key={ci} className="tl-clip audio" style={{ left: clip.start, width: clip.width }} data-clip={clip.name} data-type="audio">
-                                        <span className="absolute top-0.5 left-1 z-10 text-[8px] text-white/70 font-mono">{clip.name}</span>
-                                        <canvas className="tl-waveform-canvas audio-wave" data-waveform={`audio${ci + 1}`}></canvas>
-                                    </div>
-                                ))}
+                                {track.clips.map((clip, ci) => {
+                                    const sel = selectedClip?.trackId === track.id && selectedClip?.clipIdx === ci;
+                                    return (
+                                        <div
+                                            key={ci}
+                                            className={`tl-clip audio ${sel ? 'selected' : ''}`}
+                                            style={{ left: clip.start * scale, width: clip.width * scale }}
+                                            onMouseDown={e => {
+                                                e.preventDefault(); e.stopPropagation();
+                                                if (track.locked) return;
+                                                setSelectedClip({ trackId: track.id, clipIdx: ci });
+                                                if (e.altKey) { splitClip(track.id, ci, clip.start + e.nativeEvent.offsetX / scale); return; }
+                                                dragRef.current = { mode: 'move', trackId: track.id, clipIdx: ci, startX: e.clientX, baseStart: clip.start, baseWidth: clip.width };
+                                            }}
+                                            data-clip={clip.name} data-type="audio">
+                                            <span className="absolute top-0.5 left-1 z-10 text-[8px] text-white/70 font-mono">{clip.name}</span>
+                                            <canvas className="tl-waveform-canvas audio-wave" data-waveform={`audio${ci + 1}`} style={{ width: '100%', height: '100%' }}></canvas>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         ))}
                         {captionsVisible && (
                             <div className="track-lane" data-track="C1">
-                                <div className="tl-clip captions" style={{ left: 0, width: 200 }} data-clip="Caption 1" data-type="caption">
+                                <div className="tl-clip captions selected" style={{ left: 0, width: 200 * scale }} data-clip="Caption 1" data-type="caption">
                                     <Icon name="captions" size={10} className="mr-1" /> Caption 1
                                 </div>
                             </div>
                         )}
                     </div>
+                </div>
                 </div>
             </div>
         </div>

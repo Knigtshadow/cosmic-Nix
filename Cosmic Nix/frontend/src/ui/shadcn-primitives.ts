@@ -29,7 +29,14 @@ const createElement = (window as any)?.React?.createElement || shadcnCreateEleme
 
 function createIcon(name: string, props: Record<string, unknown> = {}): HTMLElement {
     const icon = lucideIcons[name];
-    if (!icon) throw new Error(`Unknown Lucide icon: ${name}`);
+    if (!icon) {
+        // Graceful fallback: a missing icon name must never crash the editor.
+        // (Previously this threw, which unmounted the entire React root.)
+        const placeholder = document.createElement('span');
+        if (props.className) placeholder.className = props.className as string;
+        if (props.size) { (placeholder.style as any).width = props.size as string; (placeholder.style as any).height = props.size as string; }
+        return placeholder;
+    }
     return Object.assign(icon(createElement), props);
 }
 
