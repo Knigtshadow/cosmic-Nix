@@ -4,8 +4,8 @@ export default defineConfig({
   root: '.',
   appType: 'spa',
   build: {
-    outDir: '../backend/static',
-    emptyOutDir: false,
+    outDir: '../backend/static/vite',   // bundle ONLY into subdirectory — never touches index.html
+    emptyOutDir: true,
     assetsDir: '.',
     rollupOptions: {
       input: {
@@ -17,6 +17,7 @@ export default defineConfig({
     alias: {
       '@': './src',
     },
+    extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],
   },
   server: {
     port: 5173,

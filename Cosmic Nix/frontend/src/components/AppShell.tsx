@@ -4,7 +4,7 @@
 // ============================================================
 
 import React, { useState } from 'react';
-import { useAppStore } from '@/stores/appStore';
+import { useAppStore } from '@/stores/appStore.ts';
 import Timeline from './Timeline';
 import './AppShell.css';
 

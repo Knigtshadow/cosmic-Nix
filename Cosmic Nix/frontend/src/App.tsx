@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useAppStore } from './stores/appStore';
 import CosmicApp from './components/CosmicApp';
 
@@ -20,32 +20,12 @@ import './interaction/gsap-helpers';
 import './interaction/interact-manager';
 import './interaction/panel-resize';
 import './media/media-engine';
-
-// Phase 9 (React full adoption): wire the React entry alongside the vanilla app
 import './react/react-entry';
 
 function App() {
-  const store = useAppStore();
-
-  // Memoize actions to avoid recreating them on every render
-  const actions = useMemo(() => ({
-    setProject: store.setProject,
-    setComposition: store.setComposition,
-    addLayer: store.addLayer,
-    setCurrentTime: store.setCurrentTime,
-    togglePlay: store.togglePlay,
-    setTool: store.setTool,
-    togglePanel: store.togglePanel,
-    setSelectedLayer: store.setSelectedLayer,
-    setPreference: store.setPreference,
-  }), [store]);
-
-  return (
-    <CosmicApp
-      {...store}
-      {...actions}
-    />
-  );
+  // Keep the store active; CosmicApp reads it directly
+  useAppStore();
+  return <CosmicApp />;
 }
 
 export default App;

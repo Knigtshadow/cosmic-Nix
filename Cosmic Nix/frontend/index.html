@@ -110,36 +110,6 @@
         .tl-clip.text { background: rgba(255, 159, 28, 0.2); border-color: rgba(255, 159, 28, 0.5); }
         .tl-clip.selected { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
         
-        /* Trim Handles */
-        .trim-handle {
-            background: rgba(255,255,255,0.3);
-            border-left: 1px solid rgba(255,255,255,0.5);
-        }
-        .trim-handle:hover {
-            background: rgba(10,132,255,0.5);
-            border-left-color: #0A84FF;
-        }
-        .trim-handle.trim-end {
-            border-left: none;
-            border-right: 1px solid rgba(255,255,255,0.5);
-            right: 0;
-        }
-        .trim-handle.trim-end:hover {
-            background: rgba(10,132,255,0.5);
-            border-right-color: #0A84FF;
-        }
-        
-        /* Audio Waveform Canvas */
-        .audio-waveform-canvas {
-            position: absolute;
-            left: 4px;
-            right: 4px;
-            top: 22px;
-            height: 4px;
-            pointer-events: none;
-            border-radius: 1px;
-        }
-        
         .playhead-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #FF453A; z-index: 50; pointer-events: none; }
         .playhead-cap { position: absolute; top: 0; left: -4px; width: 9px; height: 12px; background: #FF453A; clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); cursor: ew-resize; pointer-events: auto; z-index: 51; }
 
@@ -1276,7 +1246,7 @@ body>.flex-1.flex.overflow-hidden.relative{min-height:0;min-width:0}
         <div id="timeline-resize-handle" title="Drag to resize timeline"></div>
 
         <!-- Timeline Toolbar -->
-        <div class="timeline-toolbar h-8 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between">
+        <div class="h-8 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between">
             <div class="flex items-center gap-2 text-xs font-semibold text-brand-muted">
                 <!-- Compact Sequences Menu -->
                 <div class="relative group inline-block">
@@ -1315,34 +1285,8 @@ body>.flex-1.flex.overflow-hidden.relative{min-height:0;min-width:0}
                     <span class="timeline-project-sync"><span class="dot"></span> Shared Project</span><button id="timeline-collapse-btn" class="timeline-collapse-btn ml-1" title="Collapse timeline" aria-label="Collapse timeline"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
                 </div>
             </div>
-            <!-- Zoom slider + Phase 9/10 file & history controls -->
+            <!-- Zoom slider -->
             <div class="flex items-center gap-2">
-                <!-- Project name (Phase 10) -->
-                <input id="project-name" type="text" value="Untitled" spellcheck="false"
-                       class="w-28 bg-transparent border border-transparent hover:border-white/10 focus:border-brand-blue rounded px-1.5 py-0.5 text-[10px] font-mono text-brand-text focus:outline-none transition"
-                       placeholder="Project name" title="Project name (saved into the .cosmic file)">
-
-                <!-- Undo / Redo (Phase 9) -->
-                <button id="undo-btn" class="tool-btn" title="Nothing to undo" disabled>
-                    <i data-lucide="undo-2" class="w-3 h-3"></i>
-                </button>
-                <button id="redo-btn" class="tool-btn" title="Nothing to redo" disabled>
-                    <i data-lucide="redo-2" class="w-3 h-3"></i>
-                </button>
-
-                <!-- Project I/O (Phase 10) -->
-                <button id="new-project-btn" class="tool-btn" title="New project">
-                    <i data-lucide="file-plus-2" class="w-3 h-3"></i>
-                </button>
-                <button id="save-project-btn" class="tool-btn" title="Save project (Ctrl+S)">
-                    <i data-lucide="save" class="w-3 h-3"></i>
-                </button>
-                <button id="load-project-btn" class="tool-btn" title="Open project (Ctrl+O)">
-                    <i data-lucide="folder-open" class="w-3 h-3"></i>
-                </button>
-                <input type="file" id="project-file-input" accept=".cosmic,.json,application/json" class="hidden">
-                <span id="save-indicator" class="text-[8px] font-mono text-brand-green whitespace-nowrap" title="Save state">saved</span>
-
                 <i data-lucide="minus" class="w-3 h-3 text-brand-muted"></i>
                 <input id="timeline-zoom" type="range" class="w-24 accent-brand-muted" value="50" min="10" max="100">
                 <i data-lucide="plus" class="w-3 h-3 text-brand-muted"></i>
@@ -2685,25 +2629,7 @@ body>.flex-1.flex.overflow-hidden.relative{min-height:0;min-width:0}
             }
         });
     </script>
-
-    <!-- DIAG-ONLY: capture render errors. Revert after verification. -->
-    <script>
-      window.__diagErrs=[];
-      window.addEventListener('error',function(e){window.__diagErrs.push((e.message||'(no-msg)')+' @ '+(e.filename||'').split('/').pop()+':'+e.lineno)});
-      window.addEventListener('unhandledrejection',function(e){window.__diagErrs.push('REJECT:'+(e && e.reason?e.reason:'').toString())});
-      window.addEventListener('load',function(){
-        setTimeout(function(){
-          var rr=document.getElementById('react-root');
-          var d=document.createElement('div');d.id='__diag__';
-          d.style.cssText='position:fixed;top:0;left:0;color:#ff0;background:#000;padding:6px;font:12px monospace;z-index:99999';
-          d.textContent='DIAG|root='+!!document.getElementById('root')+'|reactRoot='+(!!rr)+'|children='+(rr?rr.children.length:-1)+'|class='+(rr?rr.className:'-')+'|errs='+JSON.stringify(window.__diagErrs);
-          document.body.appendChild(d);
-        },1500);
-      });
-    </script>
     <div id="react-root"></div>
-    <div id="root" style="display:none"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script type="module" src="/src/react/react-entry.tsx"></script>
-</body>
+  </body>
 </html>

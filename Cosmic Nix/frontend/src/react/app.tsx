@@ -853,6 +853,7 @@ function Timeline() {
     }, [selectedClip]);
 
     return (
+        <div className="timeline-dock">
             {/* Timeline Toolbar */}
             <div className="h-8 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between">
                 <div className="flex items-center gap-4 text-xs font-semibold text-brand-muted">
@@ -954,7 +955,7 @@ function Timeline() {
                                             className={`tl-clip ${clip.type} ${sel ? 'selected' : ''}`}
                                             style={{ left: clip.start * scale, width: clip.width * scale }}
                                             onMouseDown={e => edgeDown(e, 'move')}
-                                            data-clip={clip.name} data-type={clip.type} title={sel ? '' : (e.altKey ? 'Split (Alt+Click)' : 'Drag to move; Alt+Click to split')}
+                                            data-clip={clip.name} data-type={clip.type} title={sel ? '' : 'Drag to move; Alt+Click to split'}
                                         >
                                             {!track.locked && (
                                                 <>
@@ -1011,7 +1012,6 @@ function Timeline() {
                     </div>
                 </div>
                 </div>
-            </div>
         </div>
     );
 }

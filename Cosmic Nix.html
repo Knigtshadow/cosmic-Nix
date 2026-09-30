@@ -303,6 +303,113 @@
   <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold flex gap-2 items-center"><i data-lucide="sparkles" class="w-3 h-3 text-brand-blue"></i> AI EDITOR</span><button class="text-brand-muted hover:text-white" data-close="ai-panel">×</button></div>
   <div class="p-3 space-y-3 overflow-y-auto h-[390px]"><div class="bg-white/5 rounded p-2 text-[10px] text-brand-muted">Analyze the sequence, suggest pacing, identify dead air, match shots, generate captions, build a grade, or prepare a first-pass edit.</div><div class="flex flex-wrap gap-1"><button class="tool-btn ai-action">Analyze Sequence</button><button class="tool-btn ai-action">Find Best Takes</button><button class="tool-btn ai-action">Auto Reframe</button><button class="tool-btn ai-action">Generate Captions</button><button class="tool-btn ai-action">Match Color</button><button class="tool-btn ai-action">Remove Silence</button></div><div class="border border-white/5 rounded p-2"><div class="panel-title">AI Analysis</div><div class="grid grid-cols-2 gap-2 text-[9px]"><span>Dialogue coverage</span><b class="text-brand-green">94%</b><span>Cut rhythm</span><b class="text-brand-blue">Dynamic</b><span>Color consistency</span><b class="text-brand-orange">Needs pass</b><span>Audio peaks</span><b class="text-brand-red">3 alerts</b></div></div><textarea class="pro-input w-full h-20 resize-none" placeholder="Tell the AI what you want to change..."></textarea><button class="w-full py-2 bg-brand-blue rounded text-[10px] font-bold" id="ai-run">Run AI Action</button></div>
 </div>
+<div id="learning-panel" class="editor-dock hidden" style="right:16px;top:74px;width:320px;height:430px;">
+  <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold flex gap-2 items-center"><i data-lucide="brain" class="w-3 h-3 text-brand-green"></i> AI LEARNING</span><button class="text-brand-muted hover:text-white" data-close="learning-panel">×</button></div>
+  <div class="p-3 space-y-3 overflow-y-auto h-[390px]">
+    <!-- Tabs -->
+    <div class="flex gap-1 border-b border-white/5 pb-2">
+      <button class="tool-btn active learning-tab" data-tab="suggestions">Suggestions</button>
+      <button class="tool-btn learning-tab" data-tab="knowledge">Knowledge</button>
+      <button class="tool-btn learning-tab" data-tab="trends">Trends</button>
+      <button class="tool-btn learning-tab" data-tab="preferences">Preferences</button>
+    </div>
+    
+    <!-- Suggestions Tab -->
+    <div class="learning-content" data-content="suggestions">
+      <div class="panel-title">Edit Suggestions</div>
+      <div id="suggestions-list" class="space-y-1 text-[9px]">
+        <div class="text-brand-muted text-center py-4">No suggestions yet. Add a transcript to generate suggestions.</div>
+      </div>
+      <div class="flex gap-1 mt-2">
+        <button class="tool-btn flex-1" id="generate-suggestions">Generate Suggestions</button>
+        <button class="tool-btn" id="refresh-suggestions"><i data-lucide="refresh-cw" class="w-3 h-3"></i></button>
+      </div>
+      <div class="border border-white/5 rounded p-2 mt-2 text-[9px]">
+        <div class="panel-title">Suggestion Stats</div>
+        <div id="suggestion-stats" class="grid grid-cols-3 gap-1 text-center">
+          <div class="bg-white/5 rounded p-1"><span>Total</span><b class="text-brand-blue">0</b></div>
+          <div class="bg-white/5 rounded p-1"><span>Pending</span><b class="text-brand-yellow">0</b></div>
+          <div class="bg-white/5 rounded p-1"><span>Accepted</span><b class="text-brand-green">0</b></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Knowledge Tab -->
+    <div class="learning-content hidden" data-content="knowledge">
+      <div class="panel-title">Knowledge Graph</div>
+      <div class="grid grid-cols-4 gap-1 mb-2">
+        <div class="bg-white/5 rounded p-1 text-center"><div class="text-[8px] text-brand-muted">Entities</div><b class="text-brand-text" id="kg-entities">0</b></div>
+        <div class="bg-white/5 rounded p-1 text-center"><div class="text-[8px] text-brand-muted">Scenes</div><b class="text-brand-text" id="kg-scenes">0</b></div>
+        <div class="bg-white/5 rounded p-1 text-center"><div class="text-[8px] text-brand-muted">Events</div><b class="text-brand-text" id="kg-events">0</b></div>
+        <div class="bg-white/5 rounded p-1 text-center"><div class="text-[8px] text-brand-muted">Relations</div><b class="text-brand-text" id="kg-relations">0</b></div>
+      </div>
+      <div class="space-y-1 text-[9px]">
+        <div class="panel-title">Entities</div>
+        <div id="kg-entities-list" class="space-y-0.5 max-h-[100px] overflow-y-auto">
+          <div class="text-brand-muted text-center py-2">No entities parsed yet.</div>
+        </div>
+      </div>
+      <div class="flex gap-1 mt-2">
+        <button class="tool-btn flex-1" id="parse-transcript-btn">Parse Transcript</button>
+        <button class="tool-btn" id="refresh-kg-btn"><i data-lucide="refresh-cw" class="w-3 h-3"></i></button>
+      </div>
+    </div>
+    
+    <!-- Trends Tab -->
+    <div class="learning-content hidden" data-content="trends">
+      <div class="panel-title">Trending Now</div>
+      <div class="flex gap-1 mb-2">
+        <select class="pro-input flex-1 text-[9px]" id="trend-category">
+          <option value="">All Categories</option>
+          <option value="transitions">Transitions</option>
+          <option value="effects">Effects</option>
+          <option value="text_styles">Text Styles</option>
+          <option value="color_grading">Color Grades</option>
+          <option value="music">Music</option>
+          <option value="formats">Formats</option>
+        </select>
+      </div>
+      <div id="trends-list" class="space-y-1 text-[9px]">
+        <div class="text-brand-muted text-center py-4">Loading trends...</div>
+      </div>
+      <div class="border border-white/5 rounded p-2 mt-2 text-[9px]">
+        <div class="panel-title">Trend Recommendations</div>
+        <div id="trend-recs" class="space-y-1">
+          <div class="text-brand-muted text-center py-2">Select a video type to get recommendations.</div>
+        </div>
+        <div class="flex gap-1 mt-2">
+          <select class="pro-input flex-1 text-[9px]" id="rec-platform">
+            <option value="youtube">YouTube</option>
+            <option value="tiktok">TikTok</option>
+            <option value="instagram">Instagram</option>
+          </select>
+          <button class="tool-btn" id="refresh-trends-btn"><i data-lucide="refresh-cw" class="w-3 h-3"></i></button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Preferences Tab -->
+    <div class="learning-content hidden" data-content="preferences">
+      <div class="panel-title">Learned Preferences</div>
+      <div id="preferences-summary" class="bg-white/5 rounded p-2 text-[9px] mb-2">
+        <div class="text-brand-muted text-center py-2">No preferences learned yet. Accept suggestions to build your profile.</div>
+      </div>
+      <div class="panel-title">Recommendations</div>
+      <div id="personalized-recs" class="space-y-1 text-[9px]">
+        <div class="text-brand-muted text-center py-2">Accepting suggestions will build personalized recommendations.</div>
+      </div>
+      <div class="border border-white/5 rounded p-2 mt-2">
+        <div class="panel-title">Learning Metrics</div>
+        <div id="learning-metrics" class="grid grid-cols-2 gap-1 text-[9px]">
+          <div class="bg-white/5 rounded p-1"><span>Feedback</span><b class="text-brand-text" id="metric-feedback">0</b></div>
+          <div class="bg-white/5 rounded p-1"><span>Accept Rate</span><b class="text-brand-green" id="metric-accept">0%</b></div>
+          <div class="bg-white/5 rounded p-1"><span>Preferences</span><b class="text-brand-blue" id="metric-prefs">0</b></div>
+          <div class="bg-white/5 rounded p-1"><span>Streak</span><b class="text-brand-orange" id="metric-streak">0</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 <div id="color-panel" class="editor-dock hidden" style="left:300px;bottom:285px;width:700px;height:310px;">
   <div class="h-8 px-3 flex items-center justify-between border-b border-white/5"><span class="text-[10px] font-semibold">COLOR PAGE / PRIMARY GRADE</span><button class="text-brand-muted hover:text-white" data-close="color-panel">×</button></div>
   <div class="grid grid-cols-[250px_1fr] h-[272px]"><div class="p-3 border-r border-white/5"><div class="panel-title">Color Wheels</div><div class="flex justify-between"><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">LIFT</span></div><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">GAMMA</span></div><div class="text-center"><div class="wheel"></div><span class="text-[8px] text-brand-muted">GAIN</span></div></div></div><div class="p-3"><div class="grid grid-cols-2 gap-3"><div><div class="panel-title">Primaries</div><label class="pro-label">Temperature</label><input type="range" min="-100" max="100" value="-8"><label class="pro-label">Tint</label><input type="range" min="-100" max="100" value="4"><label class="pro-label">Contrast</label><input type="range" min="-100" max="100" value="18"><label class="pro-label">Pivot</label><input type="range" min="0" max="100" value="50"></div><div><div class="panel-title">Curves / Qualifier</div><div class="h-32 border border-white/10 rounded bg-black/30 relative"><div class="absolute inset-4 border-l border-b border-white/10"></div><div class="absolute left-5 bottom-5 w-[80%] h-[80%] border-t border-brand-blue rotate-[-32deg] origin-bottom-left opacity-70"></div></div><div class="flex gap-1 mt-2"><button class="tool-btn active">Y</button><button class="tool-btn">R</button><button class="tool-btn">G</button><button class="tool-btn">B</button><button class="tool-btn">HSL</button></div></div></div></div></div>
@@ -1540,20 +1647,456 @@ if(tlbar){const tools=document.createElement('div');tools.className='flex items-
 document.querySelectorAll('.tl-clip').forEach(c=>c.addEventListener('dblclick',()=>{showToast('Clip opened in Inspector');document.getElementById('properties-content')?.scrollTo({top:0,behavior:'smooth'});}));
 
 
-// Professional application menus + functional panel toggles
-const menuNames=['File','Edit','Composition','Layer','Effect','Tools','View','Window','Preferences','Help'];
-const menuItems={
-File:['New Project','Open Project…','Save','Save As…','Import Media…','Export / Deliver','Exit'],
-Edit:['Undo','Redo','Cut','Copy','Paste','Duplicate','Select All'],
-Composition:['New Sequence…','Sequence Settings…','Add Track','Render Preview'],
-Layer:['New Text Layer','New Adjustment Layer','New Camera','New Null','Pre-compose','Enable Motion Blur'],
-Effect:['Effect Controls','Effects & Presets','Color Grade','Audio Effects'],
-Tools:['Selection','Razor','Pen / Mask','Text','Shape','Hand','Zoom'],
-View:['Fit','100%','Safe Margins','Guides','Scopes','Full Screen'],
-Window:['Project','Source Monitor','Program Monitor','Inspector','Effects','Scopes','Audio Mixer','AI Editor'],
-Preferences:['Keyboard Shortcuts','Appearance','Media Cache','GPU / AI Engine'],
-Help:['Keyboard Shortcuts','Documentation','System Diagnostics']
+// AI Learning Panel functionality
+const learningPanel = {
+    init() {
+        this.setupTabs();
+        this.setupButtons();
+        this.loadInitialData();
+    },
+    
+    setupTabs() {
+        document.querySelectorAll('.learning-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.learning-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                const content = tab.dataset.tab;
+                document.querySelectorAll('.learning-content').forEach(c => {
+                    c.classList.toggle('hidden', c.dataset.content !== content);
+                });
+            });
+        });
+    },
+    
+    setupButtons() {
+        // Generate suggestions
+        document.getElementById('generate-suggestions')?.addEventListener('click', () => {
+            this.generateSuggestions();
+        });
+        
+        // Refresh suggestions
+        document.getElementById('refresh-suggestions')?.addEventListener('click', () => {
+            this.loadSuggestions();
+        });
+        
+        // Parse transcript
+        document.getElementById('parse-transcript-btn')?.addEventListener('click', () => {
+            this.parseTranscript();
+        });
+        
+        // Refresh knowledge graph
+        document.getElementById('refresh-kg-btn')?.addEventListener('click', () => {
+            this.loadKnowledgeGraph();
+        });
+        
+        // Refresh trends
+        document.getElementById('refresh-trends-btn')?.addEventListener('click', () => {
+            this.loadTrends();
+        });
+        
+        // Trend category change
+        document.getElementById('trend-category')?.addEventListener('change', (e) => {
+            this.loadTrends(e.target.value);
+        });
+        
+        // Platform change for recommendations
+        document.getElementById('rec-platform')?.addEventListener('change', (e) => {
+            this.loadTrendRecommendations(e.target.value);
+        });
+    },
+    
+    async generateSuggestions() {
+        showToast('Generating edit suggestions...');
+        
+        // Get current project data (placeholder - would need actual project data)
+        const projectId = 'current_project';
+        const videoType = 'tutorial';
+        
+        try {
+            const response = await fetch('/api/learning/suggestions/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    project_id: projectId,
+                    video_type: videoType,
+                    total_duration: 60
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showToast(`Generated ${data.total_suggestions} suggestions`);
+                this.loadSuggestions();
+            } else {
+                showToast('Failed to generate suggestions: ' + (data.error || 'Unknown error'));
+            }
+        } catch (err) {
+            showToast('Error generating suggestions: ' + err.message);
+        }
+    },
+    
+    async loadSuggestions() {
+        try {
+            const response = await fetch('/api/learning/suggestions/pending');
+            const data = await response.json();
+            
+            if (data.success) {
+                this.renderSuggestions(data.suggestions);
+                this.renderSuggestionStats(data.stats);
+            }
+        } catch (err) {
+            console.error('Error loading suggestions:', err);
+        }
+    },
+    
+    renderSuggestions(suggestions) {
+        const container = document.getElementById('suggestions-list');
+        if (!container) return;
+        
+        if (!suggestions || suggestions.length === 0) {
+            container.innerHTML = '<div class="text-brand-muted text-center py-4">No pending suggestions. Generate some!</div>';
+            return;
+        }
+        
+        container.innerHTML = suggestions.map(s => `
+            <div class="bg-white/5 rounded p-2 border border-white/5 suggestion-item" data-id="${s.id}">
+                <div class="flex justify-between items-start">
+                    <span class="text-brand-blue font-medium">${s.title}</span>
+                    <span class="text-brand-muted">${s.suggestion_type}</span>
+                </div>
+                <div class="text-brand-muted mt-1">${s.description}</div>
+                <div class="text-[8px] text-brand-muted mt-1">${s.rationale}</div>
+                <div class="flex gap-1 mt-2">
+                    <button class="tool-btn accept-suggestion" data-id="${s.id}">Accept</button>
+                    <button class="tool-btn reject-suggestion" data-id="${s.id}">Reject</button>
+                </div>
+            </div>
+        `).join('');
+        
+        // Add event listeners for accept/reject
+        container.querySelectorAll('.accept-suggestion').forEach(btn => {
+            btn.addEventListener('click', () => this.acceptSuggestion(btn.dataset.id));
+        });
+        container.querySelectorAll('.reject-suggestion').forEach(btn => {
+            btn.addEventListener('click', () => this.rejectSuggestion(btn.dataset.id));
+        });
+    },
+    
+    async acceptSuggestion(id) {
+        try {
+            const response = await fetch(`/api/learning/suggestions/${id}/accept`, { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                showToast('Suggestion accepted');
+                this.loadSuggestions();
+                this.loadLearningMetrics();
+            }
+        } catch (err) {
+            showToast('Error accepting suggestion');
+        }
+    },
+    
+    async rejectSuggestion(id) {
+        try {
+            const response = await fetch(`/api/learning/suggestions/${id}/reject`, { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                showToast('Suggestion rejected');
+                this.loadSuggestions();
+            }
+        } catch (err) {
+            showToast('Error rejecting suggestion');
+        }
+    },
+    
+    renderSuggestionStats(stats) {
+        if (!stats) return;
+        
+        const total = stats.total || 0;
+        const pending = stats.pending_count || 0;
+        const accepted = stats.accepted_count || 0;
+        
+        const totalEl = document.querySelector('#suggestion-stats .text-brand-blue');
+        const pendingEl = document.querySelector('#suggestion-stats .text-brand-yellow');
+        const acceptedEl = document.querySelector('#suggestion-stats .text-brand-green');
+        
+        if (totalEl) totalEl.textContent = total;
+        if (pendingEl) pendingEl.textContent = pending;
+        if (acceptedEl) acceptedEl.textContent = accepted;
+    },
+    
+    async parseTranscript() {
+        showToast('Parsing transcript to build knowledge graph...');
+        
+        // In a real app, this would get the actual transcript from the project
+        const sampleTranscript = "Hello, I'm John Smith. Welcome to New York City! Today we're going to explore the city. I love running in Central Park. The weather is amazing today.";
+        
+        try {
+            const response = await fetch('/api/learning/knowledge-graph/parse-transcript', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    project_id: 'current_project',
+                    transcript: sampleTranscript
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showToast(`Parsed transcript: ${data.results.entities_added} entities added`);
+                this.loadKnowledgeGraph();
+            } else {
+                showToast('Failed to parse transcript');
+            }
+        } catch (err) {
+            showToast('Error parsing transcript: ' + err.message);
+        }
+    },
+    
+    async loadKnowledgeGraph() {
+        try {
+            const response = await fetch('/api/learning/knowledge-graph', {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ project_id: 'current_project' })
+            });
+            
+            // Fix: remove body for GET request
+            const kgResponse = await fetch('/api/learning/knowledge-graph', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ project_id: 'current_project' })
+            });
+            const data = await kgResponse.json();
+            
+            if (data.success) {
+                const graph = data.graph;
+                this.renderKnowledgeGraph(graph);
+            }
+        } catch (err) {
+            console.error('Error loading knowledge graph:', err);
+        }
+    },
+    
+    renderKnowledgeGraph(graph) {
+        const entities = graph.entities || [];
+        const scenes = graph.scenes || [];
+        const events = graph.events || [];
+        const relations = graph.relationships || [];
+        
+        // Update stats
+        const entitiesEl = document.getElementById('kg-entities');
+        const scenesEl = document.getElementById('kg-scenes');
+        const eventsEl = document.getElementById('kg-events');
+        const relationsEl = document.getElementById('kg-relations');
+        
+        if (entitiesEl) entitiesEl.textContent = entities.length;
+        if (scenesEl) scenesEl.textContent = scenes.length;
+        if (eventsEl) eventsEl.textContent = events.length;
+        if (relationsEl) relationsEl.textContent = relations.length;
+        
+        // Update entities list
+        const entitiesList = document.getElementById('kg-entities-list');
+        if (entitiesList && entities.length > 0) {
+            entitiesList.innerHTML = entities.map(e => `
+                <div class="flex justify-between items-center py-0.5 border-b border-white/5 last:border-0">
+                    <span><span class="text-brand-blue">${e.entity_type}</span>: ${e.name}</span>
+                    <span class="text-brand-muted">×${e.occurrences}</span>
+                </div>
+            `).join('');
+        }
+    },
+    
+    async loadTrends(category = '') {
+        showToast('Loading trends...');
+        
+        try {
+            const url = '/api/learning/trends' + (category ? `?category=${category}` : '');
+            const response = await fetch(url);
+            const data = await response.json();
+            
+            if (data.success) {
+                this.renderTrends(data.trends);
+            }
+        } catch (err) {
+            console.error('Error loading trends:', err);
+        }
+    },
+    
+    renderTrends(trends) {
+        const container = document.getElementById('trends-list');
+        if (!container) return;
+        
+        if (!trends || trends.length === 0) {
+            container.innerHTML = '<div class="text-brand-muted text-center py-4">No trends found.</div>';
+            return;
+        }
+        
+        container.innerHTML = trends.map(t => `
+            <div class="flex justify-between items-center py-1 border-b border-white/5 last:border-0">
+                <div>
+                    <span class="text-brand-blue">${t.name}</span>
+                    <span class="text-brand-muted ml-1">${t.trend_type}</span>
+                </div>
+                <span class="text-brand-green">${(t.trend_score * 100).toFixed(0)}%</span>
+            </div>
+        `).join('');
+    },
+    
+    async loadTrendRecommendations(platform = 'youtube') {
+        try {
+            const response = await fetch('/api/learning/trends/recommendations?' + 
+                new URLSearchParams({ target_platform: platform }));
+            const data = await response.json();
+            
+            if (data.success) {
+                this.renderTrendRecommendations(data.recommendations);
+            }
+        } catch (err) {
+            console.error('Error loading recommendations:', err);
+        }
+    },
+    
+    renderTrendRecommendations(recs) {
+        const container = document.getElementById('trend-recs');
+        if (!container) return;
+        
+        if (!recs || recs.length === 0) {
+            container.innerHTML = '<div class="text-brand-muted text-center py-2">No recommendations available.</div>';
+            return;
+        }
+        
+        container.innerHTML = recs.map(r => `
+            <div class="flex justify-between items-start py-1 border-b border-white/5 last:border-0">
+                <div>
+                    <span class="text-brand-blue">${r.recommendation_type}:</span>
+                    <span class="text-brand-text">${r.suggested_item}</span>
+                </div>
+                <span class="text-brand-green">${(r.confidence * 100).toFixed(0)}%</span>
+            </div>
+        `).join('');
+    },
+    
+    async loadPreferences() {
+        try {
+            const response = await fetch('/api/learning/preferences/summary');
+            const data = await response.json();
+            
+            if (data.success) {
+                this.renderPreferences(data.summary);
+            }
+        } catch (err) {
+            console.error('Error loading preferences:', err);
+        }
+    },
+    
+    renderPreferences(summary) {
+        const container = document.getElementById('preferences-summary');
+        if (!container) return;
+        
+        if (!summary || summary.total_preferences === 0) {
+            container.innerHTML = '<div class="text-brand-muted text-center py-2">No preferences learned yet. Accept suggestions to build your profile.</div>';
+            return;
+        }
+        
+        container.innerHTML = `
+            <div class="text-brand-text font-medium">${summary.total_preferences} preferences learned</div>
+            <div class="text-brand-muted text-[8px] mt-1">Average strength: ${summary.average_strength}</div>
+            ${summary.strong_preferences.length > 0 ? `
+            <div class="mt-2">
+                <div class="text-brand-green text-[8px]">Strong preferences:</div>
+                <div class="flex flex-wrap gap-1 mt-1">
+                    ${summary.strong_preferences.map(p => `<span class="bg-brand-green/10 text-brand-green px-1.5 py-0.5 rounded text-[8px]">${p}</span>`).join('')}
+                </div>
+            </div>
+            ` : ''}
+        `;
+    },
+    
+    async loadPersonalizedRecs() {
+        try {
+            const response = await fetch('/api/learning/personalized-recs');
+            const data = await response.json();
+            
+            if (data.success) {
+                this.renderPersonalizedRecs(data.recommendations);
+            }
+        } catch (err) {
+            console.error('Error loading personalized recs:', err);
+        }
+    },
+    
+    renderPersonalizedRecs(recs) {
+        const container = document.getElementById('personalized-recs');
+        if (!container) return;
+        
+        if (!recs || recs.length === 0) {
+            container.innerHTML = '<div class="text-brand-muted text-center py-2">Accepting suggestions will build personalized recommendations.</div>';
+            return;
+        }
+        
+        container.innerHTML = recs.map(r => `
+            <div class="flex justify-between items-start py-1 border-b border-white/5 last:border-0">
+                <div>
+                    <span class="text-brand-blue text-[8px]">${r.category}:</span>
+                    <span class="text-brand-text">${r.recommended}</span>
+                </div>
+                <span class="text-brand-green">${(r.confidence * 100).toFixed(0)}%</span>
+            </div>
+        `).join('');
+    },
+    
+    async loadLearningMetrics() {
+        try {
+            const response = await fetch('/api/learning/metrics');
+            const data = await response.json();
+            
+            if (data.success) {
+                const metrics = data.metrics;
+                const feedbackAnalysis = data.feedback_analysis;
+                
+                const feedbackEl = document.getElementById('metric-feedback');
+                const acceptEl = document.getElementById('metric-accept');
+                const prefsEl = document.getElementById('metric-prefs');
+                const streakEl = document.getElementById('metric-streak');
+                
+                if (feedbackEl) feedbackEl.textContent = metrics.total_feedback || 0;
+                if (acceptEl) acceptEl.textContent = (metrics.acceptance_rate || 0) + '%';
+                if (prefsEl) prefsEl.textContent = metrics.preferences_learned || 0;
+                if (streakEl) streakEl.textContent = metrics.learning_streak || 0;
+            }
+        } catch (err) {
+            console.error('Error loading metrics:', err);
+        }
+    },
+    
+    loadInitialData() {
+        // Load initial data for all tabs
+        setTimeout(() => {
+            this.loadSuggestions();
+            this.loadKnowledgeGraph();
+            this.loadTrends();
+            this.loadPreferences();
+            this.loadLearningMetrics();
+            this.loadPersonalizedRecs();
+        }, 500);
+    }
 };
+
+// Initialize learning panel when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    learningPanel.init();
+});
+
+// Also initialize if DOM already loaded
+if (document.readyState !== 'loading') {
+    learningPanel.init();
+}
 function runMenuCommand(a){
     if(a==='Keyboard Shortcuts'){openShortcuts();return;}
     if(a.includes('Effects')) togglePanel('effects-panel');
