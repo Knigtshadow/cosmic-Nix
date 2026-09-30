@@ -1,0 +1,146 @@
+/* ============================================================
+   Cosmic Nix Design System — Design Tokens
+   Source of truth for all colors, spacing, typography, shadows.
+   All hardcoded values from the design file extracted here.
+   ============================================================ */
+
+:root {
+  /* --- Backgrounds --- */
+  --bg-primary: #111111;
+  --bg-secondary: #161616;
+  --bg-panel: #161616;
+  --bg-toolbar: #151515;
+  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-active: rgba(96, 165, 250, 0.12);
+  --bg-dark: #0b0b0b;
+  --bg-darker: #080809;
+  --bg-input: #111111;
+
+  /* --- Borders --- */
+  --border-primary: #282828;
+  --border-light: rgba(255, 255, 255, 0.08);
+  --border-panel: #252525;
+  --border-input: #2A2A2A;
+
+  /* --- Text --- */
+  --text-primary: #ECECEC;
+  --text-secondary: #86868B;
+  --text-muted: #77777F;
+  --text-disabled: #444444;
+  --text-blue: #93C5FD;
+  --text-green: #86EFAC;
+  --text-purple: #C4B5FD;
+  --text-orange: #FCD34D;
+
+  /* --- Accent Colors --- */
+  --accent-blue: #60A5FA;
+  --accent-blue-light: #93C5FD;
+  --accent-blue-dark: #1D4ED8;
+  --accent-red: #F87171;
+  --accent-red-dark: #DC2626;
+  --accent-green: #4ADE80;
+  --accent-green-dark: #22C55E;
+  --accent-orange: #FACC15;
+  --accent-orange-dark: #EAB308;
+  --accent-purple: #A78BFA;
+  --accent-pink: #F472B6;
+  --accent-yellow: #FCD34D;
+
+  /* --- Node Glow Colors --- */
+  --glow-blue: rgba(96, 165, 250, 0.8);
+  --glow-purple: rgba(167, 139, 250, 0.8);
+  --glow-red: rgba(248, 113, 113, 0.8);
+  --glow-green: rgba(74, 222, 128, 0.8);
+  --glow-yellow: rgba(250, 204, 21, 0.8);
+  --glow-white: rgba(255, 255, 255, 0.5);
+
+  /* --- Panel Colors --- */
+  --panel-bg: rgba(22, 22, 22, 0.96);
+  --panel-border: rgba(40, 40, 40, 0.8);
+  --panel-blur: blur(40px);
+
+  /* --- Timeline Colors --- */
+  --clip-video-bg: rgba(96, 165, 250, 0.2);
+  --clip-video-border: rgba(96, 165, 250, 0.5);
+  --clip-audio-bg: rgba(74, 222, 128, 0.2);
+  --clip-audio-border: rgba(74, 222, 128, 0.5);
+  --clip-fx-bg: rgba(167, 139, 250, 0.2);
+  --clip-fx-border: rgba(167, 139, 250, 0.5);
+  --clip-text-bg: rgba(255, 159, 28, 0.2);
+  --clip-text-border: rgba(255, 159, 28, 0.5);
+  --clip-caption-bg: rgba(191, 90, 242, 0.2);
+  --clip-caption-border: rgba(191, 90, 242, 0.5);
+  --cti-color: #60A5FA;
+  --marker-color: #FACC15;
+
+  /* --- Spacing Scale --- */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-8: 20px;
+  --sp-10: 24px;
+  --sp-12: 32px;
+
+  /* --- Border Radius --- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
+
+  /* --- Shadows --- */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.6);
+  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.7);
+  --shadow-panel: 0 10px 40px rgba(0, 0, 0, 0.6);
+  --shadow-glass: 0 10px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  /* --- Typography --- */
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* --- Transitions --- */
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.24s ease;
+  --transition-slow: 0.35s ease;
+  --transition-bounce: 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-smooth: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* --- Z-index Scale --- */
+  --z-base: 1;
+  --z-panels: 50;
+  --z-floating: 60;
+  --z-topbar: 100;
+  --z-modal-backdrop: 200;
+  --z-modal: 201;
+  --z-toast: 9999;
+
+  /* --- Workspace Layout --- */
+  --topbar-height: 48px;
+  --project-panel-width: 280px;
+  --inspector-panel-width: 320px;
+  --timeline-height: 280px;
+  --preview-min-height: 280px;
+
+  /* --- Responsive Breakpoints --- */
+  --bp-lg: 1200px;
+  --bp-md: 980px;
+  --bp-sm: 768px;
+  --bp-xs: 600px;
+  --bp-xxs: 480px;
+}
+
+/* --- prefers-reduced-motion --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
