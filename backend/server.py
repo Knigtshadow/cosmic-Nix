@@ -26,7 +26,7 @@ from config import (
     ALLOWED_VIDEO_EXTENSIONS, AE_AVAILABLE, AE_AERENDER,
     DEFAULT_RENDER_SETTINGS, MFR_SETTINGS, GPU_CONFIG, ML_CONFIG,
     PROJECT_DEFAULTS, PROJECT_PRESETS, TIMELINE_DEFAULTS,
-    EXPORT_DEFAULTS, THUMBNAIL_SETTINGS
+    EXPORT_DEFAULTS, THUMBNAIL_SETTINGS, DESIGN_FILE_DIR
 )
 
 from database import Database, get_db
@@ -198,13 +198,8 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 
 @app.route('/')
 def index():
-    """Serve the Vite-built React frontend.
-
-    The build emits backend/static/vite/index.html with absolute /vite/*
-    asset URLs, so it is served directly — there is no hand-maintained
-    HTML shell that can drift out of sync with the bundle.
-    """
-    return send_from_directory(VITE_DIR, 'index.html')
+    """Serve the Phoenix design (Cosmic-nix-update1-12.html)."""
+    return send_from_directory(str(DESIGN_FILE_DIR), 'Cosmic-nix-update1-12.html')
 
 
 @app.route('/uploads/<path:filename>')
