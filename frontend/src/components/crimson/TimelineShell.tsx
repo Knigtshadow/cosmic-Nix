@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useWorkspaceStore, frameToTimecode } from '@/stores/workspaceStore';
+import { useWorkspaceStore, frameToTimecode } from '@/stores/workspaceStore.ts';
+import { useSelectionStore } from '@/stores/selectionStore.ts';
+import { useTimelineStore } from '@/stores/timelineStore.ts';
 
 /* ── Timeline Shell ────────────────────────────────────────────────────
    Bottom panel of Crimson workspace.
-   Split: left = layer hierarchy tree | right = time ruler + lanes
+   Split: left = layer list with type badges | right = time ruler + lanes
    Four tabs: Timeline | Graph Editor | Property Keys | Markers
    ────────────────────────────────────────────────────────────────── */
 
@@ -16,23 +18,67 @@ const TIMELINE_TABS: { id: TimelineTab; label: string }[] = [
   { id: 'markers', label: 'Markers' },
 ];
 
-const LAYER_TREE = [
-  { id: 'video1', name: 'Video 1', type: 'video', muted: false, solo: false, expanded: true, props: ['Opacity', 'Position'] },
-  { id: 'video2', name: 'Video 2', type: 'video', muted: false, solo: false, expanded: false, props: ['Scale'] },
-  { id: 'audio1', name: 'Audio 1 - Ambient Score', type: 'audio', muted: false, solo: false, expanded: false, props: [] },
-  { id: 'audio2', name: 'Audio 2 - SFX', type: 'audio', muted: false, solo: false, expanded: false, props: [] },
-];
+const LAYER_TYPE_COLORS: Record<string, string> = {
+  video: 'bg-blue-400',
+  audio: 'bg-green-400',
+  text: 'bg-purple-400',
+  shape: 'bg-yellow-400',
+  camera: 'bg-teal-400',
+  light: 'bg-yellow-300',
+  adjustment: 'bg-red-400',
+  null: 'bg-gray-400',
+};
 
 export const TimelineShell: React.FC = () => {
-  const { currentFrame, isPlaying, playbackRate, setIsPlaying, setTimecode, activeTimelineTab, setActiveTimelineTab } = useWorkspaceStore();
+  const { activeTimelineTab, setActiveTimelineTab, layersList, selectedLayerId, setSelectedLayerId } = useWorkspaceStore();
+  const { setSelection } = useSelectionStore();
+  const {
+    tracks, markers, currentFrame, durationFrames, isPlaying, playbackRate,
+    loading, error, loadTimeline, setPlayhead, play, pause, stop, step,
+  } = useTimelineStore();
   const timelineRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartX = useRef(0);
   const ctiStartFrame = useRef(0);
 
-  const DURATION_FRAMES = 3600; // 2:30 @ 24fps
+  const LAYER_TYPE_TO_SELECTION: Record<string, string> = {
+    video: 'video-layer',
+    audio: 'audio-layer',
+    text: 'text-layer',
+    shape: 'shape-layer',
+    camera: 'camera-layer',
+    light: 'light-layer',
+    adjustment: 'adjustment-layer',
+    null: 'null-layer',
+  };
+
+  const handleLayerClick = (layer: { id: number; name: string; type: string }) => {
+    setSelectedLayerId(layer.id);
+    const selType = LAYER_TYPE_TO_SELECTION[layer.type] || 'layer';
+    setSelection({
+      type: selType as any,
+      id: layer.id,
+      name: layer.name,
+    });
+  };
+
+  const handleClipClick = (clipName: string, trackType: string) => {
+    const selType = trackType === 'audio' ? 'audio-layer' : 'video-layer';
+    setSelection({
+      type: selType as any,
+      id: null,
+      name: clipName,
+    });
+  };
+
+  const DURATION_FRAMES = durationFrames;
   const PIXELS_PER_FRAME = 2;
   const timelineWidth = DURATION_FRAMES * PIXELS_PER_FRAME;
+
+  // Load timeline on mount
+  useEffect(() => {
+    loadTimeline(1); // Default project ID
+  }, [loadTimeline]);
 
   // Scrubbing
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -40,7 +86,7 @@ export const TimelineShell: React.FC = () => {
     const rect = timelineRef.current.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const newFrame = Math.round(x / PIXELS_PER_FRAME);
-    setTimecode(Math.max(0, Math.min(DURATION_FRAMES, newFrame)));
+    setPlayhead(Math.max(0, Math.min(DURATION_FRAMES, newFrame)));
     setIsDragging(true);
     dragStartX.current = e.clientX;
     ctiStartFrame.current = currentFrame;
@@ -51,7 +97,7 @@ export const TimelineShell: React.FC = () => {
     const deltaX = e.clientX - dragStartX.current;
     const deltaFrames = Math.round(deltaX / PIXELS_PER_FRAME);
     const newFrame = Math.max(0, Math.min(DURATION_FRAMES, ctiStartFrame.current + deltaFrames));
-    setTimecode(newFrame);
+    setPlayhead(newFrame);
   };
 
   const handleMouseUp = () => {
@@ -93,49 +139,23 @@ export const TimelineShell: React.FC = () => {
 
       {/* Body — split row */}
       <div className="tl-body flex h-[calc(280px-28px)]">
-        {/* Layer Hierarchy (left) */}
+        {/* Layer List (left) — matches UI reference */}
         <div className="layer-tree" style={{ width: '240px' }}>
           <div className="layer-tree-header flex items-center gap-2">
             <span className="text-[10px] font-bold text-[#777]">LAYERS</span>
-            <span className="text-[9px] text-[#555]">({LAYER_TREE.length})</span>
+            <span className="text-[9px] text-[#555]">({layersList.length})</span>
           </div>
           <div className="layer-list">
-            {LAYER_TREE.map((layer) => (
-              <div key={layer.id} className="layer-row">
-                <div className="layer-header flex items-center gap-1">
-                  <button
-                    className="layer-toggle text-[#666] hover:text-white"
-                    onClick={() => {}}
-                  >
-                    <span className={`transform transition-transform text-[7px]`}>
-                      {layer.expanded ? '▼' : '▶'}
-                    </span>
-                  </button>
-                  <div className={`layer-icon ${layer.type}`}>
-                    <span className={layer.type === 'video' ? 'text-blue-400' : 'text-green-400'}>●</span>
-                  </div>
-                  <span className="layer-name text-[11px] text-[#AAA] truncate">{layer.name}</span>
-
-                  <div className="layer-controls flex ml-auto gap-0.5">
-                    <button className="layer-btn text-[#666] hover:text-yellow-400" title="Solo">
-                      <span className="text-[7px]">S</span>
-                    </button>
-                    <button className="layer-btn text-[#666] hover:text-red-400" title="Mute">
-                      <span className="text-[7px]">M</span>
-                    </button>
-                  </div>
+            {layersList.map((layer) => (
+              <div
+                key={layer.id}
+                className={`layer-row ae-track-row ${selectedLayerId === layer.id ? 'selected' : ''}`}
+                onClick={() => handleLayerClick(layer)}
+              >
+                <div className="layer-header flex items-center gap-2 px-3">
+                  <span className={`w-2 h-2 rounded-full ${LAYER_TYPE_COLORS[layer.type] || 'bg-gray-400'}`}></span>
+                  <span className="layer-name text-[11px] text-white truncate">{layer.id}. {layer.name}</span>
                 </div>
-
-                {layer.expanded && layer.props.length > 0 && (
-                  <div className="layer-props ml-4">
-                    {layer.props.map((prop) => (
-                      <div key={prop} className="prop-subitem flex items-center gap-1">
-                        <span className="w-1 h-3 bg-[#444] rounded-sm"></span>
-                        <span className="text-[9px] text-[#777]">{prop}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             ))}
           </div>
@@ -161,58 +181,42 @@ export const TimelineShell: React.FC = () => {
             ))}
           </div>
 
-          {/* Track Lanes */}
+          {/* Track Lanes — rendered from real backend data */}
           <div className="track-lanes">
-            {/* Video track 1 */}
-            <div className="track-lane" style={{ height: '80px' }}>
-              <div className="track-label text-[9px] text-[#777] px-2 py-1">V1 Video</div>
-              <div className="track-content">
-                <div
-                  className="tl-clip clip-video"
-                  style={{
-                    left: '0%',
-                    width: `${(1800 / DURATION_FRAMES) * 100}%`,
-                  }}
-                >
-                  <span className="clip-label text-[8px] text-blue-300">Deep Space Suite</span>
+            {tracks.length === 0 && !loading && (
+              <div className="flex items-center justify-center h-full text-[10px] text-[#555]">
+                No tracks yet — add a track to get started
+              </div>
+            )}
+            {loading && (
+              <div className="flex items-center justify-center h-full text-[10px] text-[#555]">
+                Loading timeline...
+              </div>
+            )}
+            {tracks.map((track) => (
+              <div key={track.id} className="track-lane" style={{ height: track.track_type === 'audio' ? '60px' : '80px' }}>
+                <div className="track-label text-[9px] text-[#777] px-2 py-1">
+                  {track.track_type === 'audio' ? 'A' : 'V'}{track.index + 1} {track.name}
+                </div>
+                <div className="track-content">
+                  {track.clips.map((clip) => (
+                    <div
+                      key={clip.id}
+                      className={`tl-clip ${track.track_type === 'audio' ? 'clip-audio' : 'clip-video'}`}
+                      style={{
+                        left: `${(clip.start_frame / DURATION_FRAMES) * 100}%`,
+                        width: `${(clip.duration_frames / DURATION_FRAMES) * 100}%`,
+                      }}
+                      onClick={() => handleClipClick(clip.name, track.track_type)}
+                    >
+                      <span className={`clip-label text-[8px] ${track.track_type === 'audio' ? 'text-green-300' : 'text-blue-300'}`}>
+                        {clip.name}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-
-            {/* Video track 2 */}
-            <div className="track-lane" style={{ height: '80px' }}>
-              <div className="track-label text-[9px] text-[#777] px-2 py-1">V2 Video</div>
-              <div className="track-content">
-                <div
-                  className="tl-clip clip-video"
-                  style={{
-                    left: '30%',
-                    width: `${(600 / DURATION_FRAMES) * 100}%`,
-                  }}
-                >
-                  <span className="clip-label text-[8px] text-blue-300">Title Seq</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Audio track */}
-            <div className="track-lane" style={{ height: '60px' }}>
-              <div className="track-label text-[9px] text-[#777] px-2 py-1">A1 Audio</div>
-              <div className="track-content h-full">
-                <div className="audio-waveform h-full w-full flex items-end gap-[1px]">
-                  {Array.from({ length: 60 }).map((_, i) => {
-                    const height = Math.random() * 100;
-                    return (
-                      <div
-                        key={i}
-                        className="wave-bar bg-green-400/30"
-                        style={{ height: `${height}%` }}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
 
           {/* CTI (Current Time Indicator) */}
@@ -224,14 +228,14 @@ export const TimelineShell: React.FC = () => {
             <span className="cti-label text-[8px] text-blue-400 font-mono">{frameToTimecode(currentFrame, 24)}</span>
           </div>
 
-          {/* Markers */}
+          {/* Markers — rendered from real backend data */}
           <div className="markers absolute" style={{ top: '60px', bottom: 0 }}>
-            {[400, 1200, 2800].map((frame) => (
+            {markers.map((marker) => (
               <div
-                key={frame}
+                key={marker.id}
                 className="marker"
-                style={{ left: `${(frame / DURATION_FRAMES) * 100}%` }}
-                title={`Marker: Scene ${frame / 200 + 1} - ${frameToTimecode(frame, 24)}`}
+                style={{ left: `${(marker.frame / DURATION_FRAMES) * 100}%` }}
+                title={`Marker: ${marker.name} - ${frameToTimecode(marker.frame, 24)}`}
               >
                 <span className="marker-line" />
               </div>
@@ -255,11 +259,16 @@ export const TimelineShell: React.FC = () => {
         </div>
 
         <div className="flex gap-1">
-          <button className="btn btn-sm">
+          <button className="btn btn-sm" onClick={() => stop()}>
             <span className="text-[#777] text-[9px]">00:00</span>
           </button>
-          <button className="btn btn-sm text-[8px]">Snap</button>
-          <button className="btn btn-sm text-[8px]">Audio</button>
+          <button className="btn btn-sm text-[8px]" onClick={() => step(-1)}>⏮</button>
+          {isPlaying ? (
+            <button className="btn btn-sm text-[8px]" onClick={() => pause()}>⏸</button>
+          ) : (
+            <button className="btn btn-sm text-[8px]" onClick={() => play()}>▶</button>
+          )}
+          <button className="btn btn-sm text-[8px]" onClick={() => step(1)}>⏭</button>
         </div>
 
         <div className="flex gap-1">

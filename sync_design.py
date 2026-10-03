@@ -7,20 +7,47 @@ import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).parent  # D:/AI video audit
+ROOT = Path(__file__).parent  # D:/AI projects/Applications/Cosmic_Nix
 
-# Source: whichever design file we're working on
-SOURCE = ROOT / "Project Design" / "Update" / "Crimson and Cosmic - redesigned.html"
+# Canonical source of truth for the design.
+SOURCE = ROOT / "Cosmic Nix.html"
 
-# Target: what Flask serves at http://localhost:5000/
-# server.py line 197: send_from_directory(..., 'static', 'index.html')
-TARGET = ROOT / "Cosmic Nix" / "backend" / "static" / "index.html"
+# Every location the app serves the design from:
+#   /                 -> backend/static/index.html
+#   /vite/index.html  -> backend/static/vite/index.html
+TARGETS = [
+    ROOT / "backend" / "static" / "index.html",
+    ROOT / "backend" / "static" / "vite" / "index.html",
+]
+
+
+def sha256(path):
+    import hashlib
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
 
 if __name__ == "__main__":
     if not SOURCE.exists():
         print(f"SOURCE NOT FOUND: {SOURCE}")
+        print("Refusing to sync - the canonical design is missing.")
         sys.exit(1)
-    shutil.copy2(SOURCE, TARGET)
-    print(f"Synced: {SOURCE.name} -> {TARGET.name}")
-    print(f"  Size: {SOURCE.stat().st_size} bytes")
-    print(f"  Server: http://localhost:5000/  (refresh browser to see)")
+
+    src_hash = sha256(SOURCE)
+    print(f"Source : {SOURCE.name}")
+    print(f"         {SOURCE.stat().st_size:,} bytes  sha {src_hash[:16]}\n")
+
+    changed = 0
+    for target in TARGETS:
+        if not target.parent.exists():
+            print(f"SKIP (no dir): {target}")
+            continue
+        if target.exists() and sha256(target) == src_hash:
+            print(f"up to date   : {target}")
+            continue
+        shutil.copy2(SOURCE, target)
+        ok = sha256(target) == src_hash
+        print(f"{'synced       ' if ok else 'FAILED       '}: {target}")
+        changed += 1
+
+    print(f"\n{changed} file(s) updated.")
+    print("Server: http://localhost:5000/  (refresh browser to see)")

@@ -1,11 +1,11 @@
 import React from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { Icon } from '@/components/Icon';
-import { ProjectPanel } from './crimson/ProjectPanel';
-import { PreviewPanel } from './crimson/PreviewPanel';
-import { InspectorPanel } from './crimson/InspectorPanel';
-import { TimelineShell } from './crimson/TimelineShell';
-import { ModalSystem } from './modals/ModalSystem';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { Icon } from '@/components/Icon.tsx';
+import { ProjectPanel } from './crimson/ProjectPanel.tsx';
+import { PreviewPanel } from './crimson/PreviewPanel.tsx';
+import { InspectorPanel } from './crimson/InspectorPanel.tsx';
+import { TimelineShell } from './crimson/TimelineShell.tsx';
+
 
 /* ── Crimson Workspace ────────────────────────────────────────────────
    The panel-layout workspace — the primary editing environment.
@@ -54,7 +54,6 @@ export const CrimsonWorkspace: React.FC = () => {
       </div>
 
       {/* Modal overlays */}
-      <ModalSystem />
     </div>
   );
 };

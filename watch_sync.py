@@ -8,13 +8,14 @@ import subprocess, sys, time, os, hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-SRC = ROOT / "Project Design" / "Update" / "Crimson and Cosmic - redesigned.html"
-DST = ROOT / "Cosmic Nix" / "backend" / "static" / "index.html"
+# Canonical design. sync_design.py pushes this to every location Flask serves.
+SRC = ROOT / "Cosmic Nix.html"
+DST = ROOT / "backend" / "static" / "index.html"
 
 AGENT_TASK = """You are the Cosmic Nix Frontend Expert Agent. Your job: review and improve the HTML at
-`Project Design/Update/Crimson and Cosmic - redesigned.html`, then sync it to the server.
+`Cosmic Nix.html` (the canonical design), then sync it to the server.
 
-After any edit, run: cd "D:/AI video audit" && python sync_design.py
+After any edit, run: cd "D:/AI projects/Applications/Cosmic_Nix" && python sync_design.py
 
 Focus on:
 - Responsive design (clamp(), fluid grids, breakpoints for mobile/tablet/desktop)
@@ -23,8 +24,7 @@ Focus on:
 - Timeline/CTI realism and Graph Editor fidelity
 - Inspector tab panels and property controls
 - Node graph connection visuals and port positions
-- Gemini AI modal UX (TTS, Storyboard, Export)
-- Coverage gaps vs the master plan at Project Design/Update/CRIMSON_AND_COSMIC_HERMES_CONTINUATION.md
+- Coverage gaps vs the research map in `D:/AI projects/AI learn`
 
 Do ONE focused improvement per round. Sync after. Don't over-scope."""
 
@@ -47,17 +47,25 @@ def launch_agent():
         print("=" * 60)
         print("  Frontend Expert Agent — reviewing & improving UI/UX")
         print("=" * 60)
+        
+        # Build the agent task command
+        agent_code = f'''
+import hermes_agent
+hermes_agent.delegate_task(
+    tasks=[{{
+        "context": """{AGENT_TASK}""",
+        "goal": "Review {SRC} against the master plan, make ONE focused UI/UX improvement, then sync to server.",
+        "output_schema": {{}}
+    }}],
+    action="spawn"
+)
+'''
+        
         r = terminal(
-            f'cd "{ROOT}" && python -c '
-            f'"import hermes_agent; hermes_agent.delegate_task('
-            f'tasks=[{{'
-            f\'context": \\"{AGENT_TASK}\\", '
-            f\'goal": \\"Review {SRC} against the master plan, make ONE focused UI/UX improvement, then sync to server.\\", '
-            f\'output_schema": {{}}}}], '
-            f\'action": \\"spawn\\")\'',
+            f'cd "{ROOT}" && python -c "{agent_code}"',
             timeout=300,
         )
-        print(r.get("output",""))
+        print(r.get("output", ""))
     except Exception as e:
         print(f"AGENT LAUNCH ERROR: {e}")
 

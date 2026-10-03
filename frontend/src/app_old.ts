@@ -1,14 +1,14 @@
 import './styles.css';
-import { Compositor, CompositorLayer } from './rendering/compositor';
-import { NodeType } from './rendering/types';
-import { ThreeDSceneManager } from './rendering/three-3d';
-import { CompositionEngine } from './rendering/3d-viewport';
-import { useEditorStore, Tool } from './stores/editor-store';
-import interactionManager from './interaction/interact-manager';
-import { initPanelResizing } from './interaction/panel-resize';
-import { PreviewPlayer, registerPlayer, getPlayer, syncAllPlayersToTime } from './media/media-engine';
+import { Compositor, CompositorLayer } from './rendering/compositor.ts';
+import { NodeType } from './rendering/types.ts';
+import { ThreeDSceneManager } from './rendering/three-3d.ts';
+import { CompositionEngine } from './rendering/3d-viewport.ts';
+import { useEditorStore, Tool } from './stores/editor-store.ts';
+import interactionManager from './interaction/interact-manager.ts';
+import { initPanelResizing } from './interaction/panel-resize.ts';
+import { PreviewPlayer, registerPlayer, getPlayer, syncAllPlayersToTime } from './media/media-engine.ts';
 import gsap from 'gsap';
-import { initAiPanel } from './ai/ai-panel';
+import { initAiPanel } from './ai/ai-panel.ts';
 
 // ========================================
 // WEBGL COMPOSITOR (Phase 4)

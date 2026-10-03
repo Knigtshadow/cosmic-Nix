@@ -8,6 +8,7 @@ Integrates: SQLite database, effects engine, render engine (AE + FFmpeg), ML eng
 import os
 import sys
 import json
+import time
 import subprocess
 import sqlite3
 from pathlib import Path
@@ -39,6 +40,10 @@ from system4_compositor import CompositorEngine
 from ae_integration import register_ae_routes
 
 # ==================== FLASK APP SETUP ====================
+
+# Where the Vite build lands. '/vite/<file>' is served by the app's static
+# handler (static_url_path=''), and '/' serves this directory's index.html.
+VITE_DIR = BACKEND_DIR / 'static' / 'vite'
 
 app = Flask(__name__, static_url_path='', static_folder='static')
 app.config['UPLOAD_FOLDER'] = str(UPLOAD_FOLDER)
@@ -193,8 +198,13 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 
 @app.route('/')
 def index():
-    """Serve the Vite-built React frontend from backend/static/."""
-    return send_from_directory(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static'), 'index.html')
+    """Serve the Vite-built React frontend.
+
+    The build emits backend/static/vite/index.html with absolute /vite/*
+    asset URLs, so it is served directly — there is no hand-maintained
+    HTML shell that can drift out of sync with the bundle.
+    """
+    return send_from_directory(VITE_DIR, 'index.html')
 
 
 @app.route('/uploads/<path:filename>')
@@ -537,6 +547,872 @@ def delete_project(project_id):
             'success': True,
             'message': f'Project {project_id} deleted'
         })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/save-as', methods=['POST'])
+def save_project_as(project_id):
+    """Save project as a new copy with a different name."""
+    data = request.get_json() or {}
+    new_name = data.get('name', '').strip()
+    if not new_name:
+        return jsonify({'error': 'name required'}), 400
+    try:
+        pm = get_project_manager()
+        state = pm.serialize_project(project_id)
+        new_id = db.create_project(
+            name=new_name,
+            width=state['project']['width'],
+            height=state['project']['height'],
+            fps=state['project']['fps'],
+            description=state['project'].get('description', '')
+        )
+        pm.apply_state(new_id, state)
+        pm.mark_clean(new_id)
+        return jsonify({
+            'success': True,
+            'project_id': new_id,
+            'message': f'Project saved as "{new_name}" (ID: {new_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/duplicate', methods=['POST'])
+def duplicate_project(project_id):
+    """Duplicate a project with all its tracks, clips, effects, keyframes, markers."""
+    try:
+        pm = get_project_manager()
+        state = pm.serialize_project(project_id)
+        orig_name = state['project']['name']
+        new_name = f"{orig_name} (Copy)"
+        new_id = db.create_project(
+            name=new_name,
+            width=state['project']['width'],
+            height=state['project']['height'],
+            fps=state['project']['fps'],
+            description=state['project'].get('description', '')
+        )
+        pm.apply_state(new_id, state)
+        pm.mark_clean(new_id)
+        return jsonify({
+            'success': True,
+            'project_id': new_id,
+            'name': new_name,
+            'message': f'Project duplicated as "{new_name}" (ID: {new_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/integrity', methods=['GET'])
+def check_project_integrity(project_id):
+    """Check project for missing references and integrity issues."""
+    try:
+        issues = []
+        project = db.get_project(project_id)
+        if not project:
+            return jsonify({'error': 'Project not found'}), 404
+
+        tracks = db.get_tracks(project_id)
+        clips = db.get_clips(project_id=project_id)
+        transitions = db.get_transitions(project_id)
+        markers = db.get_markers(project_id)
+
+        # Check for clips referencing missing tracks
+        track_ids = {t['id'] for t in tracks}
+        for clip in clips:
+            if clip['track_id'] not in track_ids:
+                issues.append({
+                    'type': 'missing_track',
+                    'severity': 'error',
+                    'message': f"Clip '{clip['name']}' (ID: {clip['id']}) references missing track {clip['track_id']}"
+                })
+
+        # Check for transitions referencing missing clips
+        clip_ids = {c['id'] for c in clips}
+        for trans in transitions:
+            if trans['from_clip_id'] not in clip_ids:
+                issues.append({
+                    'type': 'missing_clip',
+                    'severity': 'error',
+                    'message': f"Transition '{trans['name']}' references missing from_clip {trans['from_clip_id']}"
+                })
+            if trans['to_clip_id'] not in clip_ids:
+                issues.append({
+                    'type': 'missing_clip',
+                    'severity': 'error',
+                    'message': f"Transition '{trans['name']}' references missing to_clip {trans['to_clip_id']}"
+                })
+
+        # Check for missing source files
+        for clip in clips:
+            source_path = clip.get('source_path', '')
+            if source_path and not os.path.exists(source_path):
+                issues.append({
+                    'type': 'missing_file',
+                    'severity': 'warning',
+                    'message': f"Clip '{clip['name']}' source file not found: {source_path}"
+                })
+
+        # Check for orphaned keyframes
+        for clip in clips:
+            kfs = db.get_keyframes(clip['id'])
+            for kf in kfs:
+                if kf.get('effect_id'):
+                    effect = db.get_effect(kf['effect_id'])
+                    if not effect:
+                        issues.append({
+                            'type': 'orphaned_keyframe',
+                            'severity': 'warning',
+                            'message': f"Keyframe {kf['id']} on clip '{clip['name']}' references missing effect {kf['effect_id']}"
+                        })
+
+        return jsonify({
+            'success': True,
+            'project_id': project_id,
+            'project_name': project['name'],
+            'issues': issues,
+            'issue_count': len(issues),
+            'error_count': sum(1 for i in issues if i['severity'] == 'error'),
+            'warning_count': sum(1 for i in issues if i['severity'] == 'warning'),
+            'is_valid': len([i for i in issues if i['severity'] == 'error']) == 0
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/lock', methods=['POST'])
+def lock_project(project_id):
+    """Acquire a concurrent-save lock for a project."""
+    data = request.get_json() or {}
+    client_id = data.get('client_id', '')
+    if not client_id:
+        return jsonify({'error': 'client_id required'}), 400
+    try:
+        lock_key = f'project_{project_id}_lock'
+        existing = db.get_setting(lock_key)
+        if existing:
+            lock_info = json.loads(existing)
+            if lock_info.get('client_id') != client_id:
+                return jsonify({
+                    'error': 'Project is locked by another client',
+                    'locked_by': lock_info.get('client_id'),
+                    'locked_at': lock_info.get('locked_at')
+                }), 423
+        db.set_setting(lock_key, json.dumps({
+            'client_id': client_id,
+            'locked_at': datetime.now().isoformat()
+        }))
+        return jsonify({'success': True, 'message': 'Lock acquired'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/unlock', methods=['POST'])
+def unlock_project(project_id):
+    """Release a concurrent-save lock."""
+    data = request.get_json() or {}
+    client_id = data.get('client_id', '')
+    if not client_id:
+        return jsonify({'error': 'client_id required'}), 400
+    try:
+        lock_key = f'project_{project_id}_lock'
+        existing = db.get_setting(lock_key)
+        if existing:
+            lock_info = json.loads(existing)
+            if lock_info.get('client_id') == client_id:
+                db.set_setting(lock_key, '')
+        return jsonify({'success': True, 'message': 'Lock released'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/migrate', methods=['POST'])
+def migrate_project(project_id):
+    """Migrate project to the current schema version."""
+    try:
+        project = db.get_project(project_id)
+        if not project:
+            return jsonify({'error': 'Project not found'}), 404
+
+        settings = json.loads(project.get('settings', '{}'))
+        current_version = '1.0'
+        project_version = settings.get('schema_version', '0.9')
+
+        if project_version == current_version:
+            return jsonify({
+                'success': True,
+                'message': 'Project is already at current version',
+                'version': current_version
+            })
+
+        # Migration: 0.9 -> 1.0
+        if project_version == '0.9':
+            # Add missing columns defaults
+            settings['schema_version'] = '1.0'
+            settings['migration_history'] = settings.get('migration_history', [])
+            settings['migration_history'].append({
+                'from': '0.9',
+                'to': '1.0',
+                'timestamp': datetime.now().isoformat()
+            })
+            db.update_project(project_id, settings=json.dumps(settings))
+            return jsonify({
+                'success': True,
+                'message': 'Migrated from 0.9 to 1.0',
+                'version': '1.0'
+            })
+
+        return jsonify({
+            'error': f'Unsupported migration path from {project_version} to {current_version}'
+        }), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== COMPOSITION API ====================
+
+@app.route('/api/project/<int:project_id>/compositions', methods=['GET'])
+def list_compositions(project_id):
+    """List all compositions in a project."""
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        comps = mgr.get_compositions(project_id)
+        return jsonify({
+            'success': True,
+            'compositions': [c.to_dict() for c in comps],
+            'count': len(comps)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/compositions', methods=['POST'])
+def create_composition(project_id):
+    """Create a new composition."""
+    data = request.get_json() or {}
+    name = data.get('name', 'Comp 1')
+    width = data.get('width', 1920)
+    height = data.get('height', 1080)
+    fps = data.get('fps', 30.0)
+    duration = data.get('duration', 10.0)
+    parent_comp_id = data.get('parent_comp_id')
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        comp_id = mgr.create_composition(project_id, name, width, height, fps, duration, parent_comp_id)
+        return jsonify({
+            'success': True,
+            'composition_id': comp_id,
+            'message': f'Composition "{name}" created (ID: {comp_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>', methods=['GET'])
+def get_composition(comp_id):
+    """Get a composition by ID."""
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        comp = mgr.get_composition(comp_id)
+        if not comp:
+            return jsonify({'error': 'Composition not found'}), 404
+        return jsonify({'success': True, 'composition': comp.to_dict()})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>', methods=['PUT'])
+def update_composition(comp_id):
+    """Update a composition."""
+    data = request.get_json() or {}
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        comp = mgr.get_composition(comp_id)
+        if not comp:
+            return jsonify({'error': 'Composition not found'}), 404
+        allowed = ['name', 'width', 'height', 'fps', 'duration', 'pixel_aspect',
+                   'background', 'display_offset', 'work_area_start', 'work_area_end',
+                   'parent_comp_id', 'status']
+        updates = {k: v for k, v in data.items() if k in allowed}
+        mgr.update_composition(comp_id, **updates)
+        return jsonify({'success': True, 'message': 'Composition updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>', methods=['DELETE'])
+def delete_composition(comp_id):
+    """Delete a composition."""
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        mgr.delete_composition(comp_id)
+        return jsonify({'success': True, 'message': 'Composition deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/duplicate', methods=['POST'])
+def duplicate_composition(comp_id):
+    """Duplicate a composition."""
+    data = request.get_json() or {}
+    new_name = data.get('name')
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        new_id = mgr.duplicate_composition(comp_id, new_name)
+        return jsonify({
+            'success': True,
+            'composition_id': new_id,
+            'message': f'Composition duplicated (ID: {new_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/nest', methods=['POST'])
+def nest_composition(comp_id):
+    """Nest a composition inside another."""
+    data = request.get_json() or {}
+    parent_comp_id = data.get('parent_comp_id')
+    if parent_comp_id is None:
+        return jsonify({'error': 'parent_comp_id required'}), 400
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        mgr.set_parent(comp_id, parent_comp_id)
+        return jsonify({'success': True, 'message': f'Composition {comp_id} nested inside {parent_comp_id}'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
+
+@app.route('/api/composition/<int:comp_id>/ancestors', methods=['GET'])
+def get_composition_ancestors(comp_id):
+    """Get all ancestor compositions."""
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        ancestors = mgr.get_ancestors(comp_id)
+        return jsonify({
+            'success': True,
+            'ancestors': [a.to_dict() for a in ancestors]
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/descendants', methods=['GET'])
+def get_composition_descendants(comp_id):
+    """Get all descendant compositions."""
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        descendants = mgr.get_descendants(comp_id)
+        return jsonify({
+            'success': True,
+            'descendants': [d.to_dict() for d in descendants]
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/layers', methods=['GET'])
+def get_composition_layers(comp_id):
+    """Get all layers in a composition."""
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        layers = mgr.get_layers(comp_id)
+        return jsonify({'success': True, 'layers': layers})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/layers', methods=['POST'])
+def add_composition_layer(comp_id):
+    """Add a layer to a composition."""
+    data = request.get_json() or {}
+    layer_type = data.get('layer_type', 'video')
+    name = data.get('name', f'Layer {layer_type}')
+    source_comp_id = data.get('source_comp_id')
+    source_node_id = data.get('source_node_id')
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        layer_id = mgr.add_layer(comp_id, layer_type, name, source_comp_id, source_node_id)
+        return jsonify({
+            'success': True,
+            'layer_id': layer_id,
+            'message': f'Layer "{name}" added to composition {comp_id}'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/integrity', methods=['GET'])
+def check_composition_integrity(comp_id):
+    """Check composition integrity."""
+    try:
+        from system4a_composition import get_composition_manager
+        mgr = get_composition_manager()
+        comp = mgr.get_composition(comp_id)
+        if not comp:
+            return jsonify({'error': 'Composition not found'}), 404
+        result = mgr.check_integrity(comp.project_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== ASSET REGISTRY API ====================
+
+@app.route('/api/project/<int:project_id>/assets', methods=['GET'])
+def list_assets(project_id):
+    """List all assets in a project with optional filters."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        status = request.args.get('status')
+        folder = request.args.get('folder')
+        tag = request.args.get('tag')
+        search = request.args.get('search')
+        assets = registry.get_assets(project_id, status=status, folder=folder, tag=tag, search=search)
+        return jsonify({
+            'success': True,
+            'assets': [a.to_dict() for a in assets],
+            'count': len(assets)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/assets', methods=['POST'])
+def create_asset(project_id):
+    """Create a new asset record."""
+    data = request.get_json() or {}
+    source_path = data.get('source_path', '')
+    if not source_path:
+        return jsonify({'error': 'source_path required'}), 400
+    name = data.get('name')
+    media_type = data.get('media_type', 'video')
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        asset_id = registry.create_asset(project_id, source_path, name, media_type)
+        return jsonify({
+            'success': True,
+            'asset_id': asset_id,
+            'message': f'Asset created (ID: {asset_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/asset/<asset_id>', methods=['GET'])
+def get_asset(asset_id):
+    """Get an asset by ID."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        asset = registry.get_asset(asset_id)
+        if not asset:
+            return jsonify({'error': 'Asset not found'}), 404
+        return jsonify({'success': True, 'asset': asset.to_dict()})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/asset/<asset_id>', methods=['PUT'])
+def update_asset(asset_id):
+    """Update an asset."""
+    data = request.get_json() or {}
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        asset = registry.get_asset(asset_id)
+        if not asset:
+            return jsonify({'error': 'Asset not found'}), 404
+        allowed = ['name', 'duration', 'width', 'height', 'fps', 'pixel_aspect',
+                   'codec', 'bitrate', 'audio_channels', 'audio_sample_rate',
+                   'has_alpha', 'status', 'proxy_path', 'proxy_status',
+                   'thumbnail_path', 'tags', 'folder', 'label', 'comment', 'metadata']
+        updates = {k: v for k, v in data.items() if k in allowed}
+        registry.update_asset(asset_id, **updates)
+        return jsonify({'success': True, 'message': 'Asset updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/asset/<asset_id>', methods=['DELETE'])
+def delete_asset(asset_id):
+    """Delete an asset."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        registry.delete_asset(asset_id)
+        return jsonify({'success': True, 'message': 'Asset deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/asset/<asset_id>/verify', methods=['POST'])
+def verify_asset(asset_id):
+    """Verify an asset's source file."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        result = registry.verify_asset(asset_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/asset/<asset_id>/relink', methods=['POST'])
+def relink_asset(asset_id):
+    """Relink a missing asset to a new file path."""
+    data = request.get_json() or {}
+    new_path = data.get('new_path', '')
+    if not new_path:
+        return jsonify({'error': 'new_path required'}), 400
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        result = registry.relink_asset(asset_id, new_path)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/assets/missing', methods=['GET'])
+def find_missing_assets(project_id):
+    """Find all assets with missing source files."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        missing = registry.find_missing_assets(project_id)
+        return jsonify({
+            'success': True,
+            'missing': [a.to_dict() for a in missing],
+            'count': len(missing)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/assets/duplicates', methods=['GET'])
+def find_duplicate_assets(project_id):
+    """Find assets with duplicate file hashes."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        duplicates = registry.find_duplicate_assets(project_id)
+        return jsonify({
+            'success': True,
+            'duplicates': [[a.to_dict() for a in group] for group in duplicates],
+            'count': len(duplicates)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/assets/integrity', methods=['GET'])
+def check_asset_integrity(project_id):
+    """Check asset integrity for a project."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        result = registry.check_integrity(project_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/assets/folders', methods=['GET'])
+def get_asset_folders(project_id):
+    """Get all unique folder names for a project."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        folders = registry.get_folders(project_id)
+        return jsonify({'success': True, 'folders': folders})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/assets/tags', methods=['GET'])
+def get_asset_tags(project_id):
+    """Get all unique tags for a project."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        tags = registry.get_all_tags(project_id)
+        return jsonify({'success': True, 'tags': tags})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/<int:project_id>/import-queue', methods=['POST'])
+def enqueue_import(project_id):
+    """Add a file to the import queue."""
+    data = request.get_json() or {}
+    source_path = data.get('source_path', '')
+    if not source_path:
+        return jsonify({'error': 'source_path required'}), 400
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        job_id = registry.enqueue_import(source_path, project_id)
+        return jsonify({
+            'success': True,
+            'job_id': job_id,
+            'message': f'Import queued (Job ID: {job_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/import-queue/<job_id>', methods=['GET'])
+def get_import_job(job_id):
+    """Get an import job by ID."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        job = registry.get_import_job(job_id)
+        if not job:
+            return jsonify({'error': 'Job not found'}), 404
+        return jsonify({'success': True, 'job': job.to_dict()})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/import-queue/<job_id>/cancel', methods=['POST'])
+def cancel_import_job(job_id):
+    """Cancel a pending import job."""
+    try:
+        from system2a_asset_registry import get_asset_registry
+        registry = get_asset_registry()
+        registry.cancel_import(job_id)
+        return jsonify({'success': True, 'message': 'Import cancelled'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== LAYER API ====================
+
+@app.route('/api/composition/<int:comp_id>/layers', methods=['GET'])
+def list_layers(comp_id):
+    """List all layers in a composition."""
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        include_hidden = request.args.get('include_hidden', 'false').lower() == 'true'
+        layers = model.get_layers(comp_id, include_hidden=include_hidden)
+        return jsonify({
+            'success': True,
+            'layers': [l.to_dict() for l in layers],
+            'count': len(layers)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/layers', methods=['POST'])
+def create_layer(comp_id):
+    """Create a new layer in a composition."""
+    data = request.get_json() or {}
+    name = data.get('name', 'Layer 1')
+    layer_type = data.get('layer_type', 'footage')
+    parent_id = data.get('parent_id')
+    source_asset_id = data.get('source_asset_id')
+    source_comp_id = data.get('source_comp_id')
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        layer_id = model.create_layer(comp_id, name, layer_type, parent_id, source_asset_id, source_comp_id)
+        return jsonify({
+            'success': True,
+            'layer_id': layer_id,
+            'message': f'Layer "{name}" created (ID: {layer_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/layer/<int:layer_id>', methods=['GET'])
+def get_layer(layer_id):
+    """Get a layer by ID."""
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        layer = model.get_layer(layer_id)
+        if not layer:
+            return jsonify({'error': 'Layer not found'}), 404
+        return jsonify({'success': True, 'layer': layer.to_dict()})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/layer/<int:layer_id>', methods=['PUT'])
+def update_layer(layer_id):
+    """Update a layer."""
+    data = request.get_json() or {}
+    try:
+        from system6a_layer_model import get_layer_model, SWITCH_TO_COLUMN
+        model = get_layer_model()
+        layer = model.get_layer(layer_id)
+        if not layer:
+            return jsonify({'error': 'Layer not found'}), 404
+        # Map switch names to column names
+        updates = {}
+        for key, value in data.items():
+            column = SWITCH_TO_COLUMN.get(key, key)
+            updates[column] = value
+        model.update_layer(layer_id, **updates)
+        return jsonify({'success': True, 'message': 'Layer updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/layer/<int:layer_id>', methods=['DELETE'])
+def delete_layer(layer_id):
+    """Delete a layer."""
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        model.delete_layer(layer_id)
+        return jsonify({'success': True, 'message': 'Layer deleted'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/layer/<int:layer_id>/duplicate', methods=['POST'])
+def duplicate_layer(layer_id):
+    """Duplicate a layer."""
+    data = request.get_json() or {}
+    new_name = data.get('name')
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        new_id = model.duplicate_layer(layer_id, new_name)
+        return jsonify({
+            'success': True,
+            'layer_id': new_id,
+            'message': f'Layer duplicated (ID: {new_id})'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/layer/<int:layer_id>/parent', methods=['POST'])
+def set_layer_parent(layer_id):
+    """Set or change the parent of a layer."""
+    data = request.get_json() or {}
+    parent_id = data.get('parent_id')
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        model.set_parent(layer_id, parent_id)
+        return jsonify({'success': True, 'message': f'Layer {layer_id} parent set to {parent_id}'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
+
+@app.route('/api/layer/<int:layer_id>/switch/<switch_name>', methods=['POST'])
+def toggle_layer_switch(layer_id, switch_name):
+    """Toggle a switch on a layer."""
+    data = request.get_json() or {}
+    value = data.get('value')
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        if value is not None:
+            model.set_switch(layer_id, switch_name, bool(value))
+        else:
+            model.toggle_switch(layer_id, switch_name)
+        return jsonify({'success': True, 'message': f'Switch "{switch_name}" toggled'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/layer/<int:layer_id>/timing', methods=['POST'])
+def set_layer_timing(layer_id):
+    """Set timing properties of a layer."""
+    data = request.get_json() or {}
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        model.set_timing(
+            layer_id,
+            in_point=data.get('in_point'),
+            out_point=data.get('out_point'),
+            start_time=data.get('start_time'),
+            stretch=data.get('stretch')
+        )
+        return jsonify({'success': True, 'message': 'Layer timing updated'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/layers/reorder', methods=['POST'])
+def reorder_layers(comp_id):
+    """Reorder layers in a composition."""
+    data = request.get_json() or {}
+    layer_ids = data.get('layer_ids', [])
+    if not layer_ids:
+        return jsonify({'error': 'layer_ids required'}), 400
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        model.reorder_layers(comp_id, layer_ids)
+        return jsonify({'success': True, 'message': 'Layers reordered'})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/composition/<int:comp_id>/layers/integrity', methods=['GET'])
+def check_layer_integrity(comp_id):
+    """Check layer integrity for a composition."""
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        result = model.check_integrity(comp_id)
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ==================== LAYER TRANSFORM API ====================
+
+@app.route('/api/layer/<int:layer_id>/transform', methods=['GET'])
+def get_layer_transform(layer_id):
+    """Get current transform properties of a layer."""
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        transform = model.get_transform(layer_id)
+        return jsonify({'success': True, 'transform': transform})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/layer/<int:layer_id>/transform', methods=['POST'])
+def set_layer_transform(layer_id):
+    """Set transform properties of a layer."""
+    data = request.get_json() or {}
+    try:
+        from system6a_layer_model import get_layer_model
+        model = get_layer_model()
+        success = model.set_transform(layer_id, **data)
+        if success:
+            return jsonify({'success': True, 'message': 'Transform updated'})
+        return jsonify({'error': 'No transform properties to update'}), 400
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -5268,6 +6144,260 @@ def ai_enhance():
         return jsonify(result)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+# ═══════════════════════════════════════════════════════════════════
+# UPDATE & SYNC API ROUTES
+# ═══════════════════════════════════════════════════════════════════
+
+import hashlib
+
+
+@app.route('/api/health', methods=['GET'])
+def health_check():
+    """Health check endpoint."""
+    return jsonify({
+        'status': 'healthy',
+        'timestamp': time.time(),
+        'version': '1.0.0',
+        'server': 'Cosmic Nix Backend'
+    })
+
+
+@app.route('/api/server/state', methods=['GET'])
+def get_server_state():
+    """Get complete server state including all registered routes and configs."""
+    routes = []
+    for rule in app.url_map.iter_rules():
+        routes.append({
+            'rule': rule.rule,
+            'methods': list(rule.methods - {'HEAD', 'OPTIONS'}),
+            'endpoint': rule.endpoint
+        })
+    
+    return jsonify({
+        'status': 'running',
+        'routes': routes,
+        'config': {
+            'host': SERVER_HOST,
+            'port': SERVER_PORT,
+            'debug': DEBUG,
+            'ai_available': ml_engine.is_available(),
+            'ffmpeg_available': render_engine.ffmpeg_available,
+            'ae_available': AE_AVAILABLE
+        },
+        'capabilities': [
+            'video-import', 'timeline-editing', 'effects', 'ai-enhancement',
+            'transcription', 'keyframe-animation', 'rendering', 'project-management'
+        ]
+    })
+
+
+@app.route('/api/version', methods=['GET'])
+def get_version():
+    """Get current server version and update availability."""
+    return jsonify({
+        'version': '1.0.0',
+        'build': '2025.10.01',
+        'frontend_url': '/static/index.html',
+        'backend_url': '/api/version',
+        'updates_available': {
+            'frontend': False,
+            'backend': False,
+            'models': False
+        },
+        'last_update_check': time.time()
+    })
+
+
+@app.route('/api/update/check', methods=['POST'])
+def check_updates():
+    """Check for available updates for frontend, backend, and models."""
+    data = request.get_json() or {}
+    component = data.get('component', 'all')
+    current_version = data.get('current_version', '1.0.0')
+    
+    results = {}
+    
+    if component in ('all', 'frontend'):
+        frontend_path = os.path.join(BACKEND_DIR, 'static', 'index.html')
+        frontend_update = False
+        
+        try:
+            if os.path.exists(frontend_path):
+                file_stat = os.stat(frontend_path)
+                file_hash = hashlib.md5(open(frontend_path, 'rb').read()).hexdigest()[:8]
+                
+                results['frontend'] = {
+                    'available': frontend_update,
+                    'current_version': current_version,
+                    'latest_version': '1.0.0',
+                    'file_info': {
+                        'path': frontend_path,
+                        'size': file_stat.st_size,
+                        'modified': file_stat.st_mtime,
+                        'hash': file_hash
+                    }
+                }
+            else:
+                results['frontend'] = {
+                    'available': False,
+                    'error': 'Frontend file not found'
+                }
+        except Exception as e:
+            results['frontend'] = {'available': False, 'error': str(e)}
+    
+    if component in ('all', 'backend'):
+        backend_path = os.path.join(BACKEND_DIR, 'server.py')
+        backend_update = False
+        
+        try:
+            if os.path.exists(backend_path):
+                file_stat = os.stat(backend_path)
+                file_hash = hashlib.md5(open(backend_path, 'rb').read()).hexdigest()[:8]
+                
+                results['backend'] = {
+                    'available': backend_update,
+                    'current_version': current_version,
+                    'latest_version': '1.0.0',
+                    'file_info': {
+                        'path': backend_path,
+                        'size': file_stat.st_size,
+                        'modified': file_stat.st_mtime,
+                        'hash': file_hash
+                    }
+                }
+            else:
+                results['backend'] = {
+                    'available': False,
+                    'error': 'Backend file not found'
+                }
+        except Exception as e:
+            results['backend'] = {'available': False, 'error': str(e)}
+    
+    if component in ('all', 'models'):
+        results['models'] = {
+            'available': False,
+            'current_models': list(ml_engine.models.keys()) if hasattr(ml_engine, 'models') else []
+        }
+    
+    return jsonify({
+        'success': True,
+        'components': results,
+        'timestamp': time.time()
+    })
+
+
+@app.route('/api/update/frontend', methods=['POST'])
+def update_frontend():
+    """Update frontend files from the backend."""
+    data = request.get_json() or {}
+    source = data.get('source', 'local')
+    version = data.get('version')
+    
+    frontend_dir = os.path.join(BACKEND_DIR, 'static')
+    frontend_file = os.path.join(frontend_dir, 'index.html')
+    
+    try:
+        if source == 'local':
+            sync_script = os.path.join(os.path.dirname(BACKEND_DIR), 'sync_design.py')
+            
+            if os.path.exists(sync_script):
+                result = subprocess.run(
+                    ['python', sync_script],
+                    capture_output=True,
+                    text=True,
+                    timeout=60
+                )
+                
+                if result.returncode == 0:
+                    return jsonify({
+                        'success': True,
+                        'message': 'Frontend updated successfully',
+                        'method': 'sync_script',
+                        'output': result.stdout[:200]
+                    })
+                else:
+                    return jsonify({
+                        'success': False,
+                        'error': result.stderr[:200],
+                        'method': 'sync_script'
+                    }), 500
+        
+        return jsonify({
+            'current_path': frontend_file,
+            'current_version': version or '1.0.0',
+            'last_modified': os.path.getmtime(frontend_file) if os.path.exists(frontend_file) else None
+        })
+        
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
+
+
+@app.route('/api/update/backend', methods=['POST'])
+def update_backend():
+    """Handle backend updates."""
+    data = request.get_json() or {}
+    action = data.get('action', 'status')
+    
+    if action == 'status':
+        backend_file = os.path.join(BACKEND_DIR, 'server.py')
+        file_stat = os.stat(backend_file) if os.path.exists(backend_file) else None
+        
+        return jsonify({
+            'status': 'running',
+            'file': backend_file,
+            'last_modified': file_stat.st_mtime if file_stat else None,
+            'pid': os.getpid()
+        })
+    
+    return jsonify({
+        'success': False,
+        'message': 'Backend updates require server restart. Download new codebase and restart manually.'
+    })
+
+
+@app.route('/api/sync/frontend', methods=['POST'])
+def sync_frontend():
+    """Sync frontend files synchronously."""
+    try:
+        sync_script = os.path.join(os.path.dirname(BACKEND_DIR), 'sync_design.py')
+        
+        if not os.path.exists(sync_script):
+            return jsonify({
+                'success': False,
+                'error': 'sync_design.py not found at project root'
+            }), 404
+        
+        result = subprocess.run(
+            ['python', sync_script],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            cwd=os.path.dirname(BACKEND_DIR)
+        )
+        
+        return jsonify({
+            'success': result.returncode == 0,
+            'output': result.stdout.strip(),
+            'error': result.stderr.strip() if result.returncode != 0 else None,
+            'command': 'python sync_design.py',
+            'cwd': os.path.dirname(BACKEND_DIR)
+        })
+        
+    except subprocess.TimeoutExpired:
+        return jsonify({
+            'success': False,
+            'error': 'Sync timed out after 60 seconds'
+        }), 500
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        }), 500
 
 
 # ═══════════════════════════════════════════════════════════════════

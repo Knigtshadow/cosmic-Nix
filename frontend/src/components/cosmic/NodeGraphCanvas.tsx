@@ -1,153 +1,109 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { Icon } from '@/components/Icon';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
 
-/* ── Node Graph Canvas ──────────────────────────────────────────────
-   SVG layer that renders bezier connections between ports.
+/* ── Phoenix Node Graph Canvas ───────────────────────────────────────
+   SVG layer that renders gradient bezier connections between ports.
    Listens for port-drag-start / port-drag-end events to draw
    active wires during connection drag.
    Redraws on any node position change.
    ────────────────────────────────────────────────────────────────── */
 
-const CONNECTION_DEFS = [
-  { from: 'port-out-media-v', to: 'port-in-trans', type: 'video-path' },
-  { from: 'port-out-trans', to: 'port-in-fx', type: 'video-path' },
-  { from: 'port-out-fx', to: 'port-in-comp-v1', type: 'video-path' },
-  { from: 'port-out-media-a', to: 'port-in-comp-a', type: 'audio-path' },
-  { from: 'port-out-comp', to: 'port-in-preview', type: 'data-path' },
-];
-
-const STYLES: Record<string, React.CSSProperties> = {
-  'video-path': { stroke: '#60A5FA', strokeDasharray: '4 4' },
-  'audio-path': { stroke: '#4ADE80' },
-  'data-path': { stroke: '#FACC15' },
+const NODE_COLORS: Record<string, string> = {
+  media: '#38bdf8',
+  audio: '#4ade80',
+  text: '#a78bfa',
+  shape: '#facc15',
+  camera: '#2dd4bf',
 };
 
-export const NodeGraphCanvas: React.FC = () => {
+const NODE_WIDTHS: Record<string, number> = {
+  media: 220,
+  audio: 220,
+  text: 240,
+  shape: 240,
+  camera: 230,
+};
+
+const HEADER_H = 40;
+const ROW_H = 36;
+
+interface Connection {
+  fromNode: string;
+  fromRow: number;
+  fromPort: string;
+  toNode: string;
+  toRow: number;
+  toPort: string;
+}
+
+const DEFAULT_CONNECTIONS: Connection[] = [
+  { fromNode: 'media', fromRow: 0, fromPort: 'out_stream', toNode: 'text', toRow: 0, toPort: 'text_string' },
+];
+
+export const NodeGraphCanvas: React.FC<{
+  connections: Connection[];
+  nodes: Record<string, { x: number; y: number }>;
+  isWiring: boolean;
+  wiringStart: { node: string; row: number; isOutput: boolean; portId: string } | null;
+  mousePos: { x: number; y: number };
+}> = ({ connections, nodes, isWiring, wiringStart, mousePos }) => {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [connections, setConnections] = useState<Array<{
-    fromEl: HTMLElement | null;
-    toEl: HTMLElement | null;
-    def: typeof CONNECTION_DEFS[0];
-  }>>([]);
-  const [activeWire, setActiveWire] = useState<{ fromX: number; fromY: number } | null>(null);
 
-  // Redraw connections when DOM layout changes
-  const redraw = useCallback(() => {
-    if (!svgRef.current) return;
-    const svg = svgRef.current;
-    const existingPaths = Array.from(svg.querySelectorAll('.connection-path'));
-    // Only redraw finished connections (not the active drag wire)
-    CONNECTION_DEFS.forEach(def => {
-      const fromEl = document.getElementById(def.from);
-      const toEl = document.getElementById(def.to);
-      const existing = svg.querySelector(`[data-from="${def.from}"][data-to="${def.to}"]`);
-      if (!fromEl || !toEl) return;
+  const getPortCoords = useCallback((nodeId: string, rowIndex: number, isOutput: boolean) => {
+    const node = nodes[nodeId];
+    if (!node) return { x: 0, y: 0 };
+    const width = NODE_WIDTHS[nodeId] || 230;
+    const x = isOutput ? node.x + width : node.x;
+    const y = node.y + HEADER_H + (rowIndex * ROW_H) + (ROW_H / 2);
+    return { x, y };
+  }, [nodes]);
 
-      const fromRect = fromEl.getBoundingClientRect();
-      const toRect = toEl.getBoundingClientRect();
-      const fromCenter = fromRect.left + fromRect.width / 2;
-      const fromY = fromRect.top + fromRect.height / 2;
-      const toCenter = toRect.left + toRect.width / 2;
-      const toY = toRect.top + toRect.height / 2;
-
-      const dx = Math.abs(toCenter - fromCenter);
-      const offset = Math.max(dx * 0.5, 40);
-
-      const d = `M ${fromCenter},${fromY} C ${fromCenter + offset},${fromY} ${toCenter - offset},${toY} ${toCenter},${toY}`;
-
-      if (existing) {
-        existing.setAttribute('d', d);
-      } else {
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', d);
-        path.setAttribute('class', `connection-path ${def.type}`);
-        path.setAttribute('data-from', def.from);
-        path.setAttribute('data-to', def.to);
-        svg.appendChild(path);
-      }
-    });
+  const drawElasticWire = useCallback((pOut: { x: number; y: number }, pIn: { x: number; y: number }) => {
+    const dx = Math.abs(pIn.x - pOut.x);
+    const tensionX = Math.max(dx * 0.5, 50);
+    const droop = dx * 0.15;
+    return `M ${pOut.x} ${pOut.y} C ${pOut.x + tensionX} ${pOut.y + droop}, ${pIn.x - tensionX} ${pIn.y + droop}, ${pIn.x} ${pIn.y}`;
   }, []);
-
-  // Draw active wire while dragging a port
-  const drawActiveWire = useCallback((toX: number, toY: number) => {
-    if (!svgRef.current || !activeWire) return;
-    const { fromX, fromY } = activeWire;
-    const dx = Math.abs(toX - fromX);
-    const offset = Math.max(dx * 0.5, 40);
-    const d = `M ${fromX},${fromY} C ${fromX + offset},${fromY} ${toX - offset},${toY} ${toX},${toY}`;
-    let active = svgRef.current.querySelector('.active-wire');
-    if (!active) {
-      active = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      active.setAttribute('class', 'active-wire');
-      svgRef.current?.appendChild(active);
-    }
-    active.setAttribute('d', d);
-  }, [activeWire]);
-
-  // Listen for port drag events
-  useEffect(() => {
-    const onPortDragStart = (e: CustomEvent) => {
-      const fromEl = document.getElementById(e.detail.portId);
-      if (!fromEl) return;
-      const fromRect = fromEl.getBoundingClientRect();
-      setActiveWire({
-        fromX: fromRect.left + fromRect.width / 2,
-        fromY: fromRect.top + fromRect.height / 2,
-      });
-      // Clear existing active wire
-      const existing = svgRef.current?.querySelector('.active-wire');
-      if (existing) existing.remove();
-    };
-    const onPortDragMove = (e: MouseEvent) => {
-      if (!activeWire) return;
-      drawActiveWire(e.clientX, e.clientY);
-    };
-    const onPortDragEnd = () => {
-      if (!svgRef.current) return;
-      const active = svgRef.current.querySelector('.active-wire');
-      if (active) active.remove();
-      setActiveWire(null);
-    };
-
-    window.addEventListener('port-drag-start', onPortDragStart as EventListener);
-    window.addEventListener('mousemove', onPortDragMove);
-    window.addEventListener('pointerup', onPortDragEnd);
-
-    return () => {
-      window.removeEventListener('port-drag-start', onPortDragStart as EventListener);
-      window.removeEventListener('mousemove', onPortDragMove);
-      window.removeEventListener('pointerup', onPortDragEnd);
-    };
-  }, [activeWire, drawActiveWire]);
-
-  // Redraw after any layout change
-  useEffect(() => {
-    redraw();
-    let raf: number;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(redraw);
-    });
-    document.querySelectorAll('.node').forEach(el => observer.observe(el));
-    window.addEventListener('resize', redraw);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', redraw);
-      cancelAnimationFrame(raf);
-    };
-  }, [redraw]);
-
-  // Initial draw
-  useEffect(() => {
-    requestAnimationFrame(redraw);
-  }, [redraw]);
 
   return (
     <svg
       ref={svgRef}
-      className="svg-connections"
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 5, opacity: 1 }}
-    />
+      className="wire-svg"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 5, overflow: 'visible' }}
+    >
+      <defs>
+        {connections.map((conn, idx) => {
+          const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+          const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+          return (
+            <linearGradient key={`grad-${idx}`} id={`wire-grad-${idx}`} x1={pOut.x} y1={pOut.y} x2={pIn.x} y2={pIn.y} gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor={NODE_COLORS[conn.fromNode]} />
+              <stop offset="100%" stopColor={NODE_COLORS[conn.toNode]} />
+            </linearGradient>
+          );
+        })}
+        {isWiring && wiringStart && (
+          <linearGradient id="wire-grad-active" x1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).x} y1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).y} x2={mousePos.x} y2={mousePos.y} gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={wiringStart.isOutput ? NODE_COLORS[wiringStart.node] : '#ffffff'} />
+            <stop offset="100%" stopColor={wiringStart.isOutput ? '#ffffff' : NODE_COLORS[wiringStart.node]} />
+          </linearGradient>
+        )}
+      </defs>
+      {connections.map((conn, idx) => {
+        const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+        const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+        return (
+          <path key={idx} d={drawElasticWire(pOut, pIn)} className="wire-line" stroke={`url(#wire-grad-${idx})`} />
+        );
+      })}
+      {isWiring && wiringStart && (() => {
+        const pStart = getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput);
+        const pOut = wiringStart.isOutput ? pStart : mousePos;
+        const pIn = wiringStart.isOutput ? mousePos : pStart;
+        return (
+          <path d={drawElasticWire(pOut, pIn)} stroke="url(#wire-grad-active)" strokeWidth="3" strokeDasharray="6 4" fill="none" />
+        );
+      })()}
+    </svg>
   );
 };

@@ -808,8 +808,10 @@ body>.flex-1.flex.overflow-hidden.relative{min-height:0;min-width:0}
     .timeline-resolve .tl-clip.audio { background: #2a5b46; border: 1px solid #163226; }
     .timeline-resolve .tl-clip.text { background: #714631; border: 1px solid #4a2d1f; }
 </style>
-  <script type="module" crossorigin src="/main.js"></script>
-  <link rel="stylesheet" crossorigin href="/main.css">
+  <script type="module" crossorigin src="/vite/main.js"></script>
+  <link rel="modulepreload" crossorigin href="/vite/react-vendor.js">
+  <link rel="modulepreload" crossorigin href="/vite/three-vendor.js">
+  <link rel="stylesheet" crossorigin href="/vite/main.css">
 </head>
 <body class="flex flex-col h-screen overflow-hidden">
 
@@ -2541,6 +2543,14 @@ body>.flex-1.flex.overflow-hidden.relative{min-height:0;min-width:0}
                 document.getElementById('export-pct').textContent = Math.floor(Math.min(100, val));
             }, 100);
         }
+
+        // --- VIDEO LIBRARY INITIALIZATION ---
+        // Initialize video library after DOM is ready
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof VideoLibrary !== 'undefined') {
+                VideoLibrary.init();
+            }
+        });
     </script>
 
     <script>

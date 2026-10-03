@@ -1,6 +1,6 @@
 import React from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { Icon } from '@/components/Icon';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { Icon } from '@/components/Icon.tsx';
 
 /* ── Preview Panel ─────────────────────────────────────────────────────
    Center of Crimson workspace.

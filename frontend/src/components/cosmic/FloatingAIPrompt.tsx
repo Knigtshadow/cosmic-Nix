@@ -1,6 +1,6 @@
-import React from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { Icon } from '@/components/Icon';
+import React, { useState } from 'react';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { Icon } from '@/components/Icon.tsx';
 
 /* ── Floating AI Prompt Panel ────────────────────────────────────────
    The bottom-center glass panel in the Cosmic workspace.

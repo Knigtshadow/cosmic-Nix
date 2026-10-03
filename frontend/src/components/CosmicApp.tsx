@@ -1,188 +1,120 @@
-import React, { useMemo, useEffect, useState, useRef } from 'react';
-import { useAppStore } from '@/stores/appStore';
-import { useUndoRedoStore, useUndoRedoShortcuts } from '@/stores/undoStore';
-import { useEditorStore } from '@/stores/editor-store';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { TopBar } from '@/components/TopBar';
-import { CosmicWorkspace } from '@/components/cosmic/CosmicWorkspace';
-import { CrimsonWorkspace } from '@/components/crimson/CrimsonWorkspace';
-import AIPanel from './AIPanel';
-import ExportModal from './ExportModal';
-import StabilizePanel from './Stabilize';
-import { newProject, saveProject, saveProjectAs, loadFromFile, startAutoSave, stopAutoSave, hasUnsavedChanges, markDirty } from '@/engines/projectEngine';
-import { showToast } from '@/utils/toast';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { CosmicWorkspace } from '@/components/cosmic/CosmicWorkspace.tsx';
+import { CrimsonWorkspace } from '@/components/crimson/CrimsonWorkspace.tsx';
+import { RecoveryPrompt } from '@/components/RecoveryPrompt.tsx';
+import { loadFromBackend, getBackendProjectId } from '@/engines/projectEngine.ts';
+import { apiClient } from '@/api/api-client.ts';
 
-// ── Icon helper — lazy-load Lucide from window ──────────────────────
-const Icon = ({ name, size = 14, className = '' }: { name: string; size?: number; className?: string }) => {
-  const [Cmp, setCmp] = useState<React.ComponentType<{ size?: number; className?: string }> | null>(null);
-  useEffect(() => {
-    const lucide = (window as any)?.lucide;
-    if (lucide?.icons[name]) setCmp(() => lucide.icons[name]);
-  }, [name]);
-  return Cmp ? <Cmp size={size} className={className} /> : null;
-};
-
-/* ── Main App Shell — Cosmic Nix ──────────────────────────────────────
-   Renders the active workspace (Cosmic Node Graph / Crimson Panel Layout)
-   controlled by the TopBar workspace toggle.
-   Existing stores, engine, and floating panels are preserved.
+/* ── Phoenix Cosmic App ──────────────────────────────────────────────
+   Main application shell with Phoenix theme.
+   Cosmos workspace: 5 node types with property ports, gradient wires.
+   Crimson workspace: NLE panel-based layout with resize handles.
    ────────────────────────────────────────────────────────────────── */
+
 const CosmicApp: React.FC = () => {
-  const store = useAppStore();
-  const editorStore = useEditorStore();
-  const undoStore = useUndoRedoStore();
-  const { activeWorkspace } = useWorkspaceStore();
+  const { activeWorkspace, layersList, selectedLayerId } = useWorkspaceStore();
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [showRecovery, setShowRecovery] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const selectedLayer = layersList.find((l) => l.id === selectedLayerId) || layersList[0] || null;
 
-  useUndoRedoShortcuts();
-
+  // Check for recovery candidates on mount
   useEffect(() => {
-    startAutoSave(5 * 60 * 1000);
-    return () => stopAutoSave();
+    const checkRecovery = async () => {
+      try {
+        const result = await apiClient.getRecoveryCandidates();
+        if (result.candidates && result.candidates.length > 0) {
+          setShowRecovery(true);
+        }
+      } catch {
+        // Silently fail — recovery check is non-critical
+      }
+    };
+    checkRecovery();
   }, []);
 
-  const prevPlaying = useRef(store.playback.isPlaying);
+  // Poll dirty state every 5 seconds
   useEffect(() => {
-    if (prevPlaying.current !== store.playback.isPlaying) {
-      markDirty();
-      prevPlaying.current = store.playback.isPlaying;
-    }
-  }, [store.playback.isPlaying]);
-
-  const [unsaved, setUnsaved] = useState(hasUnsavedChanges());
-  useEffect(() => {
-    const check = () => setUnsaved(hasUnsavedChanges());
-    const interval = setInterval(check, 2000);
+    const pollDirty = async () => {
+      const backendId = getBackendProjectId();
+      if (!backendId) return;
+      try {
+        const result = await apiClient.getProjectDirty(backendId);
+        setIsDirty(result.dirty);
+      } catch {
+        // Ignore polling errors
+      }
+    };
+    const interval = setInterval(pollDirty, 5000);
+    pollDirty();
     return () => clearInterval(interval);
   }, []);
 
-  const [showAIPanel, setShowAIPanel] = useState(true);
-  const [showExportModal, setShowExportModal] = useState(false);
-  const [showStabilize, setShowStabilize] = useState(false);
+  const handleWorkspaceChange = (newTarget: 'cosmic' | 'crimson') => {
+    const state = useWorkspaceStore.getState();
+    if (newTarget === state.activeWorkspace || isTransitioning) return;
+    setIsTransitioning(true);
+    setTimeout(() => {
+      state.setActiveWorkspace(newTarget);
+      setTimeout(() => setIsTransitioning(false), 50);
+    }, 300);
+  };
 
-  const actions = useMemo(() => ({
-    setProject: store.setProject,
-    setComposition: store.setComposition,
-    addLayer: store.addLayer,
-    setCurrentTime: store.setCurrentTime,
-    togglePlay: store.togglePlay,
-    setTool: store.setTool,
-    togglePanel: store.togglePanel,
-    setSelectedLayer: store.setSelectedLayer,
-    setPreference: store.setPreference,
-    setZoomLevel: store.setZoomLevel,
-    toggleSnap: store.toggleSnap,
-    addTrack: store.addTrack,
-  }), [store]);
+  const handleRecover = useCallback(async (projectId: number) => {
+    await loadFromBackend(projectId);
+    setShowRecovery(false);
+  }, []);
 
   return (
-    <div className="flex flex-col h-screen bg-[var(--bg-base)] text-[var(--text-primary)] overflow-hidden">
-      <TopBar />
-      <div className="flex-1 flex overflow-hidden relative">
+    <div className={`relative w-full h-screen overflow-hidden flex flex-col bg-[#0d0f12] text-[#f1f5f9] transition-opacity duration-300 ${isTransitioning ? 'opacity-0 scale-[0.99]' : 'opacity-100 scale-100'}`}>
+      <header className="h-14 phoenix-panel rounded-none border-x-0 border-t-0 flex items-center justify-between px-6 z-50">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2.5 text-[#38bdf8] font-bold text-sm tracking-wide">
+            <span className="text-indigo-400">☄</span>
+            <span>CREATIVE STUDIO <span className="text-xs text-[#94a3b8] font-normal">PHOENIX v4.5</span></span>
+          </div>
+        </div>
+
+        <div className="flex bg-[#0d0f12] rounded-lg p-1 border border-[#242933]">
+          <button onClick={() => handleWorkspaceChange('cosmic')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${activeWorkspace === 'cosmic' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-[#94a3b8] hover:text-white'}`}>
+            <span>🌌</span> Cosmos
+          </button>
+          <button onClick={() => handleWorkspaceChange('crimson')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${activeWorkspace === 'crimson' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-[#94a3b8] hover:text-white'}`}>
+            <span>🎬</span> Crimson
+          </button>
+        </div>
+
+        <div className="flex items-center gap-4 text-xs">
+          {isDirty && (
+            <span className="flex items-center gap-1.5 text-amber-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+              Unsaved
+            </span>
+          )}
+          <span className="bg-[#15181e] px-3 py-1.5 rounded-md border border-[#242933] text-[#94a3b8] font-mono">
+            <span className="text-yellow-400 mr-1.5">⚡</span> Layer: <strong className="text-white">{selectedLayer?.name ?? 'None'}</strong>
+          </span>
+          <button className="bg-[#38bdf8] text-black font-semibold px-4 py-1.5 rounded-md hover:bg-sky-400 transition-colors shadow-lg">
+            <span className="mr-1.5">▶</span> Render Suite
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 flex flex-col relative overflow-hidden">
         {activeWorkspace === 'cosmic' ? (
           <CosmicWorkspace />
         ) : (
           <CrimsonWorkspace />
         )}
-        {showAIPanel && <AIPanel />}
-        {showExportModal && <ExportModal />}
-        {showStabilize && <StabilizePanel />}
       </div>
-    </div>
-  );
-};
 
-export default CosmicApp;
-
-// ── Main App Shell ──────────────────────────────────────────────────
-const CosmicApp: React.FC = () => {
-  const store = useAppStore();
-  const editorStore = useEditorStore();
-  const undoStore = useUndoRedoStore();
-
-  // Wire undo/redo keyboard shortcuts
-  useUndoRedoShortcuts();
-
-  // Start auto-save
-  useEffect(() => {
-    startAutoSave(5 * 60 * 1000);
-    return () => stopAutoSave();
-  }, []);
-
-  // Mark dirty on state changes (simple approach — hook into togglePlay as example)
-  const prevPlaying = useRef(store.playback.isPlaying);
-  useEffect(() => {
-    if (prevPlaying.current !== store.playback.isPlaying) {
-      markDirty();
-      prevPlaying.current = store.playback.isPlaying;
-    }
-  }, [store.playback.isPlaying]);
-
-  const actions = useMemo(() => ({
-    setProject: store.setProject,
-    setComposition: store.setComposition,
-    addLayer: store.addLayer,
-    setCurrentTime: store.setCurrentTime,
-    togglePlay: store.togglePlay,
-    setTool: store.setTool,
-    togglePanel: store.togglePanel,
-    setSelectedLayer: store.setSelectedLayer,
-    setPreference: store.setPreference,
-    setZoomLevel: store.setZoomLevel,
-    toggleSnap: store.toggleSnap,
-    addTrack: store.addTrack,
-  }), [store]);
-
-  // Auto-save reminder
-  const [unsaved, setUnsaved] = useState(hasUnsavedChanges());
-  useEffect(() => {
-    const check = () => setUnsaved(hasUnsavedChanges());
-    const interval = setInterval(check, 2000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Floating panel visibility (responsive session can reposition these)
-  const [showAIPanel, setShowAIPanel] = useState(true);
-  const [showExportModal, setShowExportModal] = useState(false);
-  const [showStabilize, setShowStabilize] = useState(false);
-
-  return (
-    <div className="flex flex-col h-screen bg-[#111111] text-[#ECECEC] overflow-hidden">
-      <Toolbar store={store} actions={actions} undoActions={undoStore} />
-      <div className="flex-1 flex overflow-hidden relative">
-        {/* Left: Project Panel */}
-        <aside className="w-[280px] glass-panel border-r border-[#282828] flex flex-col z-30 shrink-0 relative">
-          <div className="resize-handle-right absolute right-0 top-0 bottom-0 w-1.5 z-50 cursor-col-resize hover:bg-white/20 active:bg-white/30" />
-          <ProjectBin store={store} />
-        </aside>
-
-        {/* Center: Preview + Timeline */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Preview store={store} actions={actions} />
-          <div className="h-[200px] bg-[#050505] border-t border-[#282828] shrink-0">
-            <Timeline store={store} actions={actions} />
-          </div>
-        </div>
-
-        {/* Right: Inspector + Graph Editor tabs */}
-        <div className="w-[280px] bg-[#111111] border-l border-[#282828] flex flex-col z-30 shrink-0 relative">
-          <div className="resize-handle-left absolute left-0 top-0 bottom-0 w-1.5 z-50 cursor-col-resize hover:bg-white/20 active:bg-white/30" />
-          <div className="flex border-b border-[#252525] shrink-0">
-            {['Inspector', 'Graph Editor', '3D Viewport', 'Property Keys'].map((tab) => (
-              <button key={tab} onClick={() => {}}
-                className={`flex-1 text-[10px] py-1.5 border-b-2 transition ${tab === 'Inspector' ? 'text-white border-[#0A84FF] bg-[#0A84FF]/5' : 'text-[#777] border-transparent hover:text-white'}`}>
-                {tab}
-              </button>
-            ))}
-          </div>
-          <Inspector store={store} />
-        </div>
-
-        {/* Floating panels — responsive session owns positioning */}
-        {showAIPanel && <AIPanel />}
-        {showExportModal && <ExportModal />}
-        {showStabilize && <StabilizePanel />}
-        <TabSelector activeTab="scopes" onTabChange={() => {}} />
-      </div>
+      {showRecovery && (
+        <RecoveryPrompt
+          onRecover={handleRecover}
+          onDismiss={() => setShowRecovery(false)}
+        />
+      )}
     </div>
   );
 };

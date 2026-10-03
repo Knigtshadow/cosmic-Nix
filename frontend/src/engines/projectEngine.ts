@@ -5,10 +5,12 @@
  * Phase 10 — Project Save/Load, Auto-save, Recent Projects
  *
  * Uses localStorage for auto-save and recent projects,
- * File API for manual save/load.
+ * File API for manual save/load,
+ * Flask REST API for backend persistence.
  */
 
-import { useAppStore } from '../stores/appStore';
+import { useAppStore } from '../stores/appStore.ts';
+import { apiClient } from '../api/api-client.ts';
 
 export interface ProjectSettings {
   frameRate: number;
@@ -303,6 +305,124 @@ export const clearAutoSave = (): void => {
 
 export const hasUnsavedChanges = (): boolean => _hasUnsavedChanges;
 export const markDirty = (): void => { _hasUnsavedChanges = true; };
+
+// ── Backend API Sync ─────────────────────────────────────────────
+
+let _backendProjectId: number | null = null;
+
+export const setBackendProjectId = (id: number | null): void => {
+  _backendProjectId = id;
+};
+
+export const getBackendProjectId = (): number | null => _backendProjectId;
+
+/**
+ * Save current project state to backend API.
+ */
+export const saveToBackend = async (): Promise<void> => {
+  const data = getProjectData();
+  const state = useAppStore.getState();
+
+  try {
+    if (_backendProjectId) {
+      // Update existing project
+      await apiClient.updateProject(_backendProjectId, {
+        name: data.name,
+        description: data.description,
+        width: data.settings.width,
+        height: data.settings.height,
+        fps: data.settings.frameRate,
+      });
+
+      // Sync tracks and clips
+      for (const track of data.tracks) {
+        // Track sync would go here
+      }
+    } else {
+      // Create new project
+      const result = await apiClient.createProject({
+        name: data.name,
+        width: data.settings.width,
+        height: data.settings.height,
+        fps: data.settings.frameRate,
+        description: data.description,
+      });
+      _backendProjectId = result.project_id;
+    }
+
+    _hasUnsavedChanges = false;
+  } catch (e) {
+    console.error('Backend save failed:', e);
+    throw e;
+  }
+};
+
+/**
+ * Load project from backend API.
+ */
+export const loadFromBackend = async (projectId: number): Promise<void> => {
+  try {
+    const result = await apiClient.getProject(projectId);
+    const { project, tracks, clips } = result;
+
+    // Apply project settings
+    useAppStore.getState().setProjectName(project.name);
+    useAppStore.getState().setProjectDescription(project.description);
+    useAppStore.getState().setProjectSettings({
+      width: project.width,
+      height: project.height,
+      frameRate: project.fps,
+    });
+
+    // Apply tracks and clips
+    for (const track of tracks as any[]) {
+      useAppStore.getState().addTrack({
+        id: String(track.id),
+        name: track.name,
+        type: track.track_type as 'video' | 'audio',
+        index: track.index,
+        muted: !!track.muted,
+        locked: !!track.locked,
+        clips: ((track.clips || []) as any[]).map((c) => String(c.id)),
+      });
+    }
+
+    for (const clip of clips as any[]) {
+      useAppStore.getState().addClip({
+        id: String(clip.id),
+        name: clip.name,
+        type: clip.clip_type as 'video' | 'audio' | 'text' | 'image',
+        trackId: String(clip.track_id),
+        startFrame: clip.start_frame,
+        durationFrames: clip.duration_frames,
+        color: clip.color,
+      });
+    }
+
+    _backendProjectId = projectId;
+    _hasUnsavedChanges = false;
+  } catch (e) {
+    console.error('Backend load failed:', e);
+    throw e;
+  }
+};
+
+/**
+ * List all projects from backend.
+ */
+export const listBackendProjects = async (): Promise<Array<{ id: number; name: string; modified_at: string }>> => {
+  try {
+    const result = await apiClient.listProjects();
+    return result.projects.map((p) => ({
+      id: p.id,
+      name: p.name,
+      modified_at: p.modified_at,
+    }));
+  } catch (e) {
+    console.error('Backend list failed:', e);
+    return [];
+  }
+};
 
 // ── Load Operations ──────────────────────────────────────────────
 

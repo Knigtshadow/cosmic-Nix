@@ -1,4 +1,4 @@
-import { CompositorLayer, RenderOptions, NodeType } from '../types';
+import { CompositorLayer, RenderOptions, NodeType } from '../types.ts';
 
 export interface LayerRenderer {
   render(gl: WebGL2RenderingContext, layer: CompositorLayer, viewMatrix: Float32Array, shaderProg: { program: WebGLProgram; uniformLocations: Record<string, WebGLUniformLocation | null>; attribLocations: { a_position: number; a_texCoord: number } }, quadVAO: WebGLVertexArrayObject): void;

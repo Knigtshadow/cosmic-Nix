@@ -94,10 +94,15 @@ class CNixProject:
         return project
 
     def save(self, path: str) -> bool:
-        """Save project to .cnix file."""
+        """Save project to .cnix file using atomic write (write temp, then rename)."""
         try:
             data = self.to_dict()
-            Path(path).write_text(json.dumps(data, indent=2, default=str))
+            path_obj = Path(path)
+            path_obj.parent.mkdir(parents=True, exist_ok=True)
+            temp_path = path_obj.with_suffix('.tmp')
+            temp_path.write_text(json.dumps(data, indent=2, default=str), encoding='utf-8')
+            # Atomic rename on Windows works if target doesn't exist or is overwritten
+            temp_path.replace(path_obj)
             return True
         except Exception as e:
             print(f"[Project] Save failed: {e}")

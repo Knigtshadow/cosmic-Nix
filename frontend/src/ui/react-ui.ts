@@ -3,7 +3,7 @@
 // Can be incrementally adopted alongside current app.ts
 
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react';
-import { createIcon } from '../ui/shadcn-primitives';
+import { createIcon } from '../ui/shadcn-primitives.ts';
 
 // ── Icon component ──────────────────────────────────────────────
 function Icon({ name, size = 16, className = '', ...rest }) {

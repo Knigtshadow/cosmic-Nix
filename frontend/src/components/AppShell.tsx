@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { useAppStore } from '@/stores/appStore.ts';
-import Timeline from './Timeline';
+import Timeline from './Timeline.tsx';
 import './AppShell.css';
 
 const backendUrl = 'http://127.0.0.1:5000/';

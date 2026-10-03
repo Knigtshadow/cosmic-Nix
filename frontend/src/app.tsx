@@ -1,6 +1,6 @@
 import React from 'react';
-import { useAppStore } from './stores/appStore';
-import CosmicApp from './components/CosmicApp';
+import { useAppStore } from './stores/appStore.ts';
+import CosmicApp from './components/CosmicApp.tsx';
 
 // Wire in existing modules so they're compiled into the bundle
 import './ui/shadcn-primitives';
