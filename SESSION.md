@@ -20,12 +20,13 @@ All UI/UX and visual design work for Cosmic Nix:
 
 ## Current State
 
-- Branch is **1 commit ahead** of main line plus one WIP commit:
-  - `a3bfe99` feat(ui): replace frontend with Dark Phoenix motion suite redesign
-  - `9ce8e40` wip: preserve uncommitted design changes before worktree reorg
-- The WIP commit holds an edited `Cosmic Nix.html` (203 insertions, 75 deletions) that was
-  uncommitted before the reorg — preserved, not yet reviewed/merged.
-- Main line reference: `p00-baseline-reconstruction` @ `25a63f6` (Phoenix v4.5 design applied).
+- **Synced with main line** — 0 commits behind `p00-baseline-reconstruction` @ `25a63f6`.
+- Branch head: `ad5a065` (merge from main line).
+- **Resolved during sync:** a pre-reorg WIP edit to `Cosmic Nix.html` had reverted the libs
+  from vendored local files back to CDNs (`unpkg.com`, `cdn.tailwindcss.com`, `cdnjs`).
+  That was a regression against the offline rule — the merge resolved to main's
+  offline-vendored version. WIP commit (`9ce8e40`) is preserved in history if ever needed.
+- Working tree clean. Verified: **0 `http(s)://` references** in `Cosmic Nix.html`.
 
 ## Key Files
 
@@ -46,9 +47,9 @@ Verify: `grep -E 'https?://'` on the served HTML must be empty.
 
 ## Next Steps
 
-1. Review the WIP `Cosmic Nix.html` changes (commit `9ce8e40`) — decide merge or revert.
-2. Rebase/merge from main line to pick up 42 commits of drift.
-3. Continue panel porting to React (Phase 9 scaffold → one panel at a time).
+1. Continue panel porting to React (Phase 9 scaffold → one panel at a time).
+2. Visual QA on the Dark Phoenix Motion Suite design.
+3. Keep `Cosmic Nix.html` offline-clean — never reintroduce CDN references.
 
 ## Resume
 
