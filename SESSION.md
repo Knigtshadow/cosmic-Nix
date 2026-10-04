@@ -18,12 +18,12 @@ Bug fixing, validation, and regression work for Cosmic Nix:
 
 ## Current State
 
-- Branch carries a WIP commit created during the reorg:
-  - `38e6061` wip: preserve uncommitted design changes before worktree reorg
-  - Holds an edited `Cosmic Nix.html` (1184 insertions, 1535 deletions) that was
-    uncommitted before the reorg — preserved, not yet reviewed.
-- Branch base: `1f8159c` feat: add Systems 1-3 — project management, media import, timeline editor
-- **42 commits behind** the main line.
+- **Synced with main line** — 0 commits behind `p00-baseline-reconstruction` @ `25a63f6`.
+- Branch head: `b19df1e` (merge from main line).
+- **Resolved during sync:** a pre-reorg WIP edit to `Cosmic Nix.html` had reverted the libs
+  from vendored local files back to CDNs — a regression against the offline rule. The merge
+  resolved to main's offline-vendored version. WIP commit (`38e6061`) is preserved in history.
+- Working tree clean. Verified: **0 `http(s)://` references** in `Cosmic Nix.html`.
 
 ## Key Files
 
@@ -36,9 +36,9 @@ Bug fixing, validation, and regression work for Cosmic Nix:
 
 ## Next Steps
 
-1. Review the WIP `Cosmic Nix.html` change (commit `38e6061`) — merge or discard.
-2. Rebase/merge from main line to pick up 42 commits of drift.
-3. Re-run validation: 15/15 frontend + 9/9 backend tests.
+1. Re-run validation: 15/15 frontend + 9/9 backend tests.
+2. Triage open items in `BLOCKERS_AND_LIMITATIONS.md`.
+3. Keep the offline rule intact in any `Cosmic Nix.html` edits.
 
 ## Resume
 
