@@ -1,0 +1,6 @@
+{
+  "name": "Gaussian Blur",
+  "params": {
+    "blur_radius": 30
+  }
+}

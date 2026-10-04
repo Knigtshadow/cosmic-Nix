@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#111111]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Nix - AE Motion Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        /* CSS reset & base Cosmic Nix Design System */
+        body { 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden; 
+            background-color: #111111; 
+            color: #ECECEC; 
+            user-select: none;
+            background-image: radial-gradient(#2A2A2A 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            background-position: center;
+            transition: background-image 0.5s ease;
+        }
+        
+        body.crimson-active {
+            background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+
+        /* Reusable UI Components */
+        .btn {
+            background: #1C1C1C; border: 1px solid #2A2A2A; color: #BBB;
+            padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 500;
+            display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s;
+        }
+        .btn:hover { background: #252525; color: #FFF; border-color: #333; }
+        
+        .btn-primary { background: #EFEFEF; color: #000; border-color: #EFEFEF; font-weight: 600; }
+        .btn-primary:hover { background: #FFF; color: #000; box-shadow: 0 0 15px rgba(255,255,255,0.2); }
+
+        .btn-accent { background: #1E3A8A; color: #93C5FD; border-color: #1E40AF; font-weight: 600; }
+        .btn-accent:hover { background: #1D4ED8; color: #FFF; box-shadow: 0 0 15px rgba(59,130,246,0.3); }
+
+        .glass-panel {
+            background: #161616; border: 1px solid #282828; border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); overflow: hidden;
+        }
+
+        .pro-input {
+            background: #111; border: 1px solid #2A2A2A; border-radius: 8px;
+            color: #CCC; font-size: 11px; padding: 8px 12px; outline: none; transition: all 0.2s; w-full;
+        }
+        .pro-input:focus { border-color: #60A5FA; box-shadow: 0 0 0 1px #60A5FA; }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+        /* Node Graph System (Cosmic Workspace) */
+        .svg-connections { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; opacity: 1; transition: opacity 0.3s; }
+        .connection-path { fill: none; stroke: #555; stroke-width: 2px; transition: stroke 0.3s, stroke-width 0.3s; }
+        .connection-path.video-path { stroke: #60A5FA; stroke-dasharray: 4 4; animation: flow 1s linear infinite; }
+        .connection-path.audio-path { stroke: #4ADE80; }
+        .connection-path.data-path { stroke: #FACC15; }
+        @keyframes flow { to { stroke-dashoffset: -8; } }
+
+        .node {
+            position: absolute; display: flex; flex-direction: column; z-index: 10;
+            background: #161616; border: 1px solid #282828; border-radius: 16px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); transition: box-shadow 0.2s;
+        }
+        .node:hover { box-shadow: 0 15px 50px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.05); }
+        .node:active { cursor: grabbing; }
+        
+        .node-glow-top {
+            position: absolute; top: -1px; left: 10%; right: 10%; height: 2px;
+            filter: blur(2px); z-index: -1;
+        }
+        .glow-blue { background: linear-gradient(90deg, transparent, rgba(96,165,250,0.8), transparent); }
+        .glow-purple { background: linear-gradient(90deg, transparent, rgba(167,139,250,0.8), transparent); }
+        .glow-red { background: linear-gradient(90deg, transparent, rgba(248,113,113,0.8), transparent); }
+
+        .node-header {
+            padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            font-size: 11px; font-weight: 600; color: #DDD; cursor: grab; border-bottom: 1px solid #222;
+        }
+        .node-header:active { cursor: grabbing; }
+        
+        .node-dot { width: 6px; height: 6px; border-radius: 50%; background: #666; }
+        .dot-green { background: #4ADE80; box-shadow: 0 0 8px rgba(74,222,128,0.5); }
+        .dot-red { background: #F87171; box-shadow: 0 0 8px rgba(248,113,113,0.5); }
+        .dot-yellow { background: #FACC15; box-shadow: 0 0 8px rgba(250,204,21,0.5); }
+        .dot-blue { background: #60A5FA; box-shadow: 0 0 8px rgba(96,165,250,0.5); }
+        .dot-purple { background: #A78BFA; box-shadow: 0 0 8px rgba(167,139,250,0.5); }
+        .dot-white { background: #FFF; box-shadow: 0 0 8px rgba(255,255,255,0.5); }
+
+        .port { 
+            width: 12px; height: 12px; border-radius: 50%; position: absolute; 
+            z-index: 20; border: 2.5px solid #161616; cursor: crosshair; transition: transform 0.2s;
+        }
+        .port:hover { transform: scale(1.3); }
+        .port-in { left: -6px; transform: translateY(-50%); }
+        .port-in:hover { transform: translateY(-50%) scale(1.3); }
+        .port-out { right: -6px; transform: translateY(-50%); }
+        .port-out:hover { transform: translateY(-50%) scale(1.3); }
+
+        /* Workspace Grid (Crimson View) */
+        #crimson-workspace {
+            display: grid; grid-template-columns: 280px 1fr 320px; grid-template-rows: 1fr 280px;
+            gap: 12px; padding: 12px; height: calc(100vh - 64px); margin-top: 64px;
+            opacity: 0; pointer-events: none; position: absolute; inset: 0; transition: opacity 0.3s;
+        }
+        body.crimson-active #crimson-workspace { opacity: 1; pointer-events: auto; }
+        body.crimson-active #cosmic-workspace, body.crimson-active .svg-connections { opacity: 0; pointer-events: none; }
+
+        /* Timeline Styles */
+        .track-lane { height: 32px; border-bottom: 1px solid #222; position: relative; background: #111; display: flex; align-items: center; }
+        .track-lane:nth-child(even) { background: #141414; }
+        .tl-clip { 
+            position: absolute; height: 24px; border-radius: 6px; font-size: 10px; font-weight: 500; 
+            padding: 0 8px; display: flex; align-items: center; overflow: hidden; cursor: grab; 
+            border: 1px solid rgba(255,255,255,0.1); user-select: none; transition: filter 0.2s;
+        }
+        .tl-clip:hover { filter: brightness(1.2); }
+        .tl-clip.video { background: rgba(96, 165, 250, 0.2); border-color: rgba(96, 165, 250, 0.4); color: #93C5FD; }
+        .tl-clip.audio { background: rgba(74, 222, 128, 0.2); border-color: rgba(74, 222, 128, 0.4); color: #86EFAC; }
+        .tl-clip.fx { background: rgba(167, 139, 250, 0.2); border-color: rgba(167, 139, 250, 0.4); color: #C4B5FD; }
+        
+        .kf-diamond { width: 8px; height: 8px; border: 1px solid #888; transform: rotate(45deg); cursor: pointer; transition: all 0.2s; }
+        .kf-diamond.active { background: #60A5FA; border-color: #60A5FA; box-shadow: 0 0 6px rgba(96,165,250,0.6); }
+
+        /* Corner Stats */
+        .stats-overlay { position: fixed; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #555; z-index: 50; line-height: 1.6; pointer-events: none; }
+        .stats-left { bottom: 20px; left: 24px; }
+        .stats-right { bottom: 20px; right: 24px; text-align: right; }
+    </style>
+</head>
+
+<body>
+    <!-- Top Navigation Bar (Always Visible) -->
+    <div class="fixed top-0 left-0 right-0 h-16 flex items-center justify-between px-6 z-[100] pointer-events-none">
+        <div class="flex items-center gap-4 pointer-events-auto">
+            <!-- App Logo -->
+            <div class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" onclick="showToast('Cosmic Nix Core v2.0')">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 22H22L12 2Z" stroke="#FFF" stroke-width="2" stroke-linejoin="round"/>
+                    <circle cx="12" cy="14" r="3" fill="#60A5FA"/>
+                </svg>
+            </div>
+            
+            <div class="flex bg-[#161616] rounded-xl border border-[#282828] p-1 shadow-lg">
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">File</button>
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">Edit</button>
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">Composition</button>
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">AI</button>
+            </div>
+            
+            <!-- Collaborative Avatars -->
+            <div class="flex items-center bg-[#161616] rounded-full p-1 border border-[#282828] shadow-lg">
+                <img src="https://i.pravatar.cc/100?img=33" class="w-6 h-6 rounded-full border-2 border-[#161616] z-30" alt="Paul">
+                <img src="https://i.pravatar.cc/100?img=47" class="w-6 h-6 rounded-full -ml-2 border-2 border-[#161616] z-20" alt="Maria">
+                <img src="https://i.pravatar.cc/100?img=12" class="w-6 h-6 rounded-full -ml-2 border-2 border-[#161616] z-10" alt="Kate">
+                <span class="text-[9px] text-[#888] font-mono ml-2 mr-2">Sync: 12ms</span>
+            </div>
+        </div>
+        
+        <!-- Workspace Toggler -->
+        <div class="flex items-center gap-1 bg-[#161616] rounded-xl border border-[#282828] p-1 shadow-lg pointer-events-auto">
+            <button id="btn-ws-cosmic" class="px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2" onclick="switchWorkspace('cosmic')">
+                <div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Cosmic Nodes
+            </button>
+            <button id="btn-ws-crimson" class="px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2" onclick="switchWorkspace('crimson')">
+                <div class="w-2 h-2 rounded-full bg-[#444]"></div> Crimson Panels
+            </button>
+        </div>
+        
+        <div class="flex items-center gap-3 pointer-events-auto">
+            <div class="flex items-center bg-[#161616] rounded-xl border border-[#282828] overflow-hidden shadow-lg">
+                <button class="px-3 py-1.5 hover:bg-[#222] border-r border-[#282828] text-[#4ADE80] flex items-center gap-1 text-[11px] font-bold" onclick="showExport()"><i data-lucide="play-circle" class="w-4 h-4"></i> Render</button>
+                <button class="px-3 py-1.5 text-[11px] font-medium hover:bg-[#222] flex items-center gap-1.5 text-[#BBB]">1080p <i data-lucide="chevron-down" class="w-3 h-3"></i></button>
+            </div>
+            
+            <button class="btn btn-primary px-4 font-semibold shadow-lg" onclick="openGeminiStoryboardModal()"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Gemini Copilot</button>
+        </div>
+    </div>
+
+    <!-- Title Overlay (Cosmic Workspace Only) -->
+    <div id="cosmic-title-overlay" class="fixed top-20 left-1/2 -translate-x-1/2 text-[10px] font-mono tracking-widest text-[#555] uppercase z-0 pointer-events-none">
+        Comp 1: Deep Space Sequence • Node Graph Active
+    </div>
+
+    <svg id="connections-svg" class="svg-connections"></svg>
+
+    <div id="cosmic-workspace" class="absolute inset-0">
+        
+        <!-- 1. Media Node (Video) -->
+        <div class="node" id="node-media" style="left: 120px; top: 380px; width: 220px;">
+            <div class="node-glow-top glow-blue"></div>
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="video" class="w-3.5 h-3.5 text-blue-400"></i> Media Input</div><div class="node-dot dot-blue"></div></div>
+            <div class="p-3 pb-4">
+                <div class="flex flex-col items-end gap-[14px] mb-4 relative mt-2">
+                    <div class="flex items-center gap-2 text-[10px] text-[#888]">video out <div class="node-dot dot-blue"></div></div>
+                    <div id="port-out-media-v" class="port port-out dot-blue" style="top: 8px;"></div>
+                    
+                    <div class="flex items-center gap-2 text-[10px] text-[#888]">audio out <div class="node-dot dot-green"></div></div>
+                    <div id="port-out-media-a" class="port port-out dot-green" style="top: 32px;"></div>
+                </div>
+                <div class="relative bg-[#111] border border-[#2A2A2A] rounded-lg px-3 py-2 flex items-center justify-between cursor-pointer hover:border-[#444] transition-colors">
+                    <span class="text-[11px] text-[#CCC] font-mono truncate">1_DeepSpace_Main.mov</span>
+                    <i data-lucide="chevron-down" class="w-3 h-3 text-[#666]"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Transform Node -->
+        <div class="node" id="node-transform" style="left: 420px; top: 260px; width: 240px;">
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="move" class="w-3.5 h-3.5 text-white"></i> Transform</div></div>
+            <div class="px-1.5 pb-1.5">
+                <div class="bg-[#1C1C1C] border-y border-[#282828] px-3 py-2.5 flex items-center justify-between relative">
+                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div><span class="text-[10px] text-[#888]">in</span></div>
+                    <div class="flex items-center gap-2"><span class="text-[10px] text-[#888]">out</span><div class="node-dot dot-blue"></div></div>
+                    <div id="port-in-trans" class="port port-in dot-blue" style="top: 50%;"></div>
+                    <div id="port-out-trans" class="port port-out dot-blue" style="top: 50%;"></div>
+                </div>
+                <div class="p-3 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] text-[#888]">Scale</span>
+                        <div class="flex items-center gap-2">
+                            <input type="range" class="w-16 accent-blue-500" value="100">
+                            <span class="text-[10px] font-mono text-[#CCC] w-8">100%</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] text-[#888]">Position</span>
+                        <span class="text-[10px] font-mono text-[#CCC]">960, 540</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Lumetri FX Node -->
+        <div class="node" id="node-fx" style="left: 420px; top: 480px; width: 240px;">
+            <div class="node-glow-top glow-purple"></div>
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="palette" class="w-3.5 h-3.5 text-purple-400"></i> Lumetri Grade</div></div>
+            <div class="px-1.5 pb-1.5">
+                <div class="bg-[#1C1C1C] border-y border-[#282828] px-3 py-2.5 flex items-center justify-between relative">
+                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div></div>
+                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div></div>
+                    <div id="port-in-fx" class="port port-in dot-blue" style="top: 50%;"></div>
+                    <div id="port-out-fx" class="port port-out dot-blue" style="top: 50%;"></div>
+                </div>
+                <div class="p-3 space-y-3 text-[10px]">
+                    <div>
+                        <div class="flex justify-between text-[#888] mb-1"><span>Exposure</span><span class="text-purple-300">+1.2</span></div>
+                        <input type="range" class="w-full accent-purple-500" value="65">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[#888] mb-1"><span>Contrast</span><span class="text-purple-300">15.0</span></div>
+                        <input type="range" class="w-full accent-purple-500" value="65">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Composition Merger (Main Output) -->
+        <div class="node" id="node-comp" style="left: 780px; top: 340px; width: 240px;">
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="layers" class="w-3.5 h-3.5 text-white"></i> Main Comp</div></div>
+            <div class="p-3">
+                <div class="flex justify-between items-start mb-4 relative mt-2">
+                    <div class="flex flex-col gap-[14px]">
+                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-blue"></div> video 1</div>
+                        <div id="port-in-comp-v1" class="port port-in dot-blue" style="top: 8px;"></div>
+                        
+                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-blue"></div> video 2</div>
+                        <div id="port-in-comp-v2" class="port port-in dot-blue" style="top: 32px;"></div>
+                        
+                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-green"></div> audio mix</div>
+                        <div id="port-in-comp-a" class="port port-in dot-green" style="top: 56px;"></div>
+                    </div>
+                    <div class="flex items-center gap-2 text-[10px] text-[#888]">render <div class="node-dot dot-white"></div></div>
+                    <div id="port-out-comp" class="port port-out dot-white" style="top: 32px;"></div>
+                </div>
+                <div class="bg-[#111] border border-[#2A2A2A] rounded-lg p-2 text-center text-[10px] text-[#666] font-mono">1920x1080 • 24fps • 8bpc</div>
+            </div>
+        </div>
+
+        <!-- 5. Preview Monitor Node -->
+        <div class="node" id="node-preview" style="left: 1140px; top: 220px; width: 340px;">
+            <div class="node-glow-top glow-white"></div>
+            <div class="node-header border-b border-[#222]">
+                <div class="flex items-center gap-2"><i data-lucide="monitor-play" class="w-4 h-4 text-white"></i> Output Preview</div>
+                <div class="flex gap-2"><i data-lucide="maximize-2" class="w-3 h-3 text-[#666] hover:text-white cursor-pointer"></i></div>
+            </div>
+            
+            <div class="p-3">
+                <div class="flex items-center gap-2 text-[10px] text-[#888] mb-3 relative ml-2">
+                    <div class="node-dot dot-white"></div> stream
+                    <div id="port-in-preview" class="port port-in dot-white" style="top: 50%;"></div>
+                </div>
+                
+                <div class="bg-[#000] rounded-xl overflow-hidden aspect-video relative mb-1 border border-[#222] shadow-[0_0_30px_rgba(255,255,255,0.05)]">
+                    <img id="main-preview-img" src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80" alt="Preview Image">
+                    
+                    <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/90 to-transparent">
+                        <div class="text-xl font-bold text-white tracking-widest drop-shadow-md">DEEP SPACE SUITE</div>
+                        <div class="text-[10px] font-mono text-blue-300 mt-1" id="preview-subtitle">AI Generation Complete</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Attached playback toolbar -->
+            <div class="border-t border-[#222] p-2 bg-[#141414] rounded-b-2xl flex justify-between items-center">
+                <span class="font-mono text-[9px] text-[#666]">Fit 100%</span>
+                <div class="flex gap-4">
+                    <i data-lucide="skip-back" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                    <i data-lucide="play" class="w-4 h-4 text-white hover:text-blue-400 cursor-pointer fill-current"></i>
+                    <i data-lucide="skip-forward" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                </div>
+                <span class="font-mono text-[10px] text-blue-400">00:00:14:12</span>
+            </div>
+        </div>
+
+        <!-- Floating AI Prompt Panel -->
+        <div class="fixed bottom-10 left-1/2 -translate-x-1/2 glass-panel p-4 shadow-2xl z-50 w-[480px]">
+            <div class="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-[#60A5FA]/50 to-transparent"></div>
+            <div class="flex justify-between items-center mb-2">
+                <div class="text-[9px] font-bold tracking-wider text-blue-400 uppercase flex items-center gap-1"><i data-lucide="sparkles" class="w-3 h-3"></i> Gemini Flash Editor</div>
+                <div class="text-[9px] text-[#666] font-mono">Model: gemini-3.1-flash</div>
+            </div>
+            <div class="flex gap-2">
+                <input type="text" id="quick-ai-prompt" class="pro-input flex-1" placeholder="Describe a change (e.g., 'Make the nebula more purple')">
+                <button class="btn btn-primary" onclick="triggerAIGen()"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Gen</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="crimson-workspace">
+        
+        <!-- Left: Project Bin -->
+        <div class="glass-panel flex flex-col">
+            <div class="h-10 border-b border-[#222] flex items-center px-4 justify-between bg-[#141414]">
+                <span class="text-[11px] font-bold text-white flex items-center gap-2"><i data-lucide="folder" class="w-3.5 h-3.5 text-[#888]"></i> Project</span>
+                <i data-lucide="search" class="w-3.5 h-3.5 text-[#666] hover:text-white cursor-pointer"></i>
+            </div>
+            <div class="p-3 flex-1 overflow-y-auto space-y-2">
+                <div class="flex items-center gap-2 p-2 bg-[#1C1C1C] rounded border border-[#2A2A2A] hover:border-[#444] cursor-pointer" onclick="showToast('Selected Sequence')">
+                    <i data-lucide="film" class="w-4 h-4 text-purple-400"></i>
+                    <div><div class="text-[11px] text-white">Deep_Space_Sequence</div><div class="text-[9px] text-[#666]">Composition</div></div>
+                </div>
+                <div class="flex items-center gap-2 p-2 hover:bg-[#1C1C1C] rounded cursor-pointer">
+                    <i data-lucide="video" class="w-4 h-4 text-blue-400"></i>
+                    <div><div class="text-[11px] text-[#CCC]">1_DeepSpace_Main.mov</div><div class="text-[9px] text-[#666]">1920x1080 • H.264</div></div>
+                </div>
+                <div class="flex items-center gap-2 p-2 hover:bg-[#1C1C1C] rounded cursor-pointer">
+                    <i data-lucide="mic" class="w-4 h-4 text-green-400"></i>
+                    <div><div class="text-[11px] text-[#CCC]">AI_Voiceover.wav</div><div class="text-[9px] text-[#666]">48kHz • Stereo</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center: Preview Monitor (Mirrored from Cosmic) -->
+        <div class="glass-panel flex flex-col relative overflow-hidden">
+            <div class="h-10 border-b border-[#222] flex items-center px-4 justify-between bg-[#141414] z-10">
+                <span class="text-[11px] font-bold text-white flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5 text-[#888]"></i> Composition</span>
+                <div class="flex gap-3 text-[10px] text-[#666] font-mono">
+                    <span>100%</span> <span>Full</span> <span>Active Camera</span>
+                </div>
+            </div>
+            <div class="flex-1 bg-black relative flex items-center justify-center border-b border-[#222]">
+                <img src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80">
+                <div class="absolute bottom-10 text-2xl font-bold text-white tracking-widest drop-shadow-md">DEEP SPACE SUITE</div>
+            </div>
+            <div class="h-12 bg-[#141414] flex items-center justify-between px-4">
+                <span class="font-mono text-[11px] text-blue-400">00:00:14:12</span>
+                <div class="flex gap-5">
+                    <i data-lucide="skip-back" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                    <i data-lucide="play" class="w-4 h-4 text-white hover:text-blue-400 cursor-pointer fill-current"></i>
+                    <i data-lucide="skip-forward" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                </div>
+                <div class="flex gap-2">
+                    <i data-lucide="camera" class="w-4 h-4 text-[#666] hover:text-white cursor-pointer"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Inspector / Gemini AI -->
+        <div class="glass-panel flex flex-col">
+            <div class="flex h-10 border-b border-[#222] bg-[#141414]">
+                <button class="flex-1 text-[11px] font-bold text-white border-b-2 border-blue-500 bg-[#1C1C1C]">Effect Controls</button>
+                <button class="flex-1 text-[11px] font-medium text-[#888] hover:text-white" onclick="openGeminiTTSModal()">AI Studio</button>
+            </div>
+            <div class="p-4 flex-1 overflow-y-auto space-y-6">
+                <!-- Transform Group -->
+                <div>
+                    <div class="text-[10px] font-bold text-[#888] uppercase tracking-widest mb-3 flex justify-between">Transform <i data-lucide="rotate-ccw" class="w-3 h-3"></i></div>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active"></div><span class="text-[11px] text-[#CCC] w-16">Position</span>
+                            <input type="text" class="pro-input text-center flex-1" value="960.0, 540.0">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Scale</span>
+                            <input type="range" class="flex-1 accent-blue-500" value="100">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="h-px w-full bg-[#222]"></div>
+
+                <!-- Lumetri Group -->
+                <div>
+                    <div class="text-[10px] font-bold text-purple-400 uppercase tracking-widest mb-3 flex justify-between">Lumetri Grade <i data-lucide="eye" class="w-3 h-3 text-white"></i></div>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Exposure</span>
+                            <input type="range" class="flex-1 accent-purple-500" value="65">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Contrast</span>
+                            <input type="range" class="flex-1 accent-purple-500" value="75">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom: Professional Timeline (col-span-3) -->
+        <div class="glass-panel col-span-3 flex flex-col">
+            <div class="h-8 bg-[#141414] border-b border-[#222] flex items-center px-4 justify-between">
+                <span class="text-[10px] font-bold text-white tracking-widest uppercase">Deep_Space_Sequence • Timeline</span>
+                <div class="flex gap-2">
+                    <button class="btn py-1 px-2 text-[10px]" onclick="openGeminiStoryboardModal()"><i data-lucide="wand-2" class="w-3 h-3"></i> AI Storyboard</button>
+                    <button class="btn py-1 px-2 text-[10px]"><i data-lucide="plus" class="w-3 h-3"></i> Add Layer</button>
+                </div>
+            </div>
+            <div class="flex-1 flex overflow-hidden">
+                <!-- Layer Headers -->
+                <div class="w-64 bg-[#111] border-r border-[#222] flex flex-col shrink-0">
+                    <div class="h-6 bg-[#161616] border-b border-[#222] flex items-center px-2 text-[9px] text-[#666] justify-between"><span>Layer Name</span><span>👁 🔒</span></div>
+                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-purple-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-purple-500"></div> 3. Lumetri Grade</span><span class="text-[10px]">👁</span></div>
+                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-blue-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500"></div> 2. 1_DeepSpace_Main</span><span class="text-[10px]">👁</span></div>
+                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-green-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500"></div> 1. AI_Voiceover.wav</span><span class="text-[10px]">👁</span></div>
+                </div>
+                <!-- Timeline Tracks -->
+                <div class="flex-1 overflow-x-auto relative bg-[#0A0A0A] cursor-ew-resize">
+                    <div class="h-6 border-b border-[#222] bg-[#161616] relative overflow-hidden" id="time-ruler">
+                        <span class="absolute top-1 left-[10px] text-[9px] font-mono text-[#666]">00:00s</span>
+                        <span class="absolute top-1 left-[160px] text-[9px] font-mono text-[#666]">05:00s</span>
+                        <span class="absolute top-1 left-[310px] text-[9px] font-mono text-[#666]">10:00s</span>
+                        <span class="absolute top-1 left-[460px] text-[9px] font-mono text-[#666]">15:00s</span>
+                    </div>
+                    <div class="relative w-[2000px] mt-1" id="timeline-lanes">
+                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip fx" style="left: 10px; width: 450px;">Lumetri Grade Adjustment</div></div>
+                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip video" style="left: 10px; width: 600px;">1_DeepSpace_Main.mov</div></div>
+                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip audio" style="left: 50px; width: 300px;">AI_Voiceover.wav</div></div>
+                        
+                        <!-- Playhead -->
+                        <div class="absolute top-0 bottom-0 w-[1px] bg-blue-500 z-20 pointer-events-none" style="left: 430px;">
+                            <div class="absolute -top-6 -left-1.5 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-transparent border-t-blue-500"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Voiceover (TTS) Modal -->
+    <div id="modal-tts" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
+        <div class="w-[500px] glass-panel p-6 space-y-4 border-t border-t-green-500/30">
+            <div class="flex justify-between items-center border-b border-[#222] pb-3">
+                <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="mic" class="w-4 h-4 text-green-400"></i> Gemini AI Voiceover (TTS)</h2>
+                <i data-lucide="x" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer" onclick="closeModal('modal-tts')"></i>
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Voiceover Script</label>
+                <textarea id="tts-prompt" class="pro-input w-full h-24 resize-none" placeholder="Say in a deep cinematic voice: Welcome to the edge of the universe..."></textarea>
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Voice Actor Model</label>
+                <select id="tts-voice" class="pro-input w-full">
+                    <option value="Charon">Charon (Informative, Deep)</option>
+                    <option value="Kore">Kore (Firm)</option>
+                    <option value="Zephyr">Zephyr (Bright)</option>
+                </select>
+            </div>
+            <div class="h-16 bg-[#000] border border-[#222] rounded-lg flex items-center justify-center text-[10px] text-[#666]" id="tts-output">
+                Audio preview will appear here
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button class="btn" onclick="closeModal('modal-tts')">Cancel</button>
+                <button class="btn btn-primary bg-green-500 border-green-500 hover:bg-green-400 text-black" onclick="generateTTS()"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Synthesize Audio</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Storyboard Modal -->
+    <div id="modal-storyboard" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
+        <div class="w-[600px] glass-panel p-6 space-y-4 border-t border-t-orange-500/30">
+            <div class="flex justify-between items-center border-b border-[#222] pb-3">
+                <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="layout-grid" class="w-4 h-4 text-orange-400"></i> AI Storyboard Generation</h2>
+                <i data-lucide="x" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer" onclick="closeModal('modal-storyboard')"></i>
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Concept</label>
+                <input type="text" id="story-prompt" class="pro-input w-full" value="A cinematic journey through a purple nebula into a black hole">
+            </div>
+            <div class="h-[200px] bg-[#111] border border-[#222] rounded-lg p-3 grid grid-cols-3 gap-3 overflow-y-auto" id="story-output">
+                <div class="col-span-3 flex items-center justify-center text-[10px] text-[#666]">Click generate to create sequence shots</div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button class="btn" onclick="closeModal('modal-storyboard')">Cancel</button>
+                <button class="btn btn-primary bg-orange-500 border-orange-500 hover:bg-orange-400 text-black" onclick="generateStoryboard()"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Generate Sequence</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="modal-export" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
+        <div class="w-[400px] glass-panel p-6 space-y-4">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="download" class="w-4 h-4 text-blue-400"></i> Render Queue Output</h2>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Format</label>
+                <select class="pro-input w-full"><option>H.264 High Quality (MP4)</option><option>Apple ProRes 422</option></select>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button class="btn" onclick="closeModal('modal-export')">Cancel</button>
+                <button class="btn btn-primary" onclick="closeModal('modal-export'); showToast('Render started in background...')">Render</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-6 right-6 flex flex-col gap-2 z-[9999] pointer-events-none"></div>
+    
+    <!-- Stats Overlay -->
+    <div class="stats-overlay stats-left">T: 0.00s<br>I: 0<br>N: 14 (14)<br>S: 60 24</div>
+    <div class="stats-overlay stats-right">CPU: 12%<br>RAM: 4.2GB<br>GPU: Active<br>Sync: OK</div>
+
+    <script>
+        lucide.createIcons();
+
+        // 1. Workspace Toggling Logic
+        const btnCosmic = document.getElementById('btn-ws-cosmic');
+        const btnCrimson = document.getElementById('btn-ws-crimson');
+        
+        function switchWorkspace(mode) {
+            if (mode === 'cosmic') {
+                document.body.classList.remove('crimson-active');
+                btnCosmic.className = 'px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2';
+                btnCosmic.innerHTML = '<div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Cosmic Nodes';
+                btnCrimson.className = 'px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent';
+                btnCrimson.innerHTML = '<div class="w-2 h-2 rounded-full bg-[#444]"></div> Crimson Panels';
+                setTimeout(drawConnections, 100); // Redraw after transition
+            } else {
+                document.body.classList.add('crimson-active');
+                btnCrimson.className = 'px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2';
+                btnCrimson.innerHTML = '<div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Crimson Panels';
+                btnCosmic.className = 'px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent';
+                btnCosmic.innerHTML = '<div class="w-2 h-2 rounded-full bg-[#444]"></div> Cosmic Nodes';
+            }
+        }
+
+        // 2. Node Connections Logic (Cosmic Workspace)
+        const connections = [
+            { from: 'port-out-media-v', to: 'port-in-trans', type: 'video-path' },
+            { from: 'port-out-trans', to: 'port-in-fx', type: 'video-path' },
+            { from: 'port-out-fx', to: 'port-in-comp-v1', type: 'video-path' },
+            { from: 'port-out-media-a', to: 'port-in-comp-a', type: 'audio-path' },
+            { from: 'port-out-comp', to: 'port-in-preview', type: 'data-path' }
+        ];
+
+        function drawConnections() {
+            if(document.body.classList.contains('crimson-active')) return;
+            
+            const svg = document.getElementById('connections-svg');
+            svg.innerHTML = ''; 
+
+            connections.forEach(conn => {
+                const fromEl = document.getElementById(conn.from);
+                const toEl = document.getElementById(conn.to);
+                if (!fromEl || !toEl) return;
+
+                const fromRect = fromEl.getBoundingClientRect();
+                const toRect = toEl.getBoundingClientRect();
+
+                const startX = fromRect.left + fromRect.width / 2;
+                const startY = fromRect.top + fromRect.height / 2;
+                const endX = toRect.left + toRect.width / 2;
+                const endY = toRect.top + toRect.height / 2;
+
+                const dx = Math.abs(endX - startX);
+                const offset = Math.max(dx * 0.5, 40);
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', `M ${startX},${startY} C ${startX + offset},${startY} ${endX - offset},${endY} ${endX},${endY}`);
+                path.setAttribute('class', `connection-path ${conn.type}`);
+                
+                svg.appendChild(path);
+            });
+        }
+        window.addEventListener('load', drawConnections);
+        window.addEventListener('resize', drawConnections);
+
+        // Node Dragging
+        document.querySelectorAll('.node').forEach(node => {
+            const header = node.querySelector('.node-header');
+            if (!header) return;
+
+            let isDragging = false, startX, startY, initialLeft, initialTop;
+
+            header.addEventListener('pointerdown', (e) => {
+                if(e.target.closest('i, button, .port')) return;
+                isDragging = true;
+                startX = e.clientX; startY = e.clientY;
+                initialLeft = node.offsetLeft; initialTop = node.offsetTop;
+                header.setPointerCapture(e.pointerId);
+                document.querySelectorAll('.node').forEach(n => n.style.zIndex = 10);
+                node.style.zIndex = 20;
+            });
+
+            header.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                node.style.left = `${initialLeft + (e.clientX - startX)}px`;
+                node.style.top = `${initialTop + (e.clientY - startY)}px`;
+                drawConnections();
+            });
+
+            const stopDrag = (e) => { if (isDragging) { isDragging = false; header.releasePointerCapture(e.pointerId); } };
+            header.addEventListener('pointerup', stopDrag);
+            header.addEventListener('pointercancel', stopDrag);
+        });
+
+        // 3. UI Utility Functions
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'bg-[#1C1C1C] border border-[#2A2A2A] text-white px-4 py-2.5 rounded-lg shadow-2xl text-[11px] font-medium transform transition-all translate-y-4 opacity-0 flex items-center gap-2';
+            toast.innerHTML = `<div class="w-1.5 h-1.5 rounded-full bg-blue-400"></div> ${msg}`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
+            setTimeout(() => { toast.classList.add('opacity-0'); setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('flex'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+        function openGeminiTTSModal() { openModal('modal-tts'); }
+        function openGeminiStoryboardModal() { openModal('modal-storyboard'); }
+        function showExport() { openModal('modal-export'); }
+
+        // 4. Gemini AI Integrations
+        
+        function triggerAIGen() {
+            const val = document.getElementById('quick-ai-prompt').value;
+            if(!val) return;
+            document.getElementById('quick-ai-prompt').value = '';
+            showToast("Generating image variations via Gemini 3.1 Flash...");
+            document.getElementById('preview-subtitle').textContent = "Processing AI Request...";
+            
+            setTimeout(() => {
+                document.getElementById('main-preview-img').src = "https://images.unsplash.com/photo-1543722530-d2c3201371e7?q=80&w=1000&auto=format&fit=crop";
+                document.getElementById('preview-subtitle').textContent = "AI Generation Applied";
+                showToast("Image generation complete.");
+            }, 1500);
+        }
+
+        async function generateStoryboard() {
+            const theme = document.getElementById('story-prompt').value;
+            const output = document.getElementById('story-output');
+            output.innerHTML = `<div class="col-span-3 flex flex-col items-center justify-center text-orange-400 py-6"><div class="w-5 h-5 border-2 border-orange-500 border-t-transparent rounded-full animate-spin mb-2"></div>Generating structured storyboard...</div>`;
+
+            try {
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{ role: 'user', parts: [{ text: `Create 3 short visual storyboard shots for a video editor about: "${theme}". Return a JSON array of objects with keys: shot (int), angle (string), desc (string).` }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "ARRAY",
+                            items: {
+                                type: "OBJECT",
+                                properties: { "shot": { "type": "INTEGER" }, "angle": { "type": "STRING" }, "desc": { "type": "STRING" } },
+                                "propertyOrdering": ["shot", "angle", "desc"]
+                            }
+                        }
+                    }
+                };
+
+                const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if(jsonText) {
+                    const shots = JSON.parse(jsonText);
+                    output.innerHTML = '';
+                    shots.forEach(s => {
+                        output.innerHTML += `<div class="bg-[#1C1C1C] border border-[#2A2A2A] rounded-lg p-2 flex flex-col gap-1"><div class="text-[9px] font-bold text-orange-400 flex justify-between">Shot ${s.shot} <span class="text-[#666] font-mono">${s.angle}</span></div><div class="text-[9px] text-[#CCC] line-clamp-4 leading-relaxed">${s.desc}</div></div>`;
+                    });
+                    showToast("Storyboard generated successfully.");
+                }
+            } catch(e) {
+                output.innerHTML = `<div class="col-span-3 text-center text-red-400 text-xs py-4">API Error.</div>`;
+            }
+        }
+
+        // TTS Helpers
+        function base64ToArrayBuffer(b64) {
+            const str = atob(b64); const bytes = new Uint8Array(str.length);
+            for(let i=0; i<str.length; i++) bytes[i] = str.charCodeAt(i);
+            return bytes.buffer;
+        }
+        function writeStr(v, o, s) { for(let i=0; i<s.length; i++) v.setUint8(o+i, s.charCodeAt(i)); }
+        function pcmToWav(pcm16, sr=24000) {
+            const buffer = new ArrayBuffer(44 + pcm16.byteLength); const view = new DataView(buffer);
+            writeStr(view,0,'RIFF'); view.setUint32(4, 36+pcm16.byteLength, true); writeStr(view,8,'WAVE');
+            writeStr(view,12,'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+            view.setUint32(24, sr, true); view.setUint32(28, sr*2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+            writeStr(view,36,'data'); view.setUint32(40, pcm16.byteLength, true);
+            let off=44; for(let i=0; i<pcm16.length; i++) { view.setInt16(off, pcm16[i], true); off+=2; }
+            return new Blob([view], {type:'audio/wav'});
+        }
+
+        async function generateTTS() {
+            const text = document.getElementById('tts-prompt').value;
+            const voice = document.getElementById('tts-voice').value;
+            const output = document.getElementById('tts-output');
+            
+            if(!text) return;
+            output.innerHTML = `<div class="flex items-center gap-2"><div class="w-3 h-3 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div><span class="text-green-400">Synthesizing...</span></div>`;
+
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: text }] }],
+                    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
+                const apiKey = "";
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const result = await response.json();
+                
+                const b64 = result?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                if(b64) {
+                    const wav = pcmToWav(new Int16Array(base64ToArrayBuffer(b64)));
+                    const url = URL.createObjectURL(wav);
+                    output.innerHTML = `<audio controls src="${url}" class="h-8 w-full max-w-[200px] outline-none"></audio><button class="btn btn-primary px-2 py-1 text-[9px] h-8 ml-2" onclick="showToast('Added to timeline'); closeModal('modal-tts')">Add</button>`;
+                    showToast("Audio generated.");
+                } else throw new Error("No data");
+            } catch(e) {
+                output.innerHTML = `<span class="text-red-400">Error generating audio.</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
