@@ -13,11 +13,16 @@ ROOT = Path(__file__).parent  # D:/AI projects/Applications/Cosmic_Nix
 SOURCE = ROOT / "Cosmic Nix.html"
 
 # Every location the app serves the design from:
-#   /                 -> backend/static/index.html
-#   /vite/index.html  -> backend/static/vite/index.html
+#   /design  -> backend/static/Cosmic-nix-update1-12.html  (server.py hardcodes this)
+#
+# NOTE: backend/static/vite/index.html is deliberately NOT a target. It is the
+# Vite BUILD ARTIFACT - the compiled React app served at `/`. Copying the static
+# design over it replaces the working application with the mock. Design changes
+# reach `/` only by rebuilding the React app (`npx vite build`), never by syncing
+# design HTML onto the artifact.
 TARGETS = [
     ROOT / "backend" / "static" / "index.html",
-    ROOT / "backend" / "static" / "vite" / "index.html",
+    ROOT / "backend" / "static" / "Cosmic-nix-update1-12.html",
 ]
 
 
