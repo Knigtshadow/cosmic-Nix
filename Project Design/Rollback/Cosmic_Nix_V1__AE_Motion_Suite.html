@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#111111]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Nix - AE Motion Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        /* CSS reset & base Cosmic Nix Design System */
+        body { 
+            font-family: 'Inter', sans-serif; 
+            overflow: hidden; 
+            background-color: #000000;
+            color: #ECECEC; 
+            user-select: none;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+            background-size: 24px 24px;
+            background-position: center;
+            transition: background-image 0.5s ease;
+        }
+        
+        body.crimson-active {
+            background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+
+        /* Reusable UI Components */
+        .btn {
+            background: #1C1C1C; border: 1px solid #2A2A2A; color: #BBB;
+            padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 500;
+            display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s;
+        }
+        .btn:hover { background: #252525; color: #FFF; border-color: #333; }
+        
+        .btn-primary { background: #EFEFEF; color: #000; border-color: #EFEFEF; font-weight: 600; }
+        .btn-primary:hover { background: #FFF; color: #000; box-shadow: 0 0 15px rgba(255,255,255,0.2); }
+
+        .btn-accent { background: #1E3A8A; color: #93C5FD; border-color: #1E40AF; font-weight: 600; }
+        .btn-accent:hover { background: #1D4ED8; color: #FFF; box-shadow: 0 0 15px rgba(59,130,246,0.3); }
+
+        .glass-panel {
+            background: #161616; border: 1px solid #282828; border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); overflow: hidden;
+        }
+
+        .pro-input {
+            background: #111; border: 1px solid #2A2A2A; border-radius: 8px;
+            color: #CCC; font-size: 11px; padding: 8px 12px; outline: none; transition: all 0.2s; w-full;
+        }
+        .pro-input:focus { border-color: #60A5FA; box-shadow: 0 0 0 1px #60A5FA; }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+        /* Node Graph System (Cosmic Workspace) */
+        .svg-connections { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; opacity: 1; transition: opacity 0.3s; }
+        .connection-path { fill: none; stroke: #555; stroke-width: 2px; transition: stroke 0.3s, stroke-width 0.3s; }
+        .connection-path.video-path { stroke: #60A5FA; stroke-dasharray: 4 4; animation: flow 1s linear infinite; }
+        .connection-path.audio-path { stroke: #4ADE80; }
+        .connection-path.data-path { stroke: #FACC15; }
+        @keyframes flow { to { stroke-dashoffset: -8; } }
+
+        .node {
+            position: absolute; display: flex; flex-direction: column; z-index: 10;
+            background: #161616; border: 1px solid #282828; border-radius: 16px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); transition: box-shadow 0.2s;
+        }
+        .node:hover { box-shadow: 0 15px 50px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.05); }
+        .node:active { cursor: grabbing; }
+        
+        .node-glow-top {
+            position: absolute; top: -1px; left: 10%; right: 10%; height: 2px;
+            filter: blur(2px); z-index: -1;
+        }
+        .glow-blue { background: linear-gradient(90deg, transparent, rgba(96,165,250,0.8), transparent); }
+        .glow-purple { background: linear-gradient(90deg, transparent, rgba(167,139,250,0.8), transparent); }
+        .glow-red { background: linear-gradient(90deg, transparent, rgba(248,113,113,0.8), transparent); }
+
+        .node-header {
+            padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            font-size: 11px; font-weight: 600; color: #DDD; cursor: grab; border-bottom: 1px solid #222;
+        }
+        .node-header:active { cursor: grabbing; }
+        
+        .node-dot { width: 6px; height: 6px; border-radius: 50%; background: #666; }
+        .dot-green { background: #4ADE80; box-shadow: 0 0 8px rgba(74,222,128,0.5); }
+        .dot-red { background: #F87171; box-shadow: 0 0 8px rgba(248,113,113,0.5); }
+        .dot-yellow { background: #FACC15; box-shadow: 0 0 8px rgba(250,204,21,0.5); }
+        .dot-blue { background: #60A5FA; box-shadow: 0 0 8px rgba(96,165,250,0.5); }
+        .dot-purple { background: #A78BFA; box-shadow: 0 0 8px rgba(167,139,250,0.5); }
+        .dot-white { background: #FFF; box-shadow: 0 0 8px rgba(255,255,255,0.5); }
+
+        .port { 
+            width: 12px; height: 12px; border-radius: 50%; position: absolute; 
+            z-index: 20; border: 2.5px solid #161616; cursor: crosshair; transition: transform 0.2s;
+        }
+        .port:hover { transform: scale(1.3); }
+        .port-in { left: -6px; transform: translateY(-50%); }
+        .port-in:hover { transform: translateY(-50%) scale(1.3); }
+        .port-out { right: -6px; transform: translateY(-50%); }
+        .port-out:hover { transform: translateY(-50%) scale(1.3); }
+
+        /* Workspace Grid (Crimson View) */
+        #crimson-workspace {
+            display: grid; grid-template-columns: 280px 1fr 320px; grid-template-rows: 1fr 280px;
+            gap: 12px; padding: 12px; height: calc(100vh - 64px); margin-top: 64px;
+            opacity: 0; pointer-events: none; position: absolute; inset: 0; transition: opacity 0.3s;
+        }
+        body.crimson-active #crimson-workspace { opacity: 1; pointer-events: auto; }
+        body.crimson-active #cosmic-workspace, body.crimson-active .svg-connections { opacity: 0; pointer-events: none; }
+
+        /* Timeline Styles */
+        .track-lane { height: 32px; border-bottom: 1px solid #222; position: relative; background: #111; display: flex; align-items: center; }
+        .track-lane:nth-child(even) { background: #141414; }
+        .tl-clip { 
+            position: absolute; height: 24px; border-radius: 6px; font-size: 10px; font-weight: 500; 
+            padding: 0 8px; display: flex; align-items: center; overflow: hidden; cursor: grab; 
+            border: 1px solid rgba(255,255,255,0.1); user-select: none; transition: filter 0.2s;
+        }
+        .tl-clip:hover { filter: brightness(1.2); }
+        .tl-clip.video { background: rgba(96, 165, 250, 0.2); border-color: rgba(96, 165, 250, 0.4); color: #93C5FD; }
+        .tl-clip.audio { background: rgba(74, 222, 128, 0.2); border-color: rgba(74, 222, 128, 0.4); color: #86EFAC; }
+        .tl-clip.fx { background: rgba(167, 139, 250, 0.2); border-color: rgba(167, 139, 250, 0.4); color: #C4B5FD; }
+        
+        .kf-diamond { width: 8px; height: 8px; border: 1px solid #888; transform: rotate(45deg); cursor: pointer; transition: all 0.2s; }
+        .kf-diamond.active { background: #60A5FA; border-color: #60A5FA; box-shadow: 0 0 6px rgba(96,165,250,0.6); }
+
+        /* Corner Stats */
+        .stats-overlay { position: fixed; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #555; z-index: 50; line-height: 1.6; pointer-events: none; }
+        .stats-left { bottom: 20px; left: 24px; }
+        .stats-right { bottom: 20px; right: 24px; text-align: right; }
+
+        /* ===== RESPONSIVE DESIGN SYSTEM ===== */
+        /* Fluid typography */
+        html { font-size: clamp(10px, 1.2vw, 16px); }
+        body { font-size: 1rem; }
+
+        /* Cosmic workspace: responsive node graph */
+        #cosmic-workspace { position: absolute; inset: 0; transition: opacity 0.3s; }
+        .node { position: absolute; min-width: 180px; max-width: 90vw; }
+        .node-header { flex-shrink: 0; }
+        .node-glow-top { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+        @media(max-width:1200px) {
+            #node-preview { left: auto; right: 20px; top: 20px; width: 280px; }
+            #node-comp { left: auto; right: 20px; top: 280px; width: 220px; }
+            #node-fx { left: 20px; top: auto; bottom: 20px; width: 220px; }
+            #node-transform { left: 20px; top: 20px; width: 220px; }
+            #node-media { left: 20px; top: 280px; width: 220px; }
+            #quick-ai-prompt { width: 100%; }
+        }
+        @media(max-width:768px) {
+            .node { left: 10px; right: 10px; width: calc(100% - 20px); }
+            #node-preview { top: 10px; }
+            #node-comp { top: 260px; }
+            #node-fx { top: auto; bottom: 10px; }
+            #node-transform { top: 200px; }
+            #node-media { top: 380px; }
+        }
+
+        /* Floating AI Prompt Panel - responsive */
+        #gemini-prompt-panel {
+            width: min(480px, 90vw);
+            left: max(10px, calc((100vw - 480px) / 2));
+        }
+        @media(max-width:500px) {
+            #gemini-prompt-panel { left: 10px !important; width: calc(100% - 20px) !important; }
+        }
+
+        /* Top bar - responsive */
+        .top-bar { padding: 0 clamp(8px, 2vw, 24px); }
+        @media(max-width:600px) {
+            .top-bar .menu-group { display: none; }
+            .top-bar .render-group { flex: 1; }
+        }
+
+        /* Glass panels - responsive sizing */
+        .glass-panel { border-radius: clamp(8px, 1.2vw, 16px); }
+        .dock-panel { min-height: 120px; }
+        .panel-title { height: clamp(28px, 3.5vh, 36px); font-size: clamp(9px, 1vw, 11px); }
+
+        /* Inspector tabs responsive */
+        .inspector-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .inspector-tab { flex: 0 0 auto; min-width: 0; padding: 6px 8px; font-size: clamp(9px, 0.9vw, 11px); }
+
+        /* Timeline responsive */
+        .timeline-hierarchy { min-width: clamp(140px, 12vw, 300px); }
+        .timeline-canvas { min-width: 400px; }
+        .timeline-toolbar { flex-wrap: wrap; gap: 4px; }
+        .timeline-tabs { gap: 2px; }
+
+        /* Stats overlay responsive */
+        .stats-left { bottom: clamp(10px, 2vh, 20px); left: clamp(10px, 2vw, 24px); }
+        .stats-right { bottom: clamp(10px, 2vh, 20px); right: clamp(10px, 2vw, 24px); }
+
+        /* AI modal responsive */
+        .ai-modal { width: min(500px, 92vw); max-height: 90vh; }
+        .ai-modal-body { max-height: calc(90vh - 60px); overflow-y: auto; }
+
+        /* Node graph SVG connections - responsive */
+        .svg-connections { position: fixed; inset: 0; pointer-events: none; }
+
+        /* Compact scrollbar for all panels */
+        .dock-panel::-webkit-scrollbar, .inspector-scroll::-webkit-scrollbar,
+        .timeline-scroll::-webkit-scrollbar, .timeline-hierarchy::-webkit-scrollbar {
+            width: 4px; height: 4px;
+        }
+
+        /* Touch-friendly targets on mobile */
+        @media(max-width:768px) {
+            .btn { min-height: 32px; padding: 8px 12px; }
+            .icon-button { width: 32px; height: 32px; }
+            .panel-title { padding: 0 8px; }
+        }
+
+        /* Full responsive breakpoints */
+        @media(max-width:480px) {
+            body { overflow-y: auto; }
+            .timeline-shell { resize: none !important; }
+            .dock-panel { resize: none !important; }
+            .timeline-hierarchy { flex-basis: 140px !important; }
+            .timeline-canvas { min-width: 200px; }
+        }
+        @media(min-width:481px) and (max-width:980px) {
+            .timeline-hierarchy { flex-basis: 200px; }
+        }
+        @media(min-width:981px) {
+            .timeline-hierarchy { flex-basis: 300px; }
+        }
+
+        /* Smooth transitions for workspace switching */
+        #cosmic-workspace, #crimson-workspace, .svg-connections {
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        /* Cosmic Stars Background */
+        #cosmic-stars-canvas {
+            pointer-events: none;
+            opacity: 1;
+            transition: opacity 1s ease-in-out;
+            z-index: 0;
+            background-color: #030008;
+        }
+        body.crimson-active #cosmic-stars-canvas {
+            opacity: 0;
+        }
+
+        /* Focus visible for accessibility */
+        button:focus-visible, input:focus-visible {
+            outline: 2px solid #60A5FA; outline-offset: 2px;
+        }
+
+        /* Prevent layout shift on font load */
+        body { font-family: 'Inter', system-ui, sans-serif; }
+
+        /* Sidebar/Topbar transition */
+        .panel-transition { transition: all 0.2s ease; }
+        /* ===== END RESPONSIVE ===== */
+        body > .fixed.top-0.left-0.right-0 { height:48px; padding-left:12px; padding-right:12px; }
+        #crimson-workspace { grid-template-columns: minmax(190px,.8fr) minmax(360px,2fr) minmax(250px,1fr); grid-template-rows:minmax(280px,1fr) minmax(250px,.72fr); gap:8px; padding:8px; height:calc(100vh - 48px); margin-top:48px; }
+        .dock-panel { min-width:0; min-height:0; border-radius:12px; resize:horizontal; overflow:auto; } .dock-panel.no-resize { resize:none; }
+        .panel-title { height:32px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; background:#151515; border-bottom:1px solid #252525; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+        .icon-button { width:25px; height:25px; display:inline-grid; place-items:center; border-radius:5px; color:#858585; cursor:pointer; } .icon-button:hover { background:#282828; color:white; }
+        .workspace-tabs,.timeline-tabs { display:flex; align-items:end; overflow-x:auto; background:#151515; border-bottom:1px solid #252525; }
+        .workspace-tab,.timeline-tab { flex:0 0 auto; padding:10px 10px 8px; color:#787878; background:transparent; border:0; border-bottom:2px solid transparent; font:600 10px Inter,sans-serif; cursor:pointer; }
+        .workspace-tab:hover,.timeline-tab:hover { color:#e4e4e4; background:#1b1b1b; } .workspace-tab.active,.timeline-tab.active { color:#f0f7ff; border-color:#60A5FA; background:#1b1b1b; }
+        .inspector-view,.timeline-view { display:none; } .inspector-view.active,.timeline-view.active { display:block; }
+        .inspector-scroll { height:calc(100% - 39px); overflow:auto; padding:12px; } .property-group { border-bottom:1px solid #252525; padding-bottom:12px; margin-bottom:12px; }.property-group:last-child{border-bottom:0}
+        .property-heading { display:flex; align-items:center; gap:6px; color:#bfc7d5; font-size:10px; font-weight:700; margin-bottom:10px; }.property-row { min-height:28px; display:grid; grid-template-columns:14px minmax(68px,1fr) minmax(0,1.2fr); gap:7px; align-items:center; font-size:10px; color:#b9b9b9; }.property-row input { min-width:0; height:24px; padding:3px 7px; }
+        .timeline-shell { grid-column:1 / -1; resize:vertical; overflow:hidden; }.timeline-toolbar { height:34px; display:flex; align-items:center; justify-content:space-between; padding:0 8px; background:#151515; border-bottom:1px solid #252525; gap:8px; }.timeline-body { height:calc(100% - 34px); display:flex; overflow:hidden; }
+        .timeline-hierarchy { flex:0 0 300px; min-width:180px; max-width:45%; resize:horizontal; overflow:auto; border-right:1px solid #252525; background:#111; }.timeline-head,.layer-row { height:30px; display:flex; align-items:center; gap:6px; padding:0 8px; border-bottom:1px solid #202020; white-space:nowrap; font-size:10px; }.timeline-head {height:28px;position:sticky;top:0;z-index:3;color:#777;background:#171717;font-size:9px;text-transform:uppercase}.layer-row{color:#c9c9c9;cursor:pointer}.layer-row:hover,.layer-row.selected{background:#202733}.property-layer{padding-left:30px;color:#929292;background:#0e0e0e}.twisty{width:12px;color:#777;cursor:pointer;text-align:center}
+        .timeline-scroll { flex:1; overflow:auto; background:#0b0b0b; position:relative; }.timeline-canvas { width:1800px; min-height:240px; position:relative; }.time-ruler { height:28px; position:sticky; top:0; z-index:5; background:#171717; border-bottom:1px solid #252525; cursor:ew-resize; }.ruler-mark{position:absolute;top:0;height:100%;border-left:1px solid #303030;padding:7px 4px;font:9px 'JetBrains Mono',monospace;color:#858585}.time-grid{position:absolute;top:28px;left:0;right:0;bottom:0;background-image:linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:60px 100%;pointer-events:none}.timeline-lane{height:30px;position:relative;border-bottom:1px solid #202020}.timeline-lane:nth-of-type(odd){background:rgba(255,255,255,.012)}
+        .clip { position:absolute;top:5px;height:20px;border-radius:4px;padding:3px 7px;overflow:hidden;white-space:nowrap;font-size:9px;cursor:grab;border:1px solid }.clip.fx{color:#d8c7ff;background:rgba(167,139,250,.22);border-color:rgba(167,139,250,.5)}.clip.video{color:#b6ddff;background:rgba(96,165,250,.22);border-color:rgba(96,165,250,.5)}.clip.audio{color:#b8f4ce;background:rgba(74,222,128,.2);border-color:rgba(74,222,128,.45)}.keyframe{position:absolute;top:10px;width:8px;height:8px;transform:rotate(45deg);background:#60A5FA;border:1px solid #b9e0ff;box-shadow:0 0 7px rgba(96,165,250,.6);cursor:pointer}.cti{position:absolute;top:0;bottom:0;width:1px;background:#60A5FA;z-index:8;pointer-events:none;box-shadow:0 0 8px rgba(96,165,250,.75)}.cti::before{content:'';position:absolute;top:0;left:-5px;width:11px;height:8px;background:#60A5FA;clip-path:polygon(0 0,100% 0,50% 100%)}
+        .graph-canvas{position:relative;height:100%;min-height:240px;overflow:hidden;background:linear-gradient(#101010,#0b0b0b)}.graph-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:100% 32px,60px 100%}.graph-line{position:absolute;inset:18px 12px 18px 0;width:calc(100% - 12px);height:calc(100% - 36px);overflow:visible}.graph-legend{position:absolute;top:8px;left:10px;z-index:2;display:flex;gap:12px;font-size:9px;color:#aaa}.transport{display:flex;align-items:center;gap:4px}.transport button{border:0;background:transparent;color:#999;padding:4px;cursor:pointer;border-radius:4px}.transport button:hover{color:white;background:#292929}
+        .panel-maximized{position:fixed!important;inset:56px 8px 8px!important;z-index:90!important;width:auto!important;height:auto!important;max-width:none!important;resize:none!important}.effect-item{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;padding:7px 8px;border-radius:6px;color:#bbb;font-size:10px;text-align:left}.effect-item:hover,.effect-item.active{background:#251f34;color:#eadfff}.marker{position:absolute;top:28px;width:1px;height:calc(100% - 28px);background:#facc15;z-index:3}.marker::before{content:'';position:absolute;top:0;left:0;border-top:7px solid #facc15;border-right:7px solid transparent}.key-row{cursor:pointer;border-radius:5px}.key-row:hover,.key-row.selected{background:#202733}.graph-tools{position:absolute;right:8px;top:7px;z-index:3;display:flex;gap:3px}.graph-tools button{font-size:9px;padding:4px 6px}
+        @media(max-width:980px){#crimson-workspace{grid-template-columns:minmax(170px,.7fr) minmax(320px,1.8fr);grid-template-rows:minmax(250px,1fr) minmax(210px,.7fr)}.inspector-dock{grid-column:1 / -1;max-height:230px;resize:vertical}.timeline-shell{grid-row:3}}@media(max-width:650px){#crimson-workspace{display:flex;flex-direction:column;overflow:auto;height:calc(100vh - 48px);margin-top:48px;padding:6px}.dock-panel,.timeline-shell{flex:0 0 280px;min-height:220px;resize:none}.timeline-hierarchy{flex-basis:200px}}
+    </style>
+</head>
+
+<body>
+    <!-- Top Navigation Bar (Always Visible) -->
+    <div class="fixed top-0 left-0 right-0 h-16 flex items-center justify-between px-6 z-[100] pointer-events-none">
+        <div class="flex items-center gap-4 pointer-events-auto">
+            <!-- App Logo -->
+            <div class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" onclick="showToast('Cosmic Nix Core v2.0')">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 22H22L12 2Z" stroke="#FFF" stroke-width="2" stroke-linejoin="round"/>
+                    <circle cx="12" cy="14" r="3" fill="#60A5FA"/>
+                </svg>
+            </div>
+            
+            <div class="flex bg-[#161616] rounded-xl border border-[#282828] p-1 shadow-lg">
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">File</button>
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">Edit</button>
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">Composition</button>
+                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">AI</button>
+            </div>
+            
+            <div class="flex items-center gap-3 pointer-events-auto">
+            <div class="flex items-center bg-[#161616] rounded-xl border border-[#282828] overflow-hidden shadow-lg">
+                <button class="px-3 py-1.5 hover:bg-[#222] border-r border-[#282828] text-[#4ADE80] flex items-center gap-1 text-[11px] font-bold" onclick="showExport()"><i data-lucide="play-circle" class="w-4 h-4"></i> Render</button>
+                <button class="px-3 py-1.5 text-[11px] font-medium hover:bg-[#222] flex items-center gap-1.5 text-[#BBB]">1080p <i data-lucide="chevron-down" class="w-3 h-3"></i></button>
+            </div>
+            
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <!-- Workspace Switch Panel -->
+                <div class="flex items-center bg-[#161616] rounded-xl border border-[#282828] overflow-hidden shadow-lg">
+                    <button id="btn-ws-cosmic" class="px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2" onclick="switchToCosmic()">
+                        <div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Cosmic Nodes
+                    </button>
+                    <button id="btn-ws-crimson" class="px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent" onclick="switchToCrimson()">
+                        <div class="w-2 h-2 rounded-full bg-[#444]"></div> Crimson Panels
+                    </button>
+                </div>
+            </div>
+            <button class="btn btn-primary px-4 font-semibold shadow-lg" onclick="openGeminiStoryboardModal()"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Gemini Copilot</button>
+        </div>
+    </div>
+
+    <!-- Title Overlay (Cosmic Workspace Only) -->
+    <div id="cosmic-title-overlay" class="fixed top-20 left-1/2 -translate-x-1/2 text-[10px] font-mono tracking-widest text-[#555] uppercase z-0 pointer-events-none">
+        Comp 1: Deep Space Sequence • Node Graph Active
+    </div>
+
+    <svg id="connections-svg" class="svg-connections"></svg>
+
+    <!-- React mount point — Vite dev server loads React bundle with HMR -->
+
+    <div id="cosmic-workspace" class="absolute inset-0">
+        
+        <!-- Cosmic Stars Background Canvas -->
+        <canvas id="cosmic-stars-canvas" class="absolute inset-0 w-full h-full"></canvas>
+
+        <!-- 1. Media Node (Video) -->
+        <div class="node" id="node-media" style="left: 120px; top: 380px; width: 220px;">
+            <div class="node-glow-top glow-blue"></div>
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="video" class="w-3.5 h-3.5 text-blue-400"></i> Media Input</div><div class="node-dot dot-blue"></div></div>
+            <div class="p-3 pb-4">
+                <div class="flex flex-col items-end gap-[14px] mb-4 relative mt-2">
+                    <div class="flex items-center gap-2 text-[10px] text-[#888]">video out <div class="node-dot dot-blue"></div></div>
+                    <div id="port-out-media-v" class="port port-out dot-blue" style="top: 8px;"></div>
+                    
+                    <div class="flex items-center gap-2 text-[10px] text-[#888]">audio out <div class="node-dot dot-green"></div></div>
+                    <div id="port-out-media-a" class="port port-out dot-green" style="top: 32px;"></div>
+                </div>
+                <div class="relative bg-[#111] border border-[#2A2A2A] rounded-lg px-3 py-2 flex items-center justify-between cursor-pointer hover:border-[#444] transition-colors">
+                    <span class="text-[11px] text-[#CCC] font-mono truncate">1_DeepSpace_Main.mov</span>
+                    <i data-lucide="chevron-down" class="w-3 h-3 text-[#666]"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Transform Node -->
+        <div class="node" id="node-transform" style="left: 420px; top: 260px; width: 240px;">
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="move" class="w-3.5 h-3.5 text-white"></i> Transform</div></div>
+            <div class="px-1.5 pb-1.5">
+                <div class="bg-[#1C1C1C] border-y border-[#282828] px-3 py-2.5 flex items-center justify-between relative">
+                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div><span class="text-[10px] text-[#888]">in</span></div>
+                    <div class="flex items-center gap-2"><span class="text-[10px] text-[#888]">out</span><div class="node-dot dot-blue"></div></div>
+                    <div id="port-in-trans" class="port port-in dot-blue" style="top: 50%;"></div>
+                    <div id="port-out-trans" class="port port-out dot-blue" style="top: 50%;"></div>
+                </div>
+                <div class="p-3 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] text-[#888]">Scale</span>
+                        <div class="flex items-center gap-2">
+                            <input type="range" class="w-16 accent-blue-500" value="100">
+                            <span class="text-[10px] font-mono text-[#CCC] w-8">100%</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-[10px] text-[#888]">Position</span>
+                        <span class="text-[10px] font-mono text-[#CCC]">960, 540</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Lumetri FX Node -->
+        <div class="node" id="node-fx" style="left: 420px; top: 480px; width: 240px;">
+            <div class="node-glow-top glow-purple"></div>
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="palette" class="w-3.5 h-3.5 text-purple-400"></i> Lumetri Grade</div></div>
+            <div class="px-1.5 pb-1.5">
+                <div class="bg-[#1C1C1C] border-y border-[#282828] px-3 py-2.5 flex items-center justify-between relative">
+                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div></div>
+                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div></div>
+                    <div id="port-in-fx" class="port port-in dot-blue" style="top: 50%;"></div>
+                    <div id="port-out-fx" class="port port-out dot-blue" style="top: 50%;"></div>
+                </div>
+                <div class="p-3 space-y-3 text-[10px]">
+                    <div>
+                        <div class="flex justify-between text-[#888] mb-1"><span>Exposure</span><span class="text-purple-300">+1.2</span></div>
+                        <input type="range" class="w-full accent-purple-500" value="65">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[#888] mb-1"><span>Contrast</span><span class="text-purple-300">15.0</span></div>
+                        <input type="range" class="w-full accent-purple-500" value="65">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Composition Merger (Main Output) -->
+        <div class="node" id="node-comp" style="left: 780px; top: 340px; width: 240px;">
+            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="layers" class="w-3.5 h-3.5 text-white"></i> Main Comp</div></div>
+            <div class="p-3">
+                <div class="flex justify-between items-start mb-4 relative mt-2">
+                    <div class="flex flex-col gap-[14px]">
+                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-blue"></div> video 1</div>
+                        <div id="port-in-comp-v1" class="port port-in dot-blue" style="top: 8px;"></div>
+                        
+                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-blue"></div> video 2</div>
+                        <div id="port-in-comp-v2" class="port port-in dot-blue" style="top: 32px;"></div>
+                        
+                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-green"></div> audio mix</div>
+                        <div id="port-in-comp-a" class="port port-in dot-green" style="top: 56px;"></div>
+                    </div>
+                    <div class="flex items-center gap-2 text-[10px] text-[#888]">render <div class="node-dot dot-white"></div></div>
+                    <div id="port-out-comp" class="port port-out dot-white" style="top: 32px;"></div>
+                </div>
+                <div class="bg-[#111] border border-[#2A2A2A] rounded-lg p-2 text-center text-[10px] text-[#666] font-mono">1920x1080 • 24fps • 8bpc</div>
+            </div>
+        </div>
+
+        <!-- 5. Preview Monitor Node -->
+        <div class="node" id="node-preview" style="left: 1140px; top: 220px; width: 340px;">
+            <div class="node-glow-top glow-white"></div>
+            <div class="node-header border-b border-[#222]">
+                <div class="flex items-center gap-2"><i data-lucide="monitor-play" class="w-4 h-4 text-white"></i> Output Preview</div>
+                <div class="flex gap-2"><i data-lucide="maximize-2" class="w-3 h-3 text-[#666] hover:text-white cursor-pointer"></i></div>
+            </div>
+            
+            <div class="p-3">
+                <div class="flex items-center gap-2 text-[10px] text-[#888] mb-3 relative ml-2">
+                    <div class="node-dot dot-white"></div> stream
+                    <div id="port-in-preview" class="port port-in dot-white" style="top: 50%;"></div>
+                </div>
+                
+                <div class="bg-[#000] rounded-xl overflow-hidden aspect-video relative mb-1 border border-[#222] shadow-[0_0_30px_rgba(255,255,255,0.05)]">
+                    <img id="main-preview-img" src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80" alt="Preview Image">
+                    
+                    <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/90 to-transparent">
+                        <div class="text-xl font-bold text-white tracking-widest drop-shadow-md">DEEP SPACE SUITE</div>
+                        <div class="text-[10px] font-mono text-blue-300 mt-1" id="preview-subtitle">AI Generation Complete</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Attached playback toolbar -->
+            <div class="border-t border-[#222] p-2 bg-[#141414] rounded-b-2xl flex justify-between items-center">
+                <span class="font-mono text-[9px] text-[#666]">Fit 100%</span>
+                <div class="flex gap-4">
+                    <i data-lucide="skip-back" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                    <i data-lucide="play" class="w-4 h-4 text-white hover:text-blue-400 cursor-pointer fill-current"></i>
+                    <i data-lucide="skip-forward" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                </div>
+                <span class="font-mono text-[10px] text-blue-400">00:00:14:12</span>
+            </div>
+        </div>
+
+        <!-- Floating AI Prompt Panel -->
+        <div class="fixed bottom-10 left-1/2 -translate-x-1/2 glass-panel p-4 shadow-2xl z-50 w-[480px]">
+            <div class="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-[#60A5FA]/50 to-transparent"></div>
+            <div class="flex justify-between items-center mb-2">
+                <div class="text-[9px] font-bold tracking-wider text-blue-400 uppercase flex items-center gap-1"><i data-lucide="sparkles" class="w-3 h-3"></i> Gemini Flash Editor</div>
+                <div class="text-[9px] text-[#666] font-mono">Model: gemini-3.1-flash</div>
+            </div>
+            <div class="flex gap-2">
+                <input type="search" id="quick-ai-prompt" class="pro-input flex-1" placeholder="Describe a change (e.g., 'Make the nebula more purple')">
+                <button class="btn btn-primary" onclick="triggerAIGen()"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Gen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Redesigned Crimson workspace: keeps the original workspace below as a preserved reference. -->
+    <div id="crimson-workspace" aria-label="Crimson editing workspace">
+        <aside class="glass-panel dock-panel flex flex-col">
+            <div class="panel-title"><span class="flex items-center gap-2"><i data-lucide="folder-tree" class="w-3.5 h-3.5 text-purple-400"></i> Project</span><span class="flex"><button class="icon-button" title="Search"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><button class="icon-button" title="Add asset"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button></span></div>
+            <div class="p-2 overflow-auto text-[10px]">
+                <div class="text-[#777] uppercase tracking-wider text-[9px] px-2 py-2">Compositions</div>
+                <button class="w-full text-left flex items-center gap-2 p-2 rounded bg-[#202633] border border-[#314158] text-white"><i data-lucide="film" class="w-3.5 h-3.5 text-purple-400"></i><span>Deep_Space_Sequence</span></button>
+                <div class="text-[#777] uppercase tracking-wider text-[9px] px-2 pt-4 pb-2">Assets</div>
+                <button class="w-full text-left flex items-center gap-2 p-2 rounded hover:bg-[#1c1c1c] text-[#bbb]"><i data-lucide="video" class="w-3.5 h-3.5 text-blue-400"></i><span class="truncate">1_DeepSpace_Main.mov</span></button>
+                <button class="w-full text-left flex items-center gap-2 p-2 rounded hover:bg-[#1c1c1c] text-[#bbb]"><i data-lucide="mic" class="w-3.5 h-3.5 text-green-400"></i><span>AI_Voiceover.wav</span></button>
+                <button class="w-full text-left flex items-center gap-2 p-2 rounded hover:bg-[#1c1c1c] text-[#bbb]"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-orange-400"></i><span>Gemini Storyboard</span></button>
+            </div>
+        </aside>
+
+        <main class="glass-panel dock-panel no-resize flex flex-col min-h-0">
+            <div class="panel-title"><span class="flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5 text-blue-400"></i> Deep_Space_Sequence</span><span class="font-mono text-[#777] font-normal normal-case tracking-normal">1920 × 1080 · 24 fps</span></div>
+            <div class="flex-1 min-h-0 bg-black relative flex items-center justify-center overflow-hidden">
+                <img id="crimson-preview" src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80" alt="Deep space composition preview">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none"></div>
+                <div class="absolute bottom-8 text-lg sm:text-2xl font-bold text-white tracking-[.22em] drop-shadow-md">DEEP SPACE SUITE</div>
+            </div>
+            <div class="h-9 bg-[#151515] flex items-center justify-between px-3 border-t border-[#252525]">
+                <span id="current-time-display" class="font-mono text-[10px] text-blue-400">00:00:14:12</span>
+                <div class="transport"><button title="Previous frame" onclick="nudgeTime(-1)"><i data-lucide="skip-back" class="w-3.5 h-3.5"></i></button><button title="Play or pause" onclick="togglePlayback()"><i id="play-icon" data-lucide="play" class="w-4 h-4 text-white fill-current"></i></button><button title="Next frame" onclick="nudgeTime(1)"><i data-lucide="skip-forward" class="w-3.5 h-3.5"></i></button></div>
+                <span class="text-[9px] text-[#777]">Fit · Full · Active Camera</span>
+            </div>
+        </main>
+
+        <aside class="glass-panel dock-panel inspector-dock flex flex-col">
+            <div class="workspace-tabs" role="tablist" aria-label="Inspector panels">
+                <button class="workspace-tab active" data-inspector="properties">Properties</button><button class="workspace-tab" data-inspector="effects">Effects</button><button class="workspace-tab" data-inspector="controls">Controls</button><button class="workspace-tab" data-inspector="masks">Masks</button><button class="workspace-tab" data-inspector="compositing">Composite</button><button class="workspace-tab" data-inspector="animation">Animation</button>
+            </div>
+            <section id="inspector-properties" class="inspector-view active inspector-scroll">
+                <div class="property-group"><div class="property-heading"><i data-lucide="move" class="w-3 h-3 text-blue-400"></i> Transform</div><div class="property-row"><button class="kf-diamond active" title="Toggle Position keyframe"></button><span>Position</span><input class="pro-input" value="960.0, 540.0"></div><div class="property-row"><button class="kf-diamond" title="Toggle Scale keyframe"></button><span>Scale</span><input class="pro-input" value="100.0, 100.0"></div><div class="property-row"><button class="kf-diamond" title="Toggle Rotation keyframe"></button><span>Rotation</span><input class="pro-input" value="0 × 0.0°"></div></div>
+                <div class="property-group"><div class="property-heading"><i data-lucide="layers" class="w-3 h-3 text-purple-400"></i> Layer</div><div class="property-row"><span></span><span>Blend</span><input class="pro-input" value="Normal"></div><div class="property-row"><span></span><span>Opacity</span><input class="pro-input" value="100%"></div></div>
+            </section>
+            <section id="inspector-effects" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="sparkles" class="w-3 h-3 text-purple-400"></i> Applied effects</div><button class="effect-item active" data-effect="Lumetri Grade"><span>Lumetri Grade</span><span class="flex gap-2"><i data-lucide="eye" class="w-3 h-3"></i><i data-lucide="grip-vertical" class="w-3 h-3 text-[#666]"></i></span></button><button class="effect-item" data-effect="Glow"><span>Glow</span><span class="text-[#777]">disabled</span></button></div><div class="property-group"><div class="property-heading">Effect browser</div><input class="pro-input w-full" placeholder="Search effects" oninput="filterEffects(this.value)"><div id="effect-categories" class="mt-2 space-y-1 text-[10px] text-[#aaa]"><button class="effect-item" onclick="addEffect('Gaussian Blur')">Blur & Sharpen</button><button class="effect-item" onclick="addEffect('Curves')">Color Correction</button><button class="effect-item" onclick="addEffect('Turbulent Displace')">Distort</button><button class="effect-item" onclick="addEffect('Fractal Noise')">Generate</button><button class="effect-item" onclick="addEffect('Keylight')">Keying & Matte</button><button class="effect-item" onclick="addEffect('Posterize Time')">Time & Transition</button></div></div></section>
+            <section id="inspector-controls" class="inspector-view inspector-scroll"><div class="property-group"><div id="effect-controls-title" class="property-heading"><i data-lucide="sliders-horizontal" class="w-3 h-3 text-purple-400"></i> Lumetri Grade controls</div><div class="property-row"><button class="kf-diamond"></button><span>Exposure</span><input class="pro-input" value="+1.20"></div><div class="property-row"><button class="kf-diamond"></button><span>Contrast</span><input class="pro-input" value="15.0"></div><div class="property-row"><span></span><span>Saturation</span><input class="pro-input" value="108.0"></div><div class="property-row"><span></span><span>Enabled</span><input class="pro-input" value="On"></div></div></section>
+            <section id="inspector-masks" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="lasso-select" class="w-3 h-3 text-orange-400"></i> Masks</div><button class="btn w-full justify-center" onclick="showToast('New mask ready to draw')"><i data-lucide="plus" class="w-3 h-3"></i> New mask</button><button class="effect-item active mt-2"><span>Mask 1 · Add</span><i data-lucide="eye" class="w-3 h-3"></i></button><div class="property-row mt-3"><button class="kf-diamond"></button><span>Mask path</span><input class="pro-input" value="4 vertices"></div><div class="property-row"><span></span><span>Feather</span><input class="pro-input" value="12 px"></div><div class="property-row"><span></span><span>Expansion</span><input class="pro-input" value="0 px"></div><div class="property-row"><span></span><span>Invert</span><input class="pro-input" value="Off"></div></div></section>
+            <section id="inspector-compositing" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="layers-2" class="w-3 h-3 text-purple-400"></i> Compositing</div><div class="property-row"><span></span><span>Blend mode</span><input class="pro-input" value="Normal"></div><div class="property-row"><span></span><span>Opacity</span><input class="pro-input" value="100%"></div><div class="property-row"><span></span><span>Track matte</span><input class="pro-input" value="None"></div><div class="property-row"><span></span><span>Alpha</span><input class="pro-input" value="Straight"></div><button class="btn mt-3" onclick="showToast('Layer isolation toggled')"><i data-lucide="focus" class="w-3 h-3"></i> Isolate layer</button></div></section>
+            <section id="inspector-animation" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="key-round" class="w-3 h-3 text-blue-400"></i> Property Keys</div><div class="text-[10px] text-[#999] leading-relaxed">Position has 3 keys. Open Graph Editor to shape its value and speed curves.</div><button class="btn mt-3" onclick="selectTimelineMode('graph')"><i data-lucide="chart-no-axes-combined" class="w-3 h-3"></i> Open Graph Editor</button></div></section>
+        </aside>
+
+        <section class="glass-panel timeline-shell flex flex-col">
+            <div class="timeline-toolbar"><div class="timeline-tabs" role="tablist"><button class="timeline-tab active" data-timeline="timeline">Timeline</button><button class="timeline-tab" data-timeline="graph">Graph Editor</button><button class="timeline-tab" data-timeline="keys">Property Keys</button><button class="timeline-tab" data-timeline="markers">Markers</button></div><div class="flex items-center gap-2"><button id="snap-toggle" class="icon-button" title="Toggle snapping" onclick="toggleSnapping()"><i data-lucide="magnet" class="w-3.5 h-3.5"></i></button><button class="btn py-1 px-2 text-[9px]" onclick="openGeminiStoryboardModal()"><i data-lucide="wand-2" class="w-3 h-3"></i> Storyboard</button><button class="btn py-1 px-2 text-[9px]" onclick="showToast('Layer added')"><i data-lucide="plus" class="w-3 h-3"></i> Layer</button></div></div>
+            <div id="timeline-timeline" class="timeline-view active timeline-body">
+                <!-- The timeline panel is split into two halves:
+                     LEFT  → timeline-hierarchy: the layer stack (like AE's layer panel).
+                             Each layer row shows its name, type color dot, visibility eye,
+                             and expandable property groups (Effects, Transform, etc.).
+                             This is where you select, lock, hide, and drill into a layer's
+                             properties — exactly like the Layer/Property panel in After Effects.
+                     RIGHT → timeline-scroll / timeline-canvas: the actual time ruler, clips,
+                             keyframes, markers, and the CTI (current time indicator).
+                             This is the horizontal time-based editor where you position and
+                             trim clips, see keyframe diamonds, and scrub through the comp.
+                     The split exists because AE separates "what layers exist and what are their
+                     properties" (hierarchy, left) from "where those layers sit in time" (canvas, right). -->
+                <div class="timeline-hierarchy"><div class="timeline-head"><span class="flex-1">Layer / Property</span><span>V</span><span>Lock</span></div><div class="layer-row selected" data-layer="Lumetri Grade"><span class="twisty" data-target="fx-properties">⌄</span><span class="w-2 h-2 rounded-full bg-purple-500"></span><span class="flex-1">3. Lumetri Grade</span><i data-lucide="eye" class="w-3 h-3 text-[#777]"></i></div><div id="fx-properties"><div class="layer-row property-layer"><span>▸</span><span class="flex-1">Effects</span></div><div class="layer-row property-layer"><span>◇</span><span class="flex-1">Exposure</span></div></div><div class="layer-row" data-layer="1_DeepSpace_Main"><span class="twisty" data-target="video-properties">⌄</span><span class="w-2 h-2 rounded-full bg-blue-500"></span><span class="flex-1">2. 1_DeepSpace_Main</span><i data-lucide="eye" class="w-3 h-3 text-[#777]"></i></div><div id="video-properties"><div class="layer-row property-layer"><span>◇</span><span class="flex-1">Transform › Position</span></div><div class="layer-row property-layer"><span>◇</span><span class="flex-1">Transform › Scale</span></div></div><div class="layer-row" data-layer="AI_Voiceover"><span class="twisty">▸</span><span class="w-2 h-2 rounded-full bg-green-500"></span><span class="flex-1">1. AI_Voiceover.wav</span><i data-lucide="volume-2" class="w-3 h-3 text-[#777]"></i></div></div>
+                <div id="timeline-scroll" class="timeline-scroll"><div id="timeline-canvas" class="timeline-canvas"><div id="time-ruler-new" class="time-ruler"><span class="ruler-mark" style="left:0">00:00</span><span class="ruler-mark" style="left:240px">00:05</span><span class="ruler-mark" style="left:480px">00:10</span><span class="ruler-mark" style="left:720px">00:15</span><span class="ruler-mark" style="left:960px">00:20</span><span class="ruler-mark" style="left:1200px">00:25</span></div><div class="time-grid"></div><div class="marker" style="left:336px" title="Reveal title"></div><div class="marker" style="left:720px" title="Transition"></div><div class="timeline-lane"><div class="clip fx" style="left:48px;width:510px">Lumetri Grade Adjustment</div></div><div class="timeline-lane"><div class="clip" style="left:48px;width:510px"></div></div><div class="timeline-lane"><span class="keyframe" style="left:166px"></span><span class="keyframe" style="left:426px"></span><span class="keyframe" style="left:548px"></span></div><div class="timeline-lane"><span class="keyframe" style="left:166px"></span><span class="keyframe" style="left:548px"></span></div><div class="timeline-lane"><div class="clip video" style="left:48px;width:660px">1_DeepSpace_Main.mov</div></div><div class="timeline-lane"><span class="keyframe" style="left:190px"></span><span class="keyframe" style="left:430px"></span><span class="keyframe" style="left:550px"></span></div><div class="timeline-lane"><span class="keyframe" style="left:190px"></span><span class="keyframe" style="left:550px"></span></div><div class="timeline-lane"><div class="clip audio" style="left:144px;width:350px">AI_Voiceover.wav</div></div><div id="cti" class="cti" style="left:430px"></div></div></div>
+            </div>
+            <div id="timeline-graph" class="timeline-view graph-canvas"><div class="graph-legend"><span class="text-blue-300">● Position X — Value Graph</span><span class="text-green-300">● Velocity / Speed</span><button class="btn py-0.5 px-2 text-[9px]" onclick="toggleGraphType()" id="graph-type">Value Graph</button></div><div class="graph-tools"><button class="btn" onclick="showToast('Graph selection tool active')">Select</button><button class="btn" onclick="showToast('Graph fitted to selection')">Fit</button><button class="btn" onclick="showToast('Graph zoom reset')">100%</button></div><div class="graph-grid"></div><svg class="graph-line" viewBox="0 0 1000 200" preserveAspectRatio="none"><path id="value-curve" d="M0 165 C150 165,210 155,310 112 S430 52,520 95 S690 155,1000 35" fill="none" stroke="#60A5FA" stroke-width="2" vector-effect="non-scaling-stroke"/><path id="speed-curve" d="M0 180 C140 180,205 75,310 115 S420 180,520 120 S680 55,1000 155" fill="none" stroke="#4ADE80" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><circle cx="310" cy="112" r="5" fill="#60A5FA"/><circle cx="520" cy="95" r="5" fill="#60A5FA"/></svg><div id="graph-cti" class="cti" style="left:430px"></div></div>
+            <div id="timeline-keys" class="timeline-view inspector-scroll text-[10px]"><div class="property-group"><div class="property-heading">Selected property keys · 1_DeepSpace_Main › Transform › Position</div><div class="grid grid-cols-3 gap-2 text-[#999] border-b border-[#252525] pb-2 mb-2"><span>Time</span><span>Value</span><span>Interpolation</span></div><div class="grid grid-cols-3 gap-2 py-1"><span class="text-blue-300">00:00:03:12</span><span>472, 540</span><span>Bezier</span></div><div class="grid grid-cols-3 gap-2 py-1"><span class="text-blue-300">00:00:08:18</span><span>960, 540</span><span>Bezier</span></div><div class="grid grid-cols-3 gap-2 py-1"><span class="text-blue-300">00:00:11:06</span><span>1280, 540</span><span>Bezier</span></div></div></div>
+            <div id="timeline-markers" class="timeline-view inspector-scroll text-[10px]"><div class="property-group"><div class="property-heading">Composition markers</div><button class="btn mb-2" onclick="showToast('Marker added at current time')"><i data-lucide="plus" class="w-3 h-3"></i> Add marker</button><button class="key-row grid grid-cols-3 gap-2 w-full text-left p-2" onclick="setCurrentFrame(168)"><span class="text-yellow-300">00:00:07:00</span><span>Reveal title</span><span class="text-[#777]">Comment</span></button><button class="key-row grid grid-cols-3 gap-2 w-full text-left p-2" onclick="setCurrentFrame(360)"><span class="text-yellow-300">00:00:15:00</span><span>Transition</span><span class="text-[#777]">Chapter</span></button></div></div>
+        </section>
+    </div>
+
+    <div id="crimson-workspace-legacy" aria-hidden="true" style="display:none">
+        
+        <!-- Left: Project Bin -->
+        <div class="glass-panel flex flex-col">
+            <div class="h-10 border-b border-[#222] flex items-center px-4 justify-between bg-[#141414]">
+                <span class="text-[11px] font-bold text-white flex items-center gap-2"><i data-lucide="folder" class="w-3.5 h-3.5 text-[#888]"></i> Project</span>
+                <i data-lucide="search" class="w-3.5 h-3.5 text-[#666] hover:text-white cursor-pointer"></i>
+            </div>
+            <div class="p-3 flex-1 overflow-y-auto space-y-2">
+                <div class="flex items-center gap-2 p-2 bg-[#1C1C1C] rounded border border-[#2A2A2A] hover:border-[#444] cursor-pointer" onclick="showToast('Selected Sequence')">
+                    <i data-lucide="film" class="w-4 h-4 text-purple-400"></i>
+                    <div><div class="text-[11px] text-white">Deep_Space_Sequence</div><div class="text-[9px] text-[#666]">Composition</div></div>
+                </div>
+                <div class="flex items-center gap-2 p-2 hover:bg-[#1C1C1C] rounded cursor-pointer">
+                    <i data-lucide="video" class="w-4 h-4 text-blue-400"></i>
+                    <div><div class="text-[11px] text-[#CCC]">1_DeepSpace_Main.mov</div><div class="text-[9px] text-[#666]">1920x1080 • H.264</div></div>
+                </div>
+                <div class="flex items-center gap-2 p-2 hover:bg-[#1C1C1C] rounded cursor-pointer">
+                    <i data-lucide="mic" class="w-4 h-4 text-green-400"></i>
+                    <div><div class="text-[11px] text-[#CCC]">AI_Voiceover.wav</div><div class="text-[9px] text-[#666]">48kHz • Stereo</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center: Preview Monitor (Mirrored from Cosmic) -->
+        <div class="glass-panel flex flex-col relative overflow-hidden">
+            <div class="h-10 border-b border-[#222] flex items-center px-4 justify-between bg-[#141414] z-10">
+                <span class="text-[11px] font-bold text-white flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5 text-[#888]"></i> Composition</span>
+                <div class="flex gap-3 text-[10px] text-[#666] font-mono">
+                    <span>100%</span> <span>Full</span> <span>Active Camera</span>
+                </div>
+            </div>
+            <div class="flex-1 bg-black relative flex items-center justify-center border-b border-[#222]">
+                <img src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80">
+                <div class="absolute bottom-10 text-2xl font-bold text-white tracking-widest drop-shadow-md">DEEP SPACE SUITE</div>
+            </div>
+            <div class="h-12 bg-[#141414] flex items-center justify-between px-4">
+                <span class="font-mono text-[11px] text-blue-400">00:00:14:12</span>
+                <div class="flex gap-5">
+                    <i data-lucide="skip-back" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                    <i data-lucide="play" class="w-4 h-4 text-white hover:text-blue-400 cursor-pointer fill-current"></i>
+                    <i data-lucide="skip-forward" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
+                </div>
+                <div class="flex gap-2">
+                    <i data-lucide="camera" class="w-4 h-4 text-[#666] hover:text-white cursor-pointer"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Inspector / Gemini AI -->
+        <div class="glass-panel flex flex-col">
+            <div class="flex h-10 border-b border-[#222] bg-[#141414]">
+                <button class="flex-1 text-[11px] font-bold text-white border-b-2 border-blue-500 bg-[#1C1C1C]">Effect Controls</button>
+                <button class="flex-1 text-[11px] font-medium text-[#888] hover:text-white" onclick="openGeminiTTSModal()">AI Studio</button>
+            </div>
+            <div class="p-4 flex-1 overflow-y-auto space-y-6">
+                <!-- Transform Group -->
+                <div>
+                    <div class="text-[10px] font-bold text-[#888] uppercase tracking-widest mb-3 flex justify-between">Transform <i data-lucide="rotate-ccw" class="w-3 h-3"></i></div>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond active"></div><span class="text-[11px] text-[#CCC] w-16">Position</span>
+                            <input type="text" class="pro-input text-center flex-1" value="960.0, 540.0">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Scale</span>
+                            <input type="range" class="flex-1 accent-blue-500" value="100">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="h-px w-full bg-[#222]"></div>
+
+                <!-- Lumetri Group -->
+                <div>
+                    <div class="text-[10px] font-bold text-purple-400 uppercase tracking-widest mb-3 flex justify-between">Lumetri Grade <i data-lucide="eye" class="w-3 h-3 text-white"></i></div>
+                    <div class="space-y-3">
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Exposure</span>
+                            <input type="range" class="flex-1 accent-purple-500" value="65">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Contrast</span>
+                            <input type="range" class="flex-1 accent-purple-500" value="75">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom: Professional Timeline (col-span-3) -->
+        <div class="glass-panel col-span-3 flex flex-col">
+            <div class="h-8 bg-[#141414] border-b border-[#222] flex items-center px-4 justify-between">
+                <span class="text-[10px] font-bold text-white tracking-widest uppercase">Deep_Space_Sequence • Timeline</span>
+                <div class="flex gap-2">
+                    <button class="btn py-1 px-2 text-[10px]" onclick="openGeminiStoryboardModal()"><i data-lucide="wand-2" class="w-3 h-3"></i> AI Storyboard</button>
+                    <button class="btn py-1 px-2 text-[10px]"><i data-lucide="plus" class="w-3 h-3"></i> Add Layer</button>
+                </div>
+            </div>
+            <div class="flex-1 flex overflow-hidden">
+                <!-- Layer Headers -->
+                <div class="w-64 bg-[#111] border-r border-[#222] flex flex-col shrink-0">
+                    <div class="h-6 bg-[#161616] border-b border-[#222] flex items-center px-2 text-[9px] text-[#666] justify-between"><span>Layer Name</span><span>👁 🔒</span></div>
+                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-purple-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-purple-500"></div> 3. Lumetri Grade</span><span class="text-[10px]">👁</span></div>
+                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-blue-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500"></div> 2. 1_DeepSpace_Main</span><span class="text-[10px]">👁</span></div>
+                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-green-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500"></div> 1. AI_Voiceover.wav</span><span class="text-[10px]">👁</span></div>
+                </div>
+                <!-- Timeline Tracks -->
+                <div class="flex-1 overflow-x-auto relative bg-[#0A0A0A] cursor-ew-resize">
+                    <div class="h-6 border-b border-[#222] bg-[#161616] relative overflow-hidden" id="time-ruler">
+                        <span class="absolute top-1 left-[10px] text-[9px] font-mono text-[#666]">00:00s</span>
+                        <span class="absolute top-1 left-[160px] text-[9px] font-mono text-[#666]">05:00s</span>
+                        <span class="absolute top-1 left-[310px] text-[9px] font-mono text-[#666]">10:00s</span>
+                        <span class="absolute top-1 left-[460px] text-[9px] font-mono text-[#666]">15:00s</span>
+                    </div>
+                    <div class="relative w-[2000px] mt-1" id="timeline-lanes">
+                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip fx" style="left: 10px; width: 450px;">Lumetri Grade Adjustment</div></div>
+                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip video" style="left: 10px; width: 600px;">1_DeepSpace_Main.mov</div></div>
+                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip audio" style="left: 50px; width: 300px;">AI_Voiceover.wav</div></div>
+                        
+                        <!-- Playhead -->
+                        <div class="absolute top-0 bottom-0 w-[1px] bg-blue-500 z-20 pointer-events-none" style="left: 430px;">
+                            <div class="absolute -top-6 -left-1.5 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-transparent border-t-blue-500"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Voiceover (TTS) Modal -->
+    <div id="modal-tts" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
+        <div class="w-[500px] glass-panel p-6 space-y-4 border-t border-t-green-500/30">
+            <div class="flex justify-between items-center border-b border-[#222] pb-3">
+                <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="mic" class="w-4 h-4 text-green-400"></i> Gemini AI Voiceover (TTS)</h2>
+                <i data-lucide="x" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer" onclick="closeModal('modal-tts')"></i>
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Voiceover Script</label>
+                <textarea id="tts-prompt" class="pro-input w-full h-24 resize-none" placeholder="Say in a deep cinematic voice: Welcome to the edge of the universe..."></textarea>
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Voice Actor Model</label>
+                <select id="tts-voice" class="pro-input w-full">
+                    <option value="Charon">Charon (Informative, Deep)</option>
+                    <option value="Kore">Kore (Firm)</option>
+                    <option value="Zephyr">Zephyr (Bright)</option>
+                </select>
+            </div>
+            <div class="h-16 bg-[#000] border border-[#222] rounded-lg flex items-center justify-center text-[10px] text-[#666]" id="tts-output">
+                Audio preview will appear here
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button class="btn" onclick="closeModal('modal-tts')">Cancel</button>
+                <button class="btn btn-primary bg-green-500 border-green-500 hover:bg-green-400 text-black" onclick="generateTTS()"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Synthesize Audio</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Storyboard Modal -->
+    <div id="modal-storyboard" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
+        <div class="w-[600px] glass-panel p-6 space-y-4 border-t border-t-orange-500/30">
+            <div class="flex justify-between items-center border-b border-[#222] pb-3">
+                <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="layout-grid" class="w-4 h-4 text-orange-400"></i> AI Storyboard Generation</h2>
+                <i data-lucide="x" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer" onclick="closeModal('modal-storyboard')"></i>
+            </div>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Concept</label>
+                <input type="text" id="story-prompt" class="pro-input w-full" value="A cinematic journey through a purple nebula into a black hole">
+            </div>
+            <div class="h-[200px] bg-[#111] border border-[#222] rounded-lg p-3 grid grid-cols-3 gap-3 overflow-y-auto" id="story-output">
+                <div class="col-span-3 flex items-center justify-center text-[10px] text-[#666]">Click generate to create sequence shots</div>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button class="btn" onclick="closeModal('modal-storyboard')">Cancel</button>
+                <button class="btn btn-primary bg-orange-500 border-orange-500 hover:bg-orange-400 text-black" onclick="generateStoryboard()"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Generate Sequence</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="modal-export" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
+        <div class="w-[400px] glass-panel p-6 space-y-4">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="download" class="w-4 h-4 text-blue-400"></i> Render Queue Output</h2>
+            <div>
+                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Format</label>
+                <select class="pro-input w-full"><option>H.264 High Quality (MP4)</option><option>Apple ProRes 422</option></select>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button class="btn" onclick="closeModal('modal-export')">Cancel</button>
+                <button class="btn btn-primary" onclick="closeModal('modal-export'); showToast('Render started in background...')">Render</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-6 right-6 flex flex-col gap-2 z-[9999] pointer-events-none"></div>
+    
+    <!-- Stats Overlay -->
+    <div class="stats-overlay stats-left">T: 0.00s<br>I: 0<br>N: 14 (14)<br>S: 60 24</div>
+    <div class="stats-overlay stats-right">CPU: 12%<br>RAM: 4.2GB<br>GPU: Active<br>Sync: OK</div>
+
+    <script>
+        lucide.createIcons();
+
+        // Crimson editor interactions: inspector modes, timeline modes and a shared composition time indicator.
+        let currentFrame = 348; // 00:00:14:12 at 24fps
+        let isPlaying = false;
+        let playTimer = null;
+        let graphShowsSpeed = false;
+        let snappingEnabled = true;
+        const fps = 24;
+        const pixelsPerSecond = 48;
+        let propertyPanelsExpanded = new Set();
+
+        function frameToTimecode(frame) {
+            const totalSeconds = Math.max(0, Math.floor(frame / fps));
+            const ff = Math.max(0, frame % fps);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `00:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(ff).padStart(2, '0')}`;
+        }
+        function setCurrentFrame(frame) {
+            currentFrame = Math.max(0, Math.min(frame, 900));
+            const x = (currentFrame / fps) * pixelsPerSecond;
+            ['cti', 'graph-cti'].forEach(id => { const el = document.getElementById(id); if (el) el.style.left = `${x}px`; });
+            const display = document.getElementById('current-time-display');
+            if (display) display.textContent = frameToTimecode(currentFrame);
+        }
+        function nudgeTime(direction) { setCurrentFrame(currentFrame + direction); }
+        function toggleSnapping() { snappingEnabled = !snappingEnabled; document.getElementById('snap-toggle')?.classList.toggle('text-blue-300', snappingEnabled); showToast(`Snapping ${snappingEnabled ? 'enabled' : 'disabled'}`); }
+        function addEffect(name) { document.querySelectorAll('.effect-item').forEach(item => item.classList.remove('active')); selectInspector('effects'); document.getElementById('effect-controls-title').lastChild.textContent = ` ${name} controls`; showToast(`${name} added to the effect stack`); }
+        function filterEffects(query) { document.querySelectorAll('#effect-categories .effect-item').forEach(item => item.style.display = item.textContent.toLowerCase().includes(query.toLowerCase()) ? '' : 'none'); }
+        function togglePlayback() {
+            isPlaying = !isPlaying;
+            const icon = document.getElementById('play-icon');
+            if (icon) { icon.setAttribute('data-lucide', isPlaying ? 'pause' : 'play'); lucide.createIcons(); }
+            if (isPlaying) playTimer = window.setInterval(() => setCurrentFrame(currentFrame + 1), 1000 / fps);
+            else window.clearInterval(playTimer);
+        }
+        function selectInspector(name) {
+            document.querySelectorAll('[data-inspector]').forEach(tab => tab.classList.toggle('active', tab.dataset.inspector === name));
+            document.querySelectorAll('.inspector-view').forEach(view => view.classList.toggle('active', view.id === `inspector-${name}`));
+        }
+        function selectTimelineMode(name) {
+            document.querySelectorAll('[data-timeline]').forEach(tab => tab.classList.toggle('active', tab.dataset.timeline === name));
+            document.querySelectorAll('.timeline-view').forEach(view => view.classList.toggle('active', view.id === `timeline-${name}`));
+        }
+        function toggleGraphType() {
+            graphShowsSpeed = !graphShowsSpeed;
+            const value = document.getElementById('value-curve'); const speed = document.getElementById('speed-curve'); const button = document.getElementById('graph-type');
+            if (value) value.style.opacity = graphShowsSpeed ? '.24' : '1';
+            if (speed) speed.style.opacity = graphShowsSpeed ? '1' : '.52';
+            if (button) button.textContent = graphShowsSpeed ? 'Speed Graph' : 'Value Graph';
+        }
+        document.querySelectorAll('[data-inspector]').forEach(tab => tab.addEventListener('click', () => selectInspector(tab.dataset.inspector)));
+        document.querySelectorAll('[data-timeline]').forEach(tab => tab.addEventListener('click', () => selectTimelineMode(tab.dataset.timeline)));
+        document.querySelectorAll('.twisty[data-target]').forEach(twisty => twisty.addEventListener('click', event => {
+            event.stopPropagation(); const target = document.getElementById(twisty.dataset.target); if (!target) return;
+            const hidden = target.style.display === 'none'; target.style.display = hidden ? '' : 'none'; twisty.textContent = hidden ? '⌄' : '▸';
+            if (hidden) propertyPanelsExpanded.add(target.id); else propertyPanelsExpanded.delete(target.id);
+        }));
+        // Collapse child property panels by default (drill-in pattern like AE)
+        document.querySelectorAll('.timeline-hierarchy [id$="-properties"]').forEach(panel => {
+            panel.style.display = 'none';
+            const twisty = panel.previousElementSibling?.querySelector('.twisty');
+            if (twisty) twisty.textContent = '▸';
+        });
+        document.querySelectorAll('.layer-row[data-layer]').forEach(row => row.addEventListener('click', () => {
+            document.querySelectorAll('.layer-row[data-layer]').forEach(item => item.classList.remove('selected')); row.classList.add('selected'); showToast(`Selected ${row.dataset.layer}`);
+        }));
+        (() => {
+            const ruler = document.getElementById('time-ruler-new');
+            if (!ruler) return;
+            let scrubbing = false;
+            const scrub = event => { const rect = ruler.getBoundingClientRect(); const scroll = document.getElementById('timeline-scroll'); let x = event.clientX - rect.left + (scroll ? scroll.scrollLeft : 0); if (snappingEnabled) { const snapPoints = [166,190,336,426,430,548,550,720]; const closest = snapPoints.reduce((best, point) => Math.abs(point - x) < Math.abs(best - x) ? point : best, x); if (Math.abs(closest - x) < 9) x = closest; } setCurrentFrame(Math.round((x / pixelsPerSecond) * fps)); };
+            ruler.addEventListener('pointerdown', event => { scrubbing = true; ruler.setPointerCapture(event.pointerId); scrub(event); });
+            ruler.addEventListener('pointermove', event => { if (scrubbing) scrub(event); });
+            ruler.addEventListener('pointerup', () => { scrubbing = false; });
+        })();
+        document.querySelectorAll('.clip').forEach(clip => {
+            let dragging = false, startX = 0, startLeft = 0;
+            clip.addEventListener('pointerdown', event => { dragging = true; startX = event.clientX; startLeft = parseFloat(clip.style.left) || 0; clip.setPointerCapture(event.pointerId); });
+            clip.addEventListener('pointermove', event => { if (!dragging) return; const snapped = Math.max(0, Math.round((startLeft + event.clientX - startX) / 12) * 12); clip.style.left = `${snapped}px`; });
+            clip.addEventListener('pointerup', () => { dragging = false; });
+        });
+
+        // 3. Node Dragging — make all cosmic nodes movable
+        (function makeNodesDraggable() {
+            const nodes = document.querySelectorAll('#cosmic-workspace .node');
+            nodes.forEach(node => {
+                let drag = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+                node.style.cursor = 'grab';
+                node.addEventListener('pointerdown', e => {
+                    if (e.target.closest('input, textarea, select, button, .port, .node-dot')) return;
+                    drag = true;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    origLeft = parseFloat(node.style.left) || 0;
+                    origTop = parseFloat(node.style.top) || 0;
+                    node.setPointerCapture(e.pointerId);
+                    node.style.cursor = 'grabbing';
+                    node.style.zIndex = 20;
+                    e.preventDefault();
+                });
+                node.addEventListener('pointermove', e => {
+                    if (!drag) return;
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+                    node.style.left = (origLeft + dx) + 'px';
+                    node.style.top = (origTop + dy) + 'px';
+                    // Redraw SVG connections in real-time while dragging
+                    if (typeof drawConnections === 'function') drawConnections();
+                });
+                node.addEventListener('pointerup', e => {
+                    if (!drag) return;
+                    drag = false;
+                    node.style.cursor = 'grab';
+                    node.style.zIndex = '';
+                    node.releasePointerCapture(e.pointerId);
+                    drawConnections();
+                });
+                node.addEventListener('pointercancel', e => {
+                    drag = false;
+                    node.style.cursor = 'grab';
+                    node.style.zIndex = '';
+                });
+            });
+        })();
+        document.addEventListener('keydown', event => {
+            if (event.target.matches('input, textarea, select')) return;
+            if (event.key === 'ArrowLeft') { event.preventDefault(); nudgeTime(event.shiftKey ? -10 : -1); }
+            if (event.key === 'ArrowRight') { event.preventDefault(); nudgeTime(event.shiftKey ? 10 : 1); }
+            if (event.key === ' ') { event.preventDefault(); togglePlayback(); }
+            if (event.key.toLowerCase() === 'g') selectTimelineMode('graph');
+        });
+
+        // 1. Workspace Toggling Logic
+        const btnCosmic = document.getElementById('btn-ws-cosmic');
+        const btnCrimson = document.getElementById('btn-ws-crimson');
+
+        function switchToCosmic() { switchWorkspace('cosmic'); }
+        function switchToCrimson() { switchWorkspace('crimson'); }
+
+        function switchWorkspace(mode) {
+            if (mode === 'cosmic') {
+                document.body.classList.remove('crimson-active');
+                btnCosmic.className = 'px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2';
+                btnCosmic.innerHTML = '<div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Cosmic Nodes';
+                btnCrimson.className = 'px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent';
+                btnCrimson.innerHTML = '<div class="w-2 h-2 rounded-full bg-[#444]"></div> Crimson Panels';
+                setTimeout(drawConnections, 100); // Redraw after transition
+                cancelAnimationFrame(starAnimationId);
+                initStars();
+                animateStars();
+            } else {
+                document.body.classList.add('crimson-active');
+                btnCrimson.className = 'px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2';
+                btnCrimson.innerHTML = '<div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Crimson Panels';
+                btnCosmic.className = 'px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent';
+                btnCosmic.innerHTML = '<div class="w-2 h-2 rounded-full bg-[#444]"></div> Cosmic Nodes';
+                cancelAnimationFrame(starAnimationId);
+            }
+        }
+
+        // Cosmic Stars Background
+        let starAnimationId;
+        const cosmicCanvasEl = document.getElementById('cosmic-stars-canvas');
+        let ctx = cosmicCanvasEl ? cosmicCanvasEl.getContext('2d') : null;
+        let stars = [];
+
+        function initStars() {
+            if (!cosmicCanvasEl) return;
+            cosmicCanvasEl.width = window.innerWidth;
+            cosmicCanvasEl.height = window.innerHeight;
+            stars = [];
+            for (let i = 0; i < 200; i++) {
+                stars.push({
+                    x: Math.random() * cosmicCanvasEl.width,
+                    y: Math.random() * cosmicCanvasEl.height,
+                    radius: Math.random() * 1.5,
+                    opacity: Math.random() * 0.7 + 0.3,
+                    speed: Math.random() * 0.5 + 0.1,
+                    color: ['#ffffff', '#a855f7', '#3b82f6'][Math.floor(Math.random()*3)]
+                });
+            }
+        }
+
+        function animateStars() {
+            if (!cosmicCanvasEl || !ctx) return;
+            ctx.fillStyle = '#030008';
+            ctx.fillRect(0, 0, cosmicCanvasEl.width, cosmicCanvasEl.height);
+            stars.forEach(star => {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `${star.color}${Math.floor(star.opacity * 255).toString(16).padStart(2, '0')}`;
+                ctx.fill();
+                star.y -= star.speed;
+                if (star.y < 0) {
+                    star.y = cosmicCanvasEl.height;
+                    star.x = Math.random() * cosmicCanvasEl.width;
+                }
+                star.opacity += (Math.random() - 0.5) * 0.1;
+                star.opacity = Math.max(0.3, Math.min(1, star.opacity));
+            });
+            starAnimationId = requestAnimationFrame(animateStars);
+        }
+
+        // Start cosmic stars immediately (canvas is already in DOM before script)
+        initStars();
+        animateStars();
+
+        // 2. Node Connections Logic (Cosmic Workspace)
+        const connections = [
+            { from: 'port-out-media-v', to: 'port-in-trans', type: 'video-path' },
+            { from: 'port-out-trans', to: 'port-in-fx', type: 'video-path' },
+            { from: 'port-out-fx', to: 'port-in-comp-v1', type: 'video-path' },
+            { from: 'port-out-media-a', to: 'port-in-comp-a', type: 'audio-path' },
+            { from: 'port-out-comp', to: 'port-in-preview', type: 'data-path' }
+        ];
+
+        function drawConnections() {
+            if(document.body.classList.contains('crimson-active')) return;
+            
+            const svg = document.getElementById('connections-svg');
+            svg.innerHTML = ''; 
+
+            connections.forEach(conn => {
+                const fromEl = document.getElementById(conn.from);
+                const toEl = document.getElementById(conn.to);
+                if (!fromEl || !toEl) return;
+
+                const fromRect = fromEl.getBoundingClientRect();
+                const toRect = toEl.getBoundingClientRect();
+
+                const startX = fromRect.left + fromRect.width / 2;
+                const startY = fromRect.top + fromRect.height / 2;
+                const endX = toRect.left + toRect.width / 2;
+                const endY = toRect.top + toRect.height / 2;
+
+                const dx = Math.abs(endX - startX);
+                const offset = Math.max(dx * 0.5, 40);
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', `M ${startX},${startY} C ${startX + offset},${startY} ${endX - offset},${endY} ${endX},${endY}`);
+                path.setAttribute('class', `connection-path ${conn.type}`);
+                
+                svg.appendChild(path);
+            });
+        }
+        window.addEventListener('load', drawConnections);
+        window.addEventListener('resize', () => { drawConnections(); if(!document.body.classList.contains('crimson-active')) initStars(); });
+
+        // Node graph interactions: dragging (defined once above), timeline scrubbing, clip dragging.
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'bg-[#1C1C1C] border border-[#2A2A2A] text-white px-4 py-2.5 rounded-lg shadow-2xl text-[11px] font-medium transform transition-all translate-y-4 opacity-0 flex items-center gap-2';
+            toast.innerHTML = `<div class="w-1.5 h-1.5 rounded-full bg-blue-400"></div> ${msg}`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
+            setTimeout(() => { toast.classList.add('opacity-0'); setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('flex'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+        function openGeminiTTSModal() { openModal('modal-tts'); }
+        function openGeminiStoryboardModal() { openModal('modal-storyboard'); }
+        function showExport() { openModal('modal-export'); }
+
+        // 4. Gemini AI Integrations
+        
+        function triggerAIGen() {
+            const val = document.getElementById('quick-ai-prompt').value.trim();
+            if(!val) { showToast('Enter a prompt first'); return; };
+            document.getElementById('quick-ai-prompt').value = '';
+            showToast("Generating image variations via Gemini 3.1 Flash...");
+            document.getElementById('preview-subtitle').textContent = "Processing AI Request...";
+            
+            setTimeout(() => {
+                document.getElementById('main-preview-img').src = "https://images.unsplash.com/photo-1543722530-d2c3201371e7?q=80&w=1000&auto=format&fit=crop";
+                document.getElementById('preview-subtitle').textContent = "AI Generation Applied";
+                showToast("Image generation complete.");
+            }, 1500);
+        }
+
+        async function generateStoryboard() {
+            const theme = document.getElementById('story-prompt').value;
+            const output = document.getElementById('story-output');
+            output.innerHTML = `<div class="col-span-3 flex flex-col items-center justify-center text-orange-400 py-6"><div class="w-5 h-5 border-2 border-orange-500 border-t-transparent rounded-full animate-spin mb-2"></div>Generating structured storyboard...</div>`;
+
+            try {
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{ role: 'user', parts: [{ text: `Create 3 short visual storyboard shots for a video editor about: "${theme}". Return a JSON array of objects with keys: shot (int), angle (string), desc (string).` }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "ARRAY",
+                            items: {
+                                type: "OBJECT",
+                                properties: { "shot": { "type": "INTEGER" }, "angle": { "type": "STRING" }, "desc": { "type": "STRING" } },
+                                "propertyOrdering": ["shot", "angle", "desc"]
+                            }
+                        }
+                    }
+                };
+
+                const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if(jsonText) {
+                    const shots = JSON.parse(jsonText);
+                    output.innerHTML = '';
+                    shots.forEach(s => {
+                        output.innerHTML += `<div class="bg-[#1C1C1C] border border-[#2A2A2A] rounded-lg p-2 flex flex-col gap-1"><div class="text-[9px] font-bold text-orange-400 flex justify-between">Shot ${s.shot} <span class="text-[#666] font-mono">${s.angle}</span></div><div class="text-[9px] text-[#CCC] line-clamp-4 leading-relaxed">${s.desc}</div></div>`;
+                    });
+                    showToast("Storyboard generated successfully.");
+                }
+            } catch(e) {
+                output.innerHTML = `<div class="col-span-3 text-center text-red-400 text-xs py-4">API Error.</div>`;
+            }
+        }
+
+        // TTS Helpers
+        function base64ToArrayBuffer(b64) {
+            const str = atob(b64); const bytes = new Uint8Array(str.length);
+            for(let i=0; i<str.length; i++) bytes[i] = str.charCodeAt(i);
+            return bytes.buffer;
+        }
+        function writeStr(v, o, s) { for(let i=0; i<s.length; i++) v.setUint8(o+i, s.charCodeAt(i)); }
+        function pcmToWav(pcm16, sr=24000) {
+            const buffer = new ArrayBuffer(44 + pcm16.byteLength); const view = new DataView(buffer);
+            writeStr(view,0,'RIFF'); view.setUint32(4, 36+pcm16.byteLength, true); writeStr(view,8,'WAVE');
+            writeStr(view,12,'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+            view.setUint32(24, sr, true); view.setUint32(28, sr*2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+            writeStr(view,36,'data'); view.setUint32(40, pcm16.byteLength, true);
+            let off=44; for(let i=0; i<pcm16.length; i++) { view.setInt16(off, pcm16[i], true); off+=2; }
+            return new Blob([view], {type:'audio/wav'});
+        }
+
+        async function generateTTS() {
+            const text = document.getElementById('tts-prompt').value;
+            const voice = document.getElementById('tts-voice').value;
+            const output = document.getElementById('tts-output');
+            
+            if(!text) return;
+            output.innerHTML = `<div class="flex items-center gap-2"><div class="w-3 h-3 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div><span class="text-green-400">Synthesizing...</span></div>`;
+
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: text }] }],
+                    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
+                const apiKey = "";
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                const result = await response.json();
+                
+                const b64 = result?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                if(b64) {
+                    const wav = pcmToWav(new Int16Array(base64ToArrayBuffer(b64)));
+                    const url = URL.createObjectURL(wav);
+                    output.innerHTML = `<audio controls src="${url}" class="h-8 w-full max-w-[200px] outline-none"></audio><button class="btn btn-primary px-2 py-1 text-[9px] h-8 ml-2" onclick="showToast('Added to timeline'); closeModal('modal-tts')">Add</button>`;
+                    showToast("Audio generated.");
+                } else throw new Error("No data");
+            } catch(e) {
+                output.innerHTML = `<span class="text-red-400">Error generating audio.</span>`;
+            }
+        }
+    </script>
+
+    <!-- React mount point — side-by-side with Flask: Vite dev server on 5173, Flask on 5000 -->
+    <div id="react-root"></div>
+    <script>
+      // Load React from Vite dev server if available, fall back to built bundle
+      (async () => {
+        try {
+          const r = await fetch('http://localhost:5173/src/main.tsx');
+          if (r.ok) {
+            const s = document.createElement('script');
+            s.type = 'module';
+            s.src = 'http://localhost:5173/src/main.tsx';
+            document.head.appendChild(s);
+            return;
+          }
+        } catch(e) {}
+        // Fallback: built bundle in vite/ subdirectory
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.src = '/vite/main.js';
+        document.head.appendChild(s);
+      })();
+    </script>
+</body>
+</html>

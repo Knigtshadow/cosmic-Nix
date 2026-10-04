@@ -1,0 +1,984 @@
+# Creative Studio — Permanent Architecture & Evolution Specification
+
+## 0. MASTER RULE: THIS PROJECT MUST EVOLVE, NEVER RESTART
+
+This is a long-term software project.
+
+The existing project is the foundation of the final application.
+
+**NEVER restart the project.**
+**NEVER rebuild the application from scratch.**
+**NEVER create a replacement project for an update.**
+**NEVER delete working architecture merely because a newer technology exists.**
+
+Every future update must be an **in-place evolution of the existing project**.
+
+The project must continuously move in this direction:
+
+```text
+Existing Project
+      ↓
+Audit
+      ↓
+Improvement
+      ↓
+New Feature
+      ↓
+Optimization
+      ↓
+Optional Technology Upgrade
+      ↓
+Validated Version
+      ↓
+Next Improvement
+```
+
+Never:
+
+```text
+Existing Project
+      ↓
+Delete / Reset
+      ↓
+New Project
+```
+
+If Hermes believes a complete rewrite is necessary, it must explain the exact architectural problem and proposed migration path and **wait for explicit approval**. It may never make that decision autonomously.
+
+---
+
+# 1. PRODUCT VISION
+
+Creative Studio is intended to become a professional creative application combining capabilities inspired by:
+
+- Adobe After Effects
+- Adobe Premiere Pro
+- DaVinci Resolve
+
+The long-term application should support:
+
+- Non-linear video editing
+- Professional timelines
+- Motion graphics
+- Compositing
+- Keyframes and animation
+- Effects
+- Masks
+- Layers
+- 2D and 3D composition
+- Color correction and grading
+- Audio editing
+- Media management
+- Rendering and exporting
+- AI-assisted creative workflows
+
+The final product is a **desktop-first professional creative application** that runs independently on the user's PC.
+
+Canva and Figma are references for the quality of the product experience, accessibility, project organization, and eventual web/cloud ecosystem. They are **not** the internal creative-engine architecture.
+
+The creative engine must be designed specifically for professional editing, compositing, motion graphics, 3D, audio, color and media workflows.
+
+---
+
+# 2. ARCHITECTURAL PHILOSOPHY
+
+The architecture must be:
+
+- Modular
+- Extensible
+- Update-safe
+- Performance-oriented
+- GPU-capable
+- Maintainable
+- Testable
+- API-driven
+- Migration-safe
+- Suitable for long-term AI-assisted development
+
+Every technology must have a defined responsibility.
+
+Do not introduce technologies merely because they are popular.
+
+Avoid duplicate technologies solving the same problem.
+
+The goal is **architectural clarity**, not maximum dependency count.
+
+---
+
+# 3. PERMANENT UPDATE-SAFETY RULE
+
+Frontend, backend, database, creative engine, media engine and APIs must all be designed for continuous evolution.
+
+Future updates should add or improve modules rather than replace the application.
+
+Prefer:
+
+```text
+Existing Feature
+      +
+New Module
+      +
+Integration
+      +
+Testing
+```
+
+over:
+
+```text
+Existing Feature
+      ↓
+Delete
+      ↓
+Rewrite
+```
+
+Existing functionality should remain working unless the user explicitly requests a breaking change.
+
+---
+
+# 4. PROJECT STRUCTURE PRESERVATION
+
+The repository structure should remain stable unless there is a genuine architectural reason to change it.
+
+Before introducing a new technology:
+
+1. Inspect the existing architecture.
+2. Identify where the technology belongs.
+3. Reuse existing modules where possible.
+4. Preserve existing APIs.
+5. Preserve existing data models.
+6. Preserve existing components.
+7. Preserve working behavior.
+8. Integrate incrementally.
+9. Validate before continuing.
+
+Do not reorganize the entire repository simply to accommodate one dependency.
+
+---
+
+# 5. FRONTEND ARCHITECTURE
+
+## TypeScript — REQUIRED
+
+Primary application language.
+
+Use it for frontend and application logic wherever practical.
+
+Benefits:
+
+- Type safety
+- Maintainability
+- Large-project organization
+- Safer refactoring
+- Better AI-assisted development
+
+## React — REQUIRED
+
+React is the single primary UI framework.
+
+Use it for:
+
+- Application interface
+- Panels
+- Toolbars
+- Properties
+- Timeline UI
+- Asset browser
+- Project browser
+- Effects
+- Settings
+- Dialogs
+- Editor controls
+- Workspaces
+
+**Do not introduce Vue.js, Angular or Svelte alongside React.**
+
+## Vite — REQUIRED WHERE COMPATIBLE
+
+Use Vite as the frontend development/build system when compatible with the existing project.
+
+Do not replace an existing working build system without first evaluating it.
+
+## Tailwind CSS — REQUIRED
+
+Use Tailwind as the primary styling system.
+
+It should support the professional editor interface, including:
+
+- Dark UI
+- Toolbars
+- Panels
+- Dockable-style areas
+- Context menus
+- Properties
+- Timeline
+- Responsive layouts
+
+Do not add Bootstrap, Material UI or another competing CSS framework.
+
+## shadcn/ui — RECOMMENDED
+
+Use for reusable UI components such as:
+
+- Dialogs
+- Dropdowns
+- Menus
+- Tabs
+- Tooltips
+- Inputs
+- Selectors
+- Buttons
+- Command interfaces
+
+Customize components to match the application's design system.
+
+## Radix UI / Base UI — SELECTIVE
+
+Use only where low-level accessible primitives are genuinely useful.
+
+Do not duplicate component functionality unnecessarily.
+
+## Lucide — RECOMMENDED
+
+Use for the primary application icon system unless a specialized icon is required.
+
+---
+
+# 6. DESKTOP APPLICATION
+
+## Tauri — REQUIRED TARGET
+
+The final application must launch independently on the PC.
+
+The user should not need to manually open Chrome, Edge or another browser.
+
+Tauri provides the desktop shell and access to:
+
+- Native filesystem
+- Native dialogs
+- Local processes
+- Application lifecycle
+- Background operations
+- Local storage
+- Native services
+
+## Rust — REQUIRED NATIVE LAYER
+
+Use Rust where native/high-performance capabilities are appropriate.
+
+Potential responsibilities:
+
+- Filesystem
+- Native process management
+- Media pipeline integration
+- Background processing
+- Hardware interaction
+- High-performance algorithms
+- FFmpeg integration
+- Native extensions
+- Future native/GPU integrations
+
+Do not move ordinary UI logic into Rust unnecessarily.
+
+---
+
+# 7. CREATIVE RENDERING ENGINE
+
+The application is not a normal website.
+
+It requires a dedicated rendering architecture.
+
+## WebGPU — PRIMARY GPU TECHNOLOGY
+
+Use WebGPU where practical for:
+
+- GPU compositing
+- Effects
+- Color transformations
+- Blur
+- Glow
+- Distortion
+- Image processing
+- Masks
+- Layer compositing
+- GPU previews
+- Compute workloads
+
+The rendering architecture must allow new GPU effects to be added without rewriting the editor.
+
+## WebGL — COMPATIBILITY/FALLBACK
+
+Retain WebGL where appropriate for compatibility.
+
+Do not duplicate rendering work unnecessarily.
+
+## Canvas — 2D SYSTEM
+
+Use Canvas where appropriate for:
+
+- 2D editing
+- Timeline visualization
+- Masks
+- Guides
+- Waveforms
+- Editor overlays
+- Custom controls
+- 2D composition
+
+---
+
+# 8. THREE.JS — REQUIRED
+
+Three.js is part of the project because 3D utilities are required.
+
+Use Three.js for:
+
+- 3D viewport
+- 3D objects
+- Cameras
+- Lights
+- Materials
+- 3D transforms
+- Scene manipulation
+- 3D previews
+- 3D motion graphics
+- Future 3D composition
+
+Three.js must integrate with the application's composition and rendering architecture.
+
+It must not become a disconnected mini-application.
+
+A composition should eventually be able to contain:
+
+```text
+Composition
+├── Video Layer
+├── Text Layer
+├── Shape Layer
+├── Image Layer
+├── 3D Object
+├── Camera
+├── Light
+└── Adjustment Layer
+```
+
+## PixiJS — OPTIONAL
+
+Use PixiJS only if profiling/testing shows a real advantage for specific high-performance 2D tasks.
+
+Do not add it merely because it is available.
+
+---
+
+# 9. MEDIA ENGINE
+
+Media functionality must be separated from UI.
+
+Target architecture:
+
+```text
+Media Engine
+├── Import
+├── Decode
+├── Preview
+├── Proxy
+├── Process
+├── Encode
+└── Export
+```
+
+## WebCodecs — REQUIRED TARGET
+
+Use for realtime media operations where supported:
+
+- Video decoding
+- Frame processing
+- Preview playback
+- Frame extraction
+- Realtime processing
+
+## FFmpeg — CORE DEPENDENCY
+
+Use for:
+
+- Import
+- Export
+- Transcoding
+- Proxies
+- Media conversion
+- Audio extraction
+- Frame extraction
+- Thumbnail generation
+- Metadata
+- Professional codecs
+- Rendering pipelines
+
+Do not recreate functionality already provided by FFmpeg.
+
+## WebAssembly — SELECTIVE
+
+Use WASM only where profiling or architecture demonstrates a meaningful performance advantage.
+
+Potential uses:
+
+- Image processing
+- Audio DSP
+- Media algorithms
+- Computational effects
+- Specialized codecs
+
+---
+
+# 10. EDITOR STATE AND INTERACTION
+
+## Zustand — PRIMARY APPLICATION STATE
+
+Use for:
+
+- Current project
+- Current composition
+- Selected layers
+- Timeline state
+- Playback state
+- Active tools
+- Panels
+- Properties
+- User preferences
+
+## XState — COMPLEX WORKFLOWS ONLY
+
+Use for state-machine workflows such as:
+
+- Importing
+- Rendering
+- Exporting
+- Media processing
+- AI analysis
+- Project loading
+- Project saving
+- Background jobs
+
+Do not use XState for every simple UI state.
+
+## GSAP — ANIMATION SYSTEM
+
+Use where useful for:
+
+- Keyframe-related animation
+- Sequencing
+- Timing
+- Easing
+- Interpolation
+- UI animation
+
+Do not make GSAP responsible for application state.
+
+## dnd-kit
+
+Use for:
+
+- Timeline dragging
+- Clip movement
+- Layer reordering
+- Asset organization
+
+## interact.js
+
+Use where appropriate for:
+
+- Resize
+- Drag
+- Transform
+- Scale
+- Rotation
+- Interactive editor objects
+
+---
+
+# 11. DATA ARCHITECTURE
+
+## SQLite — LOCAL PROJECT DATABASE
+
+Use SQLite for local project data.
+
+Potential data:
+
+- Projects
+- Sequences
+- Compositions
+- Layers
+- Keyframes
+- Effects
+- Properties
+- Assets
+- Audio
+- Color settings
+- Project metadata
+- User preferences
+
+Large media files should not automatically be stored inside SQLite. Store references/paths or object-storage identifiers.
+
+## PostgreSQL — CLOUD DATABASE
+
+Use PostgreSQL as the primary cloud database candidate for:
+
+- Accounts
+- Projects
+- Project metadata
+- Cloud assets
+- Templates
+- Presets
+- Collaboration
+- Permissions
+- AI metadata
+
+Database changes must use migrations.
+
+**Never delete and recreate the database simply because the schema changes.**
+
+---
+
+# 12. WEB / CLOUD ARCHITECTURE
+
+The desktop application is the primary professional creative environment.
+
+The architecture must remain compatible with a future web/cloud platform.
+
+## Next.js — OPTIONAL WEB PLATFORM
+
+Next.js may be used for:
+
+- Public website
+- Web application
+- Account system
+- Project dashboard
+- Cloud services
+- Collaboration interface
+- Templates
+- Marketplace
+- Subscription system
+- Appropriate API endpoints
+
+Next.js should not replace React inside the desktop creative editor.
+
+## Go — OPTIONAL SERVICES
+
+Use Go only when a specific service benefits from it.
+
+Possible roles:
+
+- Background workers
+- Asset indexing
+- Media services
+- Cloud workers
+- High-concurrency services
+- Specialized processing
+
+Do not add Go simply because it is fast.
+
+Do not duplicate responsibilities between Rust and Go without a clear boundary.
+
+---
+
+# 13. API CONTRACTS
+
+Frontend and backend communication must use stable, explicit interfaces.
+
+Prefer:
+
+```text
+UI
+ ↓
+Application Service
+ ↓
+API
+ ↓
+Backend Service
+ ↓
+Database
+```
+
+Avoid direct UI-to-database coupling.
+
+Existing APIs should remain compatible whenever possible.
+
+If a breaking change is genuinely necessary:
+
+1. Introduce a new API version.
+2. Maintain compatibility during migration.
+3. Migrate consumers gradually.
+4. Remove the old API only after it is no longer required.
+
+---
+
+# 14. AI ARCHITECTURE
+
+AI must be a separate service layer.
+
+Potential capabilities:
+
+- Video analysis
+- Transcription
+- Scene detection
+- Editing suggestions
+- Asset recommendations
+- Motion suggestions
+- Color suggestions
+- Caption generation
+- AI-assisted effects
+- Project organization
+
+Potential technologies:
+
+- Local AI models
+- Gemini
+- Whisper
+- AI SDKs where useful
+
+AI providers must be replaceable.
+
+The editor must not become permanently dependent on one AI provider.
+
+---
+
+# 15. FUTURE COLLABORATION
+
+Collaboration is a future capability.
+
+Possible technologies:
+
+- Yjs
+- Automerge
+- WebSockets
+
+Do not implement collaborative synchronization until the underlying project model is stable.
+
+---
+
+# 16. TECHNOLOGIES NOT TO ADD BY DEFAULT
+
+Do not introduce:
+
+- Vue.js
+- Angular
+- Svelte
+- Electron
+- Bootstrap
+- Multiple competing CSS frameworks
+- Multiple competing UI frameworks
+- Multiple competing state-management systems
+
+unless there is a specific future architectural reason and the change is approved.
+
+---
+
+# 17. STABLE PROJECT EVOLUTION
+
+The frontend must be capable of receiving new:
+
+- Panels
+- Tools
+- Editors
+- Workspaces
+- Timeline features
+- Effects
+- 3D functionality
+- AI features
+- Property controls
+- Menus
+- Commands
+- Rendering features
+
+without rebuilding the application.
+
+The backend must accept new:
+
+- Services
+- Modules
+- Endpoints
+- Database tables
+- API versions
+- Workers
+- Integrations
+
+without rewriting the backend.
+
+The creative engine must allow independent evolution of:
+
+- Timeline
+- Composition
+- Compositor
+- Effects
+- Animation
+- Color
+- Audio
+- 3D
+- Media
+- Rendering
+
+---
+
+# 18. TECHNOLOGY MIGRATION RULE
+
+A new technology does not automatically justify replacing an existing technology.
+
+Before replacement, determine:
+
+- What problem does it solve?
+- What depends on the current technology?
+- What is the migration cost?
+- Is the improvement substantial?
+- Can both systems coexist temporarily?
+- Can the new technology be placed behind an abstraction?
+
+Only migrate when the benefit justifies architectural disruption.
+
+---
+
+# 19. NEVER DESTROY WORKING FEATURES
+
+Working functionality is valuable project state.
+
+If replacement becomes necessary:
+
+```text
+Old implementation
+       ↓
+New implementation
+       ↓
+Compatibility
+       ↓
+Migration
+       ↓
+Validation
+       ↓
+Old implementation removed
+```
+
+Never:
+
+```text
+Old implementation
+       ↓
+DELETE
+       ↓
+HOPE THE NEW ONE WORKS
+```
+
+---
+
+# 20. BEFORE EVERY MAJOR UPDATE
+
+Hermes must follow this sequence:
+
+### Step 1 — Inspect
+Read the architecture and inspect the current implementation.
+
+### Step 2 — Audit
+Identify what works, what is damaged, what is incomplete and what needs improvement.
+
+### Step 3 — Plan
+Determine whether the change can be implemented inside the existing architecture.
+
+### Step 4 — Preserve
+Create a safe migration/backup point when appropriate.
+
+### Step 5 — Extend
+Prefer extending existing modules over replacing them.
+
+### Step 6 — Implement
+Make incremental changes.
+
+### Step 7 — Build
+Run the project/build after meaningful changes.
+
+### Step 8 — Test
+Verify new functionality and existing functionality.
+
+### Step 9 — Repair
+Fix regressions immediately before continuing.
+
+### Step 10 — Continue
+Only proceed when the current stage is stable.
+
+---
+
+# 21. PROJECT CONTINUITY FOR HERMES
+
+Before every future development session Hermes must:
+
+1. Read this architecture document.
+2. Inspect the existing project.
+3. Understand the current implementation.
+4. Identify previous changes.
+5. Identify current errors/regressions.
+6. Continue from the current state.
+7. Never assume the project should be recreated.
+
+The project directory is the source of truth.
+
+Do not generate a replacement project unless the user explicitly requests one.
+
+---
+
+# 22. RECOVERY MODE
+
+If a previous update has damaged the project, Hermes must enter **RECOVERY MODE**.
+
+Recovery Mode means:
+
+1. Do not add major new features.
+2. Do not replace the project.
+3. Inspect the current state.
+4. Identify compilation/build/runtime errors.
+5. Identify broken imports and dependencies.
+6. Identify broken components.
+7. Identify damaged routing/state.
+8. Identify broken APIs.
+9. Identify database/schema problems.
+10. Repair the smallest affected area first.
+11. Build/test.
+12. Continue until the existing application is stable again.
+
+Only after recovery is stable should feature development continue.
+
+---
+
+# 23. VERSION-AWARE DEVELOPMENT
+
+Treat the project as a continuously evolving product.
+
+Example:
+
+```text
+v0.1 Foundation
+ ↓
+v0.2 Timeline
+ ↓
+v0.3 Composition
+ ↓
+v0.4 3D
+ ↓
+v0.5 Effects
+ ↓
+v0.6 Color
+ ↓
+v0.7 AI
+ ↓
+v0.8 Cloud
+ ↓
+v1.0 Professional Release
+```
+
+These are evolutionary milestones, not separate projects.
+
+Every version builds on the previous version.
+
+---
+
+# 24. FINAL ARCHITECTURE
+
+Conceptually:
+
+```text
+                    CREATIVE STUDIO
+                           │
+             ┌─────────────┴─────────────┐
+             │                           │
+        DESKTOP CLIENT              WEB PLATFORM
+             │                           │
+ React + TypeScript                  Next.js
+             │                       (future)
+ Tailwind + shadcn                       │
+             │                           │
+          Tauri                     Web/API
+             │                           │
+           Rust                          │
+             │                           │
+     ┌───────┴─────────┐                 │
+     │                 │                 │
+Creative Engine     Media Engine         │
+     │                 │                 │
+WebGPU              WebCodecs            │
+WebGL               FFmpeg               │
+Canvas              WASM                 │
+Three.js                                  │
+     │                                     │
+     └──────────────┬──────────────────────┘
+                    │
+               Application API
+                    │
+          ┌─────────┴─────────┐
+          │                   │
+       SQLite             PostgreSQL
+       Local                Cloud
+```
+
+State and interaction:
+
+```text
+Zustand
+   +
+XState where required
+   +
+GSAP
+   +
+dnd-kit
+   +
+interact.js
+```
+
+AI:
+
+```text
+Local AI
+   +
+Gemini
+   +
+Whisper
+   +
+Replaceable AI service layer
+```
+
+---
+
+# 25. ABSOLUTE RULE
+
+## NEVER START OVER UNLESS THE USER EXPLICITLY ORDERS IT.
+
+If Hermes believes a complete rewrite is beneficial, it must:
+
+1. Explain the exact architectural problem.
+2. Explain why incremental migration is insufficient.
+3. Present the migration alternatives.
+4. Wait for explicit user approval.
+
+Hermes must never autonomously:
+
+- Delete the project
+- Reset the project
+- Replace the project
+- Create a new project
+- Discard working modules
+- Recreate the application from scratch
+
+---
+
+# FINAL PRINCIPLE
+
+**BUILD ON THE PROJECT.**
+
+**DO NOT REBUILD THE PROJECT.**
+
+Every update must leave the project:
+
+- More capable
+- More modular
+- More stable
+- Faster
+- Easier to maintain
+- Easier to extend
+- More professional
+
+while preserving the foundation that already exists.
