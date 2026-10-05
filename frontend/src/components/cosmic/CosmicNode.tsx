@@ -1,39 +1,77 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { useSelectionStore } from '@/stores/selectionStore.ts';
 
-/* ── Node Component ─────────────────────────────────────────────────
-   Draggable node in the Cosmic workspace.
-   Uses pointer events for drag (design file pattern).
-   Emits position changes via the workspace store.
+/* ── Phoenix Node Component ──────────────────────────────────────────
+   Draggable node with property ports on rows (design reference pattern).
+   Uses pointer events for drag, emits position changes via window events.
    ────────────────────────────────────────────────────────────────── */
+
+export interface PortDef {
+  id: string;
+  label: string;
+  type: 'input' | 'output';
+  row: number;
+  color: string;
+}
 
 interface NodeProps {
   id: string;
   title: string;
   titleIcon: string;
-  glowColor: string;          // glow-blue, glow-purple, glow-red, glow-green, glow-white
-  dotColor: string;           // dot-blue, dot-green, etc.
+  nodeType: 'media' | 'audio' | 'text' | 'shape' | 'camera';
   left: number;
   top: number;
   width: number;
   children?: React.ReactNode;
-  onPortIn?: (portId: string) => void;
-  onPortOut?: (portId: string) => void;
-  portPositions?: { id: string; label: string; dotColor: string; y: number; dir: 'in' | 'out' }[];
+  ports?: PortDef[];
+  headerExtra?: React.ReactNode;
 }
 
-const COSMIC_NODE_ZINDEX = 10;
+const NODE_COLORS: Record<string, string> = {
+  media: '#38bdf8',
+  audio: '#4ade80',
+  text: '#a78bfa',
+  shape: '#facc15',
+  camera: '#2dd4bf',
+};
+
+const HEADER_H = 40;
+const ROW_H = 36;
 
 export const CosmicNode: React.FC<NodeProps> = ({
-  id, title, titleIcon, glowColor, dotColor,
-  left, top, width, children, portPositions,
+  id, title, titleIcon, nodeType, left, top, width, children, ports = [], headerExtra,
 }) => {
   const nodeRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [position, setPosition] = useState({ left, top });
+  const color = NODE_COLORS[nodeType] || '#38bdf8';
+  const { setSelection } = useSelectionStore();
+
+  const NODE_TYPE_TO_SELECTION: Record<string, string> = {
+    media: 'video-layer',
+    audio: 'audio-layer',
+    text: 'text-layer',
+    shape: 'shape-layer',
+    camera: 'camera',
+  };
+
+  const handleClick = useCallback(() => {
+    const selType = NODE_TYPE_TO_SELECTION[nodeType] || 'layer';
+    setSelection({
+      type: selType as any,
+      id: parseInt(id, 10) || null,
+      name: title,
+    });
+  }, [id, title, nodeType, setSelection]);
+
+  useEffect(() => {
+    setPosition({ left, top });
+  }, [left, top]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('input, textarea, select, button, .port, .node-dot, .node-header *')) return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, button, .property-port, .node-header *')) return;
     e.preventDefault();
     setIsDragging(true);
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -49,9 +87,9 @@ export const CosmicNode: React.FC<NodeProps> = ({
     const parentRect = parent.getBoundingClientRect();
     let newLeft = e.clientX - parentRect.left - dragOffset.x;
     let newTop = e.clientY - parentRect.top - dragOffset.y;
-    // Clamp to parent bounds
     newLeft = Math.max(0, Math.min(newLeft, parentRect.width - width));
     newTop = Math.max(0, Math.min(newTop, parentRect.height - 80));
+    setPosition({ left: newLeft, top: newTop });
     nodeRef.current.style.left = `${newLeft}px`;
     nodeRef.current.style.top = `${newTop}px`;
   }, [isDragging, dragOffset, width]);
@@ -62,15 +100,21 @@ export const CosmicNode: React.FC<NodeProps> = ({
     try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch {}
   }, [isDragging]);
 
+  useEffect(() => {
+    if (isDragging) {
+      window.dispatchEvent(new CustomEvent('node-position-changed', { detail: { nodeId: id } }));
+    }
+  }, [position, isDragging, id]);
+
   return (
     <div
       ref={nodeRef}
-      className="node"
+      className={`phoenix-node cosmos-node cosmos-node-${nodeType}`}
       style={{
-        left: `${left}px`,
-        top: `${top}px`,
+        left: `${position.left}px`,
+        top: `${position.top}px`,
         width: `${width}px`,
-        zIndex: isDragging ? 20 : COSMIC_NODE_ZINDEX,
+        zIndex: isDragging ? 20 : 10,
         cursor: isDragging ? 'grabbing' : 'grab',
         touchAction: 'none',
       }}
@@ -78,17 +122,15 @@ export const CosmicNode: React.FC<NodeProps> = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
+      onClick={handleClick}
     >
-      {/* Glow bar at top */}
-      <div className={`node-glow-top ${glowColor}`} />
-
       {/* Header */}
-      <div className="node-header">
-        <div className="flex items-center gap-2">
-          <Icon name={titleIcon} size={14} className={`text-${glowColor.split('-')[1]}-400`} />
-          <span>{title}</span>
-        </div>
-        <div className={`node-dot ${dotColor}`} />
+      <div className="node-header h-10 px-3 border-b border-white/10 flex items-center justify-between text-[11px] font-bold bg-black/20 rounded-t-xl">
+        <span className="flex items-center gap-2 text-white">
+          <span style={{ color }}><Icon name={titleIcon} size={14} /></span>
+          {title}
+        </span>
+        {headerExtra}
       </div>
 
       {/* Body */}
@@ -96,31 +138,31 @@ export const CosmicNode: React.FC<NodeProps> = ({
         {children}
       </div>
 
-      {/* Ports */}
-      {portPositions && portPositions.map((port) => (
-        <div key={port.id} className="p-3 pb-4">
-          <div className="flex items-center gap-2 text-[10px] text-[#888]">
-            {port.label}
-            <div className={`node-dot ${port.dotColor}`} />
-          </div>
+      {/* Property Ports */}
+      {ports.map((port) => {
+        const isOutput = port.type === 'output';
+        return (
           <div
-            id={port.id}
-            className={`port port-${port.dir} ${port.dotColor}`}
-            style={{ top: `${port.y}px` }}
+            key={port.id}
+            className={`property-port ${isOutput ? 'output' : 'input'}`}
+            style={{
+              top: `${HEADER_H + (port.row * ROW_H) + (ROW_H / 2)}px`,
+              borderColor: port.color,
+              backgroundColor: '#0d0f12',
+            }}
             onPointerDown={(e) => {
               e.stopPropagation();
-              // Emit port drag start — handled by parent connection layer
               const event = new CustomEvent('port-drag-start', { detail: { portId: port.id, nodeId: id } });
               window.dispatchEvent(event);
             }}
           />
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 };
 
-/* ── Re-export Icon for inline use ────────────────────────────────── */
+/* ── Icon Helper ──────────────────────────────────────────────────── */
 function Icon({ name, size = 14 }: { name: string; size?: number }) {
   const [Cmp, setCmp] = React.useState<React.ComponentType<{ size?: number }> | null>(null);
   React.useEffect(() => {

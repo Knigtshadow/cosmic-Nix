@@ -13,10 +13,28 @@ export type TimelineTab = 'timeline' | 'graph' | 'keys' | 'markers';
 export type GraphMode = 'value' | 'speed';
 export type Project = { id: number; name: string };
 
+export interface LayerInfo {
+  id: number;
+  name: string;
+  type: string;
+  active: boolean;
+  is3D: boolean;
+}
+
 interface WorkspaceState {
   // Project
   activeProject: Project | null;
   setActiveProject: (project: Project | null) => void;
+
+  // Layer selection (shared between Cosmic + Crimson)
+  layersList: LayerInfo[];
+  setLayersList: (layers: LayerInfo[]) => void;
+  selectedLayerId: number;
+  setSelectedLayerId: (id: number) => void;
+
+  // Composition selection
+  selectedCompId: number | null;
+  setSelectedCompId: (id: number | null) => void;
 
   // Workspace mode
   activeWorkspace: WorkspaceMode;
@@ -70,6 +88,23 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     (set, get) => ({
       activeProject: { id: 1, name: 'Deep Space Sequence' },
       setActiveProject: (project) => set({ activeProject: project }),
+
+      layersList: [
+        { id: 1, name: 'Camera Layer 1 (Active 3D)', type: 'camera', active: true, is3D: true },
+        { id: 2, name: 'Point Light 1', type: 'light', active: true, is3D: true },
+        { id: 3, name: 'Text Layer ("DEEP SPACE SUITE")', type: 'text', active: true, is3D: true },
+        { id: 4, name: 'Shape Layer (Nebula Ring)', type: 'shape', active: true, is3D: true },
+        { id: 5, name: 'Adjustment Layer (Grade)', type: 'adjustment', active: true, is3D: true },
+        { id: 6, name: 'Video Footage (1_DeepSpace_Main.mov)', type: 'video', active: true, is3D: true },
+        { id: 7, name: 'Audio Layer (ambient_space.wav)', type: 'audio', active: true, is3D: false },
+        { id: 8, name: 'Null Object 1', type: 'null', active: true, is3D: true },
+      ],
+      setLayersList: (layers) => set({ layersList: layers }),
+      selectedLayerId: 3,
+      setSelectedLayerId: (id) => set({ selectedLayerId: id }),
+
+      selectedCompId: null,
+      setSelectedCompId: (id) => set({ selectedCompId: id }),
 
       activeWorkspace: 'crimson',
       setActiveWorkspace: (mode) => set({ activeWorkspace: mode }),
@@ -140,16 +175,17 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
 /* ── Helper: convert frame ↔ timecode ──────────────────────────── */
 export function frameToTimecode(frame: number, fps: number): string {
-  const totalSeconds = Math.floor(frame / fps);
-  const ff = Math.max(0, frame % fps);
+  const totalFrames = Math.floor(frame);
+  const ff = Math.max(0, totalFrames % fps);
+  const totalSeconds = Math.floor(totalFrames / fps);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `00:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(ff).padStart(2, '0')}`;
+  return `${minutes}:${String(seconds).padStart(2, '0')}:${String(ff).padStart(2, '0')}`;
 }
 
 export function timecodeToFrame(tc: string, fps: number): number {
   const parts = tc.split(':').map(Number);
-  if (parts.length !== 4) return 0;
-  const [, mins, secs, ff] = parts;
+  if (parts.length !== 3) return 0;
+  const [mins, secs, ff] = parts;
   return mins * 60 * fps + secs * fps + ff;
 }

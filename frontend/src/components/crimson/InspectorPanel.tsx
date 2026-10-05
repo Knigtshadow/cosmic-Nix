@@ -1,6 +1,8 @@
 import React from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { Icon } from '@/components/Icon';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { Icon } from '@/components/Icon.tsx';
+import { EffectsPanel } from './EffectsPanel.tsx';
+import { ContextualInspector } from './ContextualInspector.tsx';
 
 /* ── Inspector Panel ───────────────────────────────────────────────────
    Right sidebar in Crimson workspace with 6 tabs:
@@ -17,13 +19,6 @@ const INSPECTOR_TABS: { id: InspectorTab; label: string; icon: string }[] = [
   { id: 'masks', label: 'Masks', icon: 'square-dashed' },
   { id: 'compositing', label: 'Compositing', icon: 'layers' },
   { id: 'animation', label: 'Animation', icon: 'keyframes' },
-];
-
-const PROPERTY_ROWS = [
-  { name: 'Position', value: '[480, 270]', editable: true },
-  { name: 'Scale', value: '100%', editable: true },
-  { name: 'Rotation', value: '0°', editable: true },
-  { name: 'Opacity', value: '100%', editable: true },
 ];
 
 const EFFECTS = [
@@ -58,63 +53,11 @@ export const InspectorPanel: React.FC = () => {
       {/* Tab content — scrollable */}
       <div className="inspector-scroll flex-1 overflow-y-auto">
         {activeInspectorTab === 'properties' && (
-          <div className="property-groups">
-            <div className="property-group">
-              <div className="property-heading">
-                <span className="text-[9px] font-bold text-[#777] uppercase">TRANSFORM</span>
-              </div>
-              {PROPERTY_ROWS.map((prop) => (
-                <div key={prop.name} className="property-row">
-                  <span className="prop-label text-[10px] text-[#888]">{prop.name}</span>
-                  <input
-                    type={prop.editable ? 'text' : 'text'}
-                    readOnly
-                    value={prop.value}
-                    className="prop-input text-[9px] text-right text-[#CCC]"
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="property-group">
-              <div className="property-heading">
-                <span className="text-[9px] font-bold text-[#777] uppercase">SOURCE</span>
-              </div>
-              <div className="property-row">
-                <span className="prop-label text-[10px] text-[#888]">Resolution</span>
-                <span className="prop-value text-[10px] text-[#CCC]">3840×2160</span>
-              </div>
-              <div className="property-row">
-                <span className="prop-label text-[10px] text-[#888]">Duration</span>
-                <span className="prop-value text-[10px] text-[#CCC]">00:00:15:00</span>
-              </div>
-              <div className="property-row">
-                <span className="prop-label text-[10px] text-[#888]">FPS</span>
-                <span className="prop-value text-[10px] text-[#CCC]">24</span>
-              </div>
-            </div>
-          </div>
+          <ContextualInspector />
         )}
 
         {activeInspectorTab === 'effects' && (
-          <div className="effect-list">
-            {EFFECTS.map((effect) => (
-              <div key={effect.name} className="effect-item flex items-center justify-between px-2 py-1.5 cursor-pointer hover:bg-[#222222] rounded-sm">
-                <div className="flex items-center gap-2">
-                  <Icon name={effect.icon} size={11} className={effect.active ? 'text-blue-400' : 'text-[#666]'} />
-                  <span className="text-[10px] text-[#AAA]">{effect.name}</span>
-                </div>
-                <div
-                  className={`effect-toggle w-3 h-3 rounded-full ${effect.active ? 'bg-blue-500' : 'bg-[#444]'}`}
-                />
-              </div>
-            ))}
-            <div className="px-2 pt-2 border-t border-[#222]">
-              <button className="btn btn-accent w-full text-[9px]">
-                <Icon name="plus" size={10} /> Add Effect
-              </button>
-            </div>
-          </div>
+          <EffectsPanel />
         )}
 
         {activeInspectorTab === 'controls' && (

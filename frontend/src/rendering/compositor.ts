@@ -9,8 +9,8 @@ import {
   RenderOptions,
   NodeType,
 } from './types';
-import { createQuadGeometry, createViewMatrix, multiplyMat3, createTranslationMatrix, createScaleMatrix, createRotationMatrix, createIdentityMatrix } from './layer-quad';
-import { renderLayerToTexture } from './effects/effect-chain';
+import { createQuadGeometry, createViewMatrix, multiplyMat3, createTranslationMatrix, createScaleMatrix, createRotationMatrix, createIdentityMatrix } from './layer-quad.ts';
+import { renderLayerToTexture } from './effects/effect-chain.ts';
 
 const GL_FALLBACK_ERROR = 'WebGL2 not available — compositor running in CPU fallback mode';
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Icon } from '@/components/Icon';
+import { Icon } from '@/components/Icon.tsx';
 
 /* ── Main Composition Node ─────────────────────────────────────────────
    Merges video + audio into a single comp output.

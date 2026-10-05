@@ -15,6 +15,9 @@ BASE_DIR = Path(__file__).parent.parent  # Points to Cosmic Nix/
 # Backend directory
 BACKEND_DIR = Path(__file__).parent
 
+# Design file directory (Phoenix UI)
+DESIGN_FILE_DIR = BACKEND_DIR / 'static'
+
 # Upload folder (videos)
 UPLOAD_FOLDER = BASE_DIR / 'uploads'
 

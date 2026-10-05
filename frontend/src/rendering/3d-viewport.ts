@@ -1,5 +1,5 @@
-import { ThreeDSceneManager } from './three-3d';
-import { Compositor } from './compositor';
+import { ThreeDSceneManager } from './three-3d.ts';
+import { Compositor } from './compositor.ts';
 
 export interface CompositionLayer {
   id: string;

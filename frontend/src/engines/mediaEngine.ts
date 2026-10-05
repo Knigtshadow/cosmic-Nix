@@ -11,7 +11,7 @@
  * missing-media detection + relink. Does NOT touch the filesystem (browser has
  * none); status is driven by the import/probe flow (backend `/api/media/probe`).
  */
-import type { MediaType } from './folderEngine';
+import type { MediaType } from './folderEngine.ts';
 
 export type FootageStatus = 'present' | 'missing' | 'offline';
 

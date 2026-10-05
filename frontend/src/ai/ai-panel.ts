@@ -1,7 +1,7 @@
 // AI Panel controller — wires AI panel UI to AIEngineClient
 // Phase 11: AI Layer
 
-import { aiClient } from './ai-client';
+import { aiClient } from './ai-client.ts';
 
 export function initAiPanel(): void {
   const panel = document.getElementById('ai-panel');

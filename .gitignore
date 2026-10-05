@@ -53,3 +53,10 @@ backend/remove_duplicates.py
 !backend/static/main-*.js
 !backend/static/main-*.css
 !backend/static/index.html
+
+# Worktrees (embedded git repos)
+.worktrees/
+
+# Test artifacts
+frontend/test-results/
+frontend/playwright-report/

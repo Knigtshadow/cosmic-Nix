@@ -2,12 +2,12 @@
 // Mounting is handled by main.tsx → App → CosmicApp.
 // Do NOT double-mount here.
 
-import { COSMIC_NIX_SYSTEMS } from '../arch/cosmicSystems';
-import { preferencesStore } from '../stores/preferencesStore';
-import { getProjectData, validateProjectData } from '../engines/projectEngine';
-import { getFolderSnapshot } from '../engines/folderEngine';
-import { getMediaSnapshot } from '../engines/mediaEngine';
-import { getCompSnapshot } from '../engines/compEngine';
+import { COSMIC_NIX_SYSTEMS } from '../arch/cosmicSystems.ts';
+import { preferencesStore } from '../stores/preferencesStore.ts';
+import { getProjectData, validateProjectData } from '../engines/projectEngine.ts';
+import { getFolderSnapshot } from '../engines/folderEngine.ts';
+import { getMediaSnapshot } from '../engines/mediaEngine.ts';
+import { getCompSnapshot } from '../engines/compEngine.ts';
 
 // Phase 1 — capability/subsystem registry (AI graph seed)
 declare global {

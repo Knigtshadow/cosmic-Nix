@@ -3,7 +3,7 @@
 ## Project Structure
 
 ```
-D:/AI video audit/
+D:/AI projects/Applications/Cosmic_Nix/
 ├── AI_Moodboard_V5.1.html          ← Main HTML design (standalone, no backend needed)
 └── Cosmic Nix/
     ├── backend/                    ← Flask backend server
@@ -28,7 +28,7 @@ D:/AI video audit/
 Open terminal and run:
 
 ```bash
-cd D:/AI video audit/Cosmic Nix/backend
+cd D:/AI projects/Applications/Cosmic_Nix/backend
 pip install -r requirements.txt
 ```
 
@@ -42,7 +42,7 @@ pip install -r requirements.txt
 ### **Step 2: Start the Flask Server**
 
 ```bash
-cd D:/AI video audit/Cosmic Nix/backend
+cd D:/AI projects/Applications/Cosmic_Nix/backend
 python server.py
 ```
 
@@ -52,8 +52,8 @@ VIDEO EDITOR AI - FLASK SERVER
 ======================================================================
 
 Server running at: http://127.0.0.1:5000
-Upload folder: D:/AI video audit/Cosmic Nix/uploads
-Demo folder: D:/AI video audit/Cosmic Nix/demo_test
+Upload folder: D:/AI projects/Applications/Cosmic_Nix/Cosmic Nix/uploads
+Demo folder: D:/AI projects/Applications/Cosmic_Nix/Cosmic Nix/demo_test
 
 Press Ctrl+C to stop the server
 ======================================================================
@@ -77,7 +77,7 @@ Just open the HTML file directly:
 
 ```bash
 # Open in browser:
-D:/AI video audit/Cosmic Nix/templates/index.html
+D:/AI projects/Applications/Cosmic_Nix/Cosmic Nix/templates/index.html
 ```
 
 **No installation needed!**
@@ -89,7 +89,7 @@ D:/AI video audit/Cosmic Nix/templates/index.html
 Run the server:
 
 ```bash
-cd D:/AI video audit/Cosmic Nix/backend
+cd D:/AI projects/Applications/Cosmic_Nix/backend
 python server.py
 ```
 
@@ -186,7 +186,7 @@ pip install flask
 ls templates/
 
 # If empty, restore from original:
-cp D:/AI video audit/AI_Moodboard_V5.1.html templates/index.html
+cp D:/AI projects/Applications/Cosmic_Nix/AI_Moodboard_V5.1.html templates/index.html
 ```
 
 ---
@@ -205,7 +205,7 @@ cp D:/AI video audit/AI_Moodboard_V5.1.html templates/index.html
 **Ready to start? Run Step 1:**
 
 ```bash
-cd D:/AI video audit/Cosmic Nix/backend
+cd D:/AI projects/Applications/Cosmic_Nix/backend
 pip install -r requirements.txt
 ```
 

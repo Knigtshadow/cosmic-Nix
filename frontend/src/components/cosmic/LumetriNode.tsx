@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Icon } from '@/components/Icon';
+import { Icon } from '@/components/Icon.tsx';
 
 /* ── Lumetri Color Grade Node ─────────────────────────────────────────
    Color correction effect node with preset buttons.

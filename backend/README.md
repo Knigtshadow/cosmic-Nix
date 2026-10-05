@@ -34,7 +34,7 @@ Flask-based backend server for the Video Editor AI web application.
 ### Installation
 
 ```bash
-cd D:/AI video audit/Cosmic Nix/backend
+cd D:/AI projects/Applications/Cosmic_Nix/backend
 
 # Install dependencies
 pip install flask werkzeug
@@ -46,8 +46,8 @@ python server.py
 ### Access
 
 - Server: http://127.0.0.1:5000
-- Upload folder: `D:/AI video audit/Cosmic Nix/uploads/`
-- Demo videos: `D:/AI video audit/Cosmic Nix/demo_test/`
+- Upload folder: `D:/AI projects/Applications/Cosmic_Nix/uploads/`
+- Demo videos: `D:/AI projects/Applications/Cosmic_Nix/demo_test/`
 
 ## API Endpoints
 

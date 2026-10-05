@@ -1,49 +1,560 @@
-import React from 'react';
-import { MediaNode } from './MediaNode';
-import { TransformNode } from './TransformNode';
-import { LumetriNode } from './LumetriNode';
-import { CompNode } from './CompNode';
-import { PreviewNode } from './PreviewNode';
-import { NodeGraphCanvas } from './NodeGraphCanvas';
-import { FloatingAIPrompt } from './FloatingAIPrompt';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { CosmicNode, PortDef } from './CosmicNode.tsx';
+import { StarfieldCanvas } from './StarfieldCanvas.tsx';
 
-/* ── Cosmic Workspace ────────────────────────────────────────────────
-   The node-graph compositor workspace.
-   Mirrors the design file's #cosmic-workspace section exactly:
-   - 5 draggable nodes (Media → Transform → Lumetri FX → Main Comp → Preview)
-   - SVG bezier connections between ports
-   - Floating AI prompt bar at bottom center
-   - Title overlay at top
+/* ── Phoenix Cosmic Workspace ────────────────────────────────────────
+   5 node types: Media, Audio, Text, Shape, Camera
+   Property ports on rows, gradient wires with pulse animation.
+   Astral Inspector slide-out drawer, Layers Hub floating bubble.
    ────────────────────────────────────────────────────────────────── */
 
+const NODE_COLORS: Record<string, string> = {
+  media: '#38bdf8',
+  audio: '#4ade80',
+  text: '#a78bfa',
+  shape: '#facc15',
+  camera: '#2dd4bf',
+};
+
+const NODE_WIDTHS: Record<string, number> = {
+  media: 220,
+  audio: 220,
+  text: 240,
+  shape: 240,
+  camera: 230,
+};
+
+const HEADER_H = 40;
+const ROW_H = 36;
+
+interface LayerInfo {
+  id: number;
+  name: string;
+  type: string;
+  active: boolean;
+  is3D: boolean;
+}
+
+interface EffectInfo {
+  id: string;
+  name: string;
+  category: string;
+  active: boolean;
+  intensity?: number;
+  split?: number;
+  amount?: number;
+  radius?: number;
+  contrast?: number;
+}
+
+interface LayerProperties {
+  camera: { focalLength: number; zoom: number; aperture: number; blurLevel: number; focusDistance: number; pointOfInterestX: number; pointOfInterestY: number; pointOfInterestZ: number; irisShape: string; enableDepthOfField: boolean };
+  light: { lightType: string; intensity: number; color: string; coneAngle: number; falloff: string };
+  text: { textContent: string; fontFamily: string; fontSize: number; tracking: number; leading: number; baselineShift: number; strokeWidth: number; extrudeDepth: number; fillColor: string; strokeColor: string; opacity: number; positionX: number; positionY: number; scale: number; rotation: number; skew: number; blendMode: string; dropShadow: boolean; textAnimator: string; animator3D: string };
+  shape: { shapeType: string; width: number; height: number; size: number; points: number; innerRadius: number; roundness: number; fillColor: string; strokeColor: string; strokeWidth: number; opacity: number; positionX: number; positionY: number; rotation: number; scale: number; dropShadow: boolean };
+  adjustment: { exposure: number; contrast: number; saturation: number; tintColor: string; blur: number };
+  video: { speed: number; timeScale: number; colorGrade: string; brightness: number; contrast: number };
+  audio: { gain: number; eqLow: number; eqMid: number; eqHigh: number; pan: number };
+  nullObj: { positionX: number; positionY: number; positionZ: number; scale: number };
+}
+
 export const CosmicWorkspace: React.FC = () => {
+  const { activeWorkspace, layersList, setLayersList, selectedLayerId, setSelectedLayerId } = useWorkspaceStore();
+  const [showLayersModal, setShowLayersModal] = useState(false);
+  const [showAstralProps, setShowAstralProps] = useState(false);
+  const [activeTabPanel, setActiveTabPanel] = useState<'properties' | 'effects'>('properties');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(4.2);
+  const [duration, setDuration] = useState(10.0);
+  const [zoom, setZoom] = useState(1.0);
+  const [isWiring, setIsWiring] = useState(false);
+  const [wiringStart, setWiringStart] = useState<{ node: string; row: number; isOutput: boolean; portId: string } | null>(null);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [connections, setConnections] = useState<Array<{ fromNode: string; fromRow: number; fromPort: string; toNode: string; toRow: number; toPort: string }>>([
+    { fromNode: 'media', fromRow: 0, fromPort: 'out_stream', toNode: 'text', toRow: 0, toPort: 'text_string' }
+  ]);
+
+  const [effectsList] = useState<EffectInfo[]>([
+    { id: 'fx1', name: 'Deep Space Glow', category: 'Stylize', active: true, intensity: 75 },
+    { id: 'fx2', name: 'Nebula Chromatic Aberration', category: 'Distort', active: false, split: 12 },
+    { id: 'fx3', name: 'Cinematic Film Grain', category: 'Noise & Grain', active: true, amount: 24 },
+    { id: 'fx4', name: 'Starfield Lens Blur', category: 'Blur & Sharpen', active: false, radius: 15 },
+    { id: 'fx5', name: 'Phoenix Color Grading LUT', category: 'Color Correction', active: true, contrast: 18 },
+  ]);
+
+  const [layerProperties, setLayerProperties] = useState<LayerProperties>({
+    camera: { focalLength: 50, zoom: 1200, aperture: 2.8, blurLevel: 100, focusDistance: 1250, pointOfInterestX: 960, pointOfInterestY: 540, pointOfInterestZ: 0, irisShape: 'Circular', enableDepthOfField: true },
+    light: { lightType: 'Point', intensity: 100, color: '#ffffff', coneAngle: 45, falloff: 'Smooth' },
+    text: { textContent: 'DEEP SPACE SUITE', fontFamily: 'Inter', fontSize: 72, tracking: 150, leading: 84, baselineShift: 0, strokeWidth: 2, extrudeDepth: 45, fillColor: '#ffffff', strokeColor: '#38bdf8', opacity: 100, positionX: 0, positionY: 0, scale: 100, rotation: 0, skew: 0, blendMode: 'Normal', dropShadow: true, textAnimator: 'None', animator3D: 'None' },
+    shape: { shapeType: 'Star', width: 200, height: 200, size: 150, points: 5, innerRadius: 60, roundness: 0, fillColor: '#6366f1', strokeColor: '#38bdf8', strokeWidth: 4, opacity: 100, positionX: 0, positionY: 0, rotation: 0, scale: 100, dropShadow: true },
+    adjustment: { exposure: 0.2, contrast: 15, saturation: 110, tintColor: '#38bdf8', blur: 0 },
+    video: { speed: 1.0, timeScale: 100, colorGrade: 'Cinematic', brightness: 0, contrast: 10 },
+    audio: { gain: 85, eqLow: 3.5, eqMid: 0.0, eqHigh: -1.2, pan: 0 },
+    nullObj: { positionX: 0, positionY: 0, positionZ: 0, scale: 100 },
+  });
+
+  const [nodes, setNodes] = useState({
+    media: { x: 60, y: 150 },
+    text: { x: 380, y: 100 },
+    shape: { x: 380, y: 300 },
+    camera: { x: 740, y: 150 },
+    audio: { x: 60, y: 300 },
+  });
+
+  const draggingNode = useRef<string | null>(null);
+  const dragOffset = useRef({ x: 0, y: 0 });
+
+  const getPortCoords = useCallback((nodeId: string, rowIndex: number, isOutput: boolean) => {
+    const node = nodes[nodeId as keyof typeof nodes];
+    if (!node) return { x: 0, y: 0 };
+    const width = NODE_WIDTHS[nodeId] || 230;
+    const x = isOutput ? node.x + width : node.x;
+    const y = node.y + HEADER_H + (rowIndex * ROW_H) + (ROW_H / 2);
+    return { x, y };
+  }, [nodes]);
+
+  const drawElasticWire = useCallback((pOut: { x: number; y: number }, pIn: { x: number; y: number }) => {
+    const dx = Math.abs(pIn.x - pOut.x);
+    const tensionX = Math.max(dx * 0.5, 50);
+    const droop = dx * 0.15;
+    return `M ${pOut.x} ${pOut.y} C ${pOut.x + tensionX} ${pOut.y + droop}, ${pIn.x - tensionX} ${pIn.y + droop}, ${pIn.x} ${pIn.y}`;
+  }, []);
+
+  const isPortConnected = useCallback((nodeId: string, portId: string, isOutput: boolean) => {
+    return connections.some(c =>
+      (isOutput && c.fromNode === nodeId && c.fromPort === portId) ||
+      (!isOutput && c.toNode === nodeId && c.toPort === portId)
+    );
+  }, [connections]);
+
+  const isNodeConnected = useCallback((nodeId: string) => {
+    return connections.some(c => c.fromNode === nodeId || c.toNode === nodeId);
+  }, [connections]);
+
+  const getPortStyle = useCallback((nodeId: string, isActive: boolean) => {
+    const color = NODE_COLORS[nodeId];
+    return isActive
+      ? { borderColor: color, backgroundColor: color, boxShadow: `0 0 10px ${color}` }
+      : { borderColor: color, backgroundColor: '#0d0f12' };
+  }, []);
+
+  const startWiringFrom = useCallback((e: React.PointerEvent, nodeId: string, rowIndex: number, isOutput: boolean, portId: string) => {
+    e.stopPropagation();
+    setIsWiring(true);
+    setWiringStart({ node: nodeId, row: rowIndex, isOutput, portId });
+    setMousePos({ x: e.clientX, y: e.clientY });
+  }, []);
+
+  const finishWiringTo = useCallback((nodeId: string, rowIndex: number, isOutput: boolean, portId: string) => {
+    if (isWiring && wiringStart && wiringStart.node !== nodeId) {
+      if (wiringStart.isOutput !== isOutput) {
+        const newConn = wiringStart.isOutput
+          ? { fromNode: wiringStart.node, fromRow: wiringStart.row, fromPort: wiringStart.portId, toNode: nodeId, toRow: rowIndex, toPort: portId }
+          : { fromNode: nodeId, fromRow: rowIndex, fromPort: portId, toNode: wiringStart.node, toRow: wiringStart.row, toPort: wiringStart.portId };
+
+        if (!connections.some(c => c.fromNode === newConn.fromNode && c.fromPort === newConn.fromPort && c.toNode === newConn.toNode && c.toPort === newConn.toPort)) {
+          setConnections([...connections, newConn]);
+        }
+      }
+    }
+    setIsWiring(false);
+    setWiringStart(null);
+  }, [isWiring, wiringStart, connections]);
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      setMousePos({ x: e.clientX, y: e.clientY });
+    };
+    const onMouseUp = () => {
+      if (isWiring) {
+        setIsWiring(false);
+        setWiringStart(null);
+      }
+      draggingNode.current = null;
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [isWiring]);
+
+  const handleNodeMouseDown = useCallback((e: React.PointerEvent, id: string) => {
+    if ((e.target as HTMLElement).classList.contains('property-port') || (e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'SELECT' || (e.target as HTMLElement).tagName === 'BUTTON') return;
+    draggingNode.current = id;
+    const nodeRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    dragOffset.current = { x: e.clientX - nodeRect.left, y: e.clientY - nodeRect.top };
+  }, []);
+
+  const handleNodeMouseMove = useCallback((e: React.PointerEvent) => {
+    if (!draggingNode.current) return;
+    const id = draggingNode.current;
+    setNodes(prev => ({
+      ...prev,
+      [id]: { x: e.clientX - dragOffset.current.x, y: e.clientY - dragOffset.current.y }
+    }));
+  }, []);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval>;
+    if (isPlaying) {
+      timer = setInterval(() => {
+        setCurrentTime(prev => prev >= duration ? 0 : prev + 0.033);
+      }, 33);
+    }
+    return () => clearInterval(timer);
+  }, [isPlaying, duration]);
+
+  const formatTimecode = useCallback((sec: number) => {
+    const totalFrames = Math.floor(sec * 30);
+    const mins = Math.floor((totalFrames % 108000) / 1800);
+    const secs = Math.floor((totalFrames % 1800) / 30);
+    const frames = totalFrames % 30;
+    return `${mins}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+  }, []);
+
+  const selectedLayer = layersList.find(l => l.id === selectedLayerId) || layersList[0];
+
+  const mediaPorts: PortDef[] = [
+    { id: 'out_stream', label: 'Out Stream', type: 'output', row: 0, color: '#38bdf8' },
+  ];
+
+  const audioPorts: PortDef[] = [
+    { id: 'audio_gain', label: 'Gain', type: 'input', row: 0, color: '#4ade80' },
+    { id: 'audio_eq', label: 'EQ Low', type: 'input', row: 1, color: '#4ade80' },
+  ];
+
+  const textPorts: PortDef[] = [
+    { id: 'text_string', label: 'String', type: 'input', row: 0, color: '#a78bfa' },
+    { id: 'text_size', label: 'Size', type: 'input', row: 1, color: '#a78bfa' },
+    { id: 'text_tracking', label: 'Tracking', type: 'input', row: 2, color: '#a78bfa' },
+  ];
+
+  const shapePorts: PortDef[] = [
+    { id: 'shape_type', label: 'Type', type: 'input', row: 0, color: '#facc15' },
+    { id: 'shape_scale', label: 'Scale', type: 'input', row: 1, color: '#facc15' },
+  ];
+
+  const cameraPorts: PortDef[] = [
+    { id: 'cam_focal', label: 'Focal Len', type: 'input', row: 0, color: '#2dd4bf' },
+    { id: 'cam_aperture', label: 'Aperture', type: 'input', row: 1, color: '#2dd4bf' },
+  ];
+
   return (
-    <div id="cosmic-workspace" className="absolute inset-0">
-      {/* Title overlay */}
-      <div className="fixed top-20 left-1/2 -translate-x-1/2 text-[10px] font-mono tracking-widest text-[#555] uppercase z-0 pointer-events-none">
-        Comp 1: Deep Space Sequence • Node Graph Active
+    <div className="absolute inset-0 overflow-hidden">
+      <StarfieldCanvas />
+
+      {/* Layers Hub Floating Bubble */}
+      <div className="absolute top-4 left-6 z-50">
+        <button onClick={() => setShowLayersModal(!showLayersModal)} className="floating-layers-bubble bg-[#15181e]/90 border border-purple-500/40 text-purple-300 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold cursor-pointer">
+          <span className="text-sm">☰</span>
+          <span>Layers Hub ({layersList.length})</span>
+          <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></div>
+        </button>
+
+        {showLayersModal && (
+          <div className="absolute top-12 left-0 w-80 phoenix-panel p-4 z-50 shadow-2xl border border-[#242933] rounded-xl">
+            <div className="flex justify-between items-center pb-3 border-b border-[#242933] mb-3 text-xs font-bold text-white">
+              <span className="flex items-center gap-2"><span className="text-purple-400">☰</span> All Composition Layers</span>
+              <button onClick={() => setShowLayersModal(false)} className="text-[#94a3b8] hover:text-white">✕</button>
+            </div>
+            <div className="space-y-1.5 max-h-64 overflow-y-auto text-[11px]">
+              {layersList.map(layer => (
+                <div key={layer.id} onClick={() => { setSelectedLayerId(layer.id); setShowLayersModal(false); }} className={`flex items-center justify-between px-3 py-2 rounded border cursor-pointer ${selectedLayerId === layer.id ? 'bg-indigo-600/20 border-indigo-500 text-white' : 'bg-[#0d0f12] border-[#242933] text-gray-300 hover:bg-[#1e232d]'}`}>
+                  <span>{layer.id}. {layer.name}</span>
+                  <span className="text-[9px] font-mono text-[#94a3b8] uppercase bg-black/40 px-2 py-0.5 rounded">{layer.type}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* SVG connection layer */}
-      <NodeGraphCanvas />
+      {/* Astral Inspector Toggle */}
+      <div className="absolute right-0 top-1/2 -translate-y-1/2 z-50 flex items-center">
+        <button
+          onClick={() => setShowAstralProps(!showAstralProps)}
+          className="bg-[#15181e]/90 border-l border-y border-indigo-500/50 text-indigo-300 px-2.5 py-6 rounded-l-xl hover:bg-[#1e232d] transition-all shadow-2xl flex flex-col items-center gap-3 text-xs font-semibold cursor-pointer backdrop-blur"
+          title="Toggle Astral Starry Inspector"
+        >
+          <span className={`text-indigo-400 animate-pulse ${showAstralProps ? '' : ''}`}>{showAstralProps ? '▶' : '◀'}</span>
+          <span style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}>Astral Inspector</span>
+        </button>
+      </div>
 
-      {/* Node: Media Input */}
-      <MediaNode />
+      {/* Astral Inspector Drawer */}
+      <div className={`absolute top-0 right-0 w-80 h-full astral-starry-drawer z-50 p-5 flex flex-col overflow-y-auto ${showAstralProps ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 pointer-events-none'}`}>
+        <div className="flex justify-between items-center pb-3 border-b border-indigo-500/30 mb-4 text-xs font-bold text-white">
+          <div className="flex gap-4">
+            <button onClick={() => setActiveTabPanel('properties')} className={`pb-1 transition-colors ${activeTabPanel === 'properties' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-[#94a3b8] hover:text-white'}`}>Properties</button>
+            <button onClick={() => setActiveTabPanel('effects')} className={`pb-1 transition-colors ${activeTabPanel === 'effects' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-[#94a3b8] hover:text-white'}`}>Effects Panel</button>
+          </div>
+          <button onClick={() => setShowAstralProps(false)} className="text-[#94a3b8] hover:text-white">✕</button>
+        </div>
 
-      {/* Node: Transform */}
-      <TransformNode />
+        {activeTabPanel === 'properties' ? (
+          <div className="space-y-4">
+            <div>
+              <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-2 font-mono">Active Target</div>
+              <div className="bg-indigo-950/40 border border-indigo-500/30 rounded px-3 py-2 text-[11px] font-mono text-indigo-200 shadow-inner">
+                {selectedLayer.name}
+              </div>
+            </div>
 
-      {/* Node: Lumetri Grade */}
-      <LumetriNode />
+            {selectedLayer.type === 'text' ? (
+              <div className="space-y-4 text-xs">
+                <div>
+                  <div className="text-indigo-300 text-[10px] mb-2 font-bold border-b border-indigo-500/20 pb-1">Source Text</div>
+                  <input type="text" value={layerProperties.text.textContent} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, textContent: e.target.value } })} className="w-full bg-black/40 border border-indigo-500/30 rounded px-2.5 py-1.5 text-white outline-none focus:border-indigo-400" />
+                </div>
+                <div>
+                  <div className="text-indigo-300 text-[10px] mb-2 font-bold border-b border-indigo-500/20 pb-1">Character & Layout</div>
+                  <div className="space-y-2.5">
+                    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
+                      <span>Font Size</span>
+                      <div className="flex items-center gap-2">
+                        <input type="range" min="12" max="200" value={layerProperties.text.fontSize} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, fontSize: Number(e.target.value) } })} className="w-24" />
+                        <span className="font-mono text-purple-300 w-8 text-right">{layerProperties.text.fontSize}px</span>
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
+                      <span>Tracking</span>
+                      <div className="flex items-center gap-2">
+                        <input type="range" min="0" max="500" value={layerProperties.text.tracking} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, tracking: Number(e.target.value) } })} className="w-24" />
+                        <span className="font-mono text-purple-300 w-8 text-right">{layerProperties.text.tracking}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-indigo-300 text-[10px] mb-2 font-bold border-b border-indigo-500/20 pb-1">3D Cinematic Animators</div>
+                  <div className="space-y-2.5">
+                    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
+                      <span>Preset 3D</span>
+                      <select value={layerProperties.text.animator3D} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, animator3D: e.target.value } })} className="bg-black/60 border border-indigo-500/30 text-white text-[10px] rounded px-2 py-1 outline-none">
+                        <option value="None">None</option>
+                        <option value="Z-Space Fly-In">Z-Space Fly-In</option>
+                        <option value="3D Kinetic Wave">3D Kinetic Wave</option>
+                        <option value="Flip & Spin 3D">Flip & Spin 3D</option>
+                        <option value="Matrix Depth Drop">Matrix Depth Drop</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-8 text-[#94a3b8]">
+                <div className="text-2xl text-indigo-400 mb-2">◆</div>
+                <p>Astral Properties Synchronized</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3 text-xs">
+            <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-2 font-mono">Applied Effects & Filters</div>
+            {effectsList.map(fx => (
+              <div key={fx.id} className="bg-indigo-950/25 border border-indigo-500/25 rounded-lg p-2.5 space-y-2 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white flex items-center gap-2"><span className="text-indigo-400">✦</span> {fx.name}</span>
+                  <input type="checkbox" checked={fx.active} onChange={() => {}} className="cursor-pointer accent-indigo-500" />
+                </div>
+                <div className="text-[10px] text-[#94a3b8] flex justify-between items-center">
+                  <span>Category: {fx.category}</span>
+                  <span className="text-indigo-300 font-mono">{fx.intensity || fx.split || fx.amount || fx.radius || fx.contrast}</span>
+                </div>
+              </div>
+            ))}
+            <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
+              + Add New Effect
+            </button>
+          </div>
+        )}
+      </div>
 
-      {/* Node: Main Comp */}
-      <CompNode />
+      {/* Wire SVG Layer */}
+      <div className="absolute inset-0 z-10 p-8 pt-16 pointer-events-none">
+        <svg className="wire-svg">
+          <defs>
+            {connections.map((conn, idx) => {
+              const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+              const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+              return (
+                <linearGradient key={`grad-${idx}`} id={`wire-grad-${idx}`} x1={pOut.x} y1={pOut.y} x2={pIn.x} y2={pIn.y} gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor={NODE_COLORS[conn.fromNode]} />
+                  <stop offset="100%" stopColor={NODE_COLORS[conn.toNode]} />
+                </linearGradient>
+              );
+            })}
+            {isWiring && wiringStart && (
+              <linearGradient id="wire-grad-active" x1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).x} y1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).y} x2={mousePos.x} y2={mousePos.y} gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor={wiringStart.isOutput ? NODE_COLORS[wiringStart.node] : '#ffffff'} />
+                <stop offset="100%" stopColor={wiringStart.isOutput ? '#ffffff' : NODE_COLORS[wiringStart.node]} />
+              </linearGradient>
+            )}
+          </defs>
+          {connections.map((conn, idx) => {
+            const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+            const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+            return (
+              <path key={idx} d={drawElasticWire(pOut, pIn)} className="wire-line" stroke={`url(#wire-grad-${idx})`} />
+            );
+          })}
+          {isWiring && wiringStart && (() => {
+            const pStart = getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput);
+            const pOut = wiringStart.isOutput ? pStart : mousePos;
+            const pIn = wiringStart.isOutput ? mousePos : pStart;
+            return (
+              <path d={drawElasticWire(pOut, pIn)} stroke="url(#wire-grad-active)" strokeWidth="3" strokeDasharray="6 4" fill="none" />
+            );
+          })()}
+        </svg>
 
-      {/* Node: Preview Monitor */}
-      <PreviewNode />
+        {/* Media Node */}
+        <CosmicNode
+          id="media"
+          title="Video Source"
+          titleIcon="film"
+          nodeType="media"
+          left={nodes.media.x}
+          top={nodes.media.y}
+          width={220}
+          ports={mediaPorts}
+        >
+          <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors">Out Stream</span>
+            <span className="font-mono text-sky-300/70">1_DeepSpace</span>
+            <div className="property-port output" style={getPortStyle('media', isPortConnected('media', 'out_stream', true))} onPointerDown={(e) => startWiringFrom(e, 'media', 0, true, 'out_stream')} />
+          </div>
+          <div className="p-2 bg-black/20 rounded-b-xl flex justify-center">
+            <div className="border border-sky-500/30 rounded-lg relative flex items-center justify-center bg-[#090b0e] shadow-inner group w-full h-[110px]">
+              <span className="text-sky-400/40 text-3xl group-hover:text-sky-400 transition-colors drop-shadow-lg cursor-pointer">▶</span>
+              <div className="absolute bottom-1.5 right-1.5 bg-black/80 px-1 py-0.5 rounded text-[8px] text-sky-200 font-mono pointer-events-none">1920x1080</div>
+            </div>
+          </div>
+        </CosmicNode>
 
-      {/* Floating AI Prompt */}
-      <FloatingAIPrompt />
+        {/* Audio Node */}
+        <CosmicNode
+          id="audio"
+          title="SFX Audio"
+          titleIcon="volume-high"
+          nodeType="audio"
+          left={nodes.audio.x}
+          top={nodes.audio.y}
+          width={220}
+          ports={audioPorts}
+          headerExtra={
+            <div className="mini-waveform">
+              <span></span><span></span><span></span><span></span>
+            </div>
+          }
+        >
+          <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('audio', isPortConnected('audio', 'audio_gain', false))} onPointerDown={(e) => startWiringFrom(e, 'audio', 0, false, 'audio_gain')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Gain</span>
+            <input type="range" min="0" max="100" value={layerProperties.audio.gain} onChange={(e) => setLayerProperties({ ...layerProperties, audio: { ...layerProperties.audio, gain: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
+            <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.gain}</span>
+          </div>
+          <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('audio', isPortConnected('audio', 'audio_eq', false))} onPointerDown={(e) => startWiringFrom(e, 'audio', 1, false, 'audio_eq')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">EQ Low</span>
+            <input type="range" min="0" max="10" step="0.1" value={layerProperties.audio.eqLow} onChange={(e) => setLayerProperties({ ...layerProperties, audio: { ...layerProperties.audio, eqLow: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
+            <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.eqLow}</span>
+          </div>
+        </CosmicNode>
+
+        {/* Text Node */}
+        <CosmicNode
+          id="text"
+          title="Typography Layer"
+          titleIcon="font"
+          nodeType="text"
+          left={nodes.text.x}
+          top={nodes.text.y}
+          width={240}
+          ports={textPorts}
+        >
+          <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('text', isPortConnected('text', 'text_string', false))} onPointerDown={(e) => startWiringFrom(e, 'text', 0, false, 'text_string')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">String</span>
+            <input type="text" value={layerProperties.text.textContent} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, textContent: e.target.value } })} className="w-28 bg-black/40 border border-[#242933] rounded px-1.5 py-1 text-white pointer-events-auto outline-none focus:border-purple-500 shadow-inner" />
+            <div className="property-port output" style={getPortStyle('text', isPortConnected('text', 'text_string', true))} onPointerDown={(e) => startWiringFrom(e, 'text', 0, true, 'text_string')} />
+          </div>
+          <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('text', isPortConnected('text', 'text_size', false))} onPointerDown={(e) => startWiringFrom(e, 'text', 1, false, 'text_size')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Size</span>
+            <input type="range" min="12" max="180" value={layerProperties.text.fontSize} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, fontSize: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
+            <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.fontSize}</span>
+          </div>
+          <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('text', isPortConnected('text', 'text_tracking', false))} onPointerDown={(e) => startWiringFrom(e, 'text', 2, false, 'text_tracking')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Tracking</span>
+            <input type="range" min="0" max="500" value={layerProperties.text.tracking} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, tracking: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
+            <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.tracking}</span>
+          </div>
+        </CosmicNode>
+
+        {/* Shape Node */}
+        <CosmicNode
+          id="shape"
+          title="Shape Generator"
+          titleIcon="shapes"
+          nodeType="shape"
+          left={nodes.shape.x}
+          top={nodes.shape.y}
+          width={240}
+          ports={shapePorts}
+          headerExtra={<span className="text-yellow-500/50">◇</span>}
+        >
+          <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group bg-yellow-500/5">
+            <div className="property-port input" style={getPortStyle('shape', isPortConnected('shape', 'shape_type', false))} onPointerDown={(e) => startWiringFrom(e, 'shape', 0, false, 'shape_type')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Type</span>
+            <div className="flex gap-1 items-center pointer-events-auto">
+              {['Rectangle', 'Ellipse', 'Star'].map(type => (
+                <button key={type} onClick={() => setLayerProperties({ ...layerProperties, shape: { ...layerProperties.shape, shapeType: type } })}
+                  className={`px-2 py-0.5 rounded text-[9px] border transition-colors ${layerProperties.shape.shapeType === type ? 'bg-yellow-500/20 border-yellow-500 text-yellow-300' : 'bg-black/40 border-[#242933] text-[#94a3b8] hover:text-white'}`}>
+                  {type.substring(0, 4)}
+                </button>
+              ))}
+            </div>
+            <div className="property-port output" style={getPortStyle('shape', isPortConnected('shape', 'shape_type', true))} onPointerDown={(e) => startWiringFrom(e, 'shape', 0, true, 'shape_type')} />
+          </div>
+          <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('shape', isPortConnected('shape', 'shape_scale', false))} onPointerDown={(e) => startWiringFrom(e, 'shape', 1, false, 'shape_scale')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Scale</span>
+            <input type="range" min="0" max="300" value={layerProperties.shape.scale} onChange={(e) => setLayerProperties({ ...layerProperties, shape: { ...layerProperties.shape, scale: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
+            <span className="text-yellow-300 font-mono w-8 text-right">{layerProperties.shape.scale}%</span>
+          </div>
+        </CosmicNode>
+
+        {/* Camera Node */}
+        <CosmicNode
+          id="camera"
+          title="3D Camera"
+          titleIcon="camera"
+          nodeType="camera"
+          left={nodes.camera.x}
+          top={nodes.camera.y}
+          width={230}
+          ports={cameraPorts}
+          headerExtra={<span className="text-teal-500/50">◎</span>}
+        >
+          <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('camera', isPortConnected('camera', 'cam_focal', false))} onPointerDown={(e) => startWiringFrom(e, 'camera', 0, false, 'cam_focal')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-14">Focal Len</span>
+            <input type="range" min="15" max="200" value={layerProperties.camera.focalLength} onChange={(e) => setLayerProperties({ ...layerProperties, camera: { ...layerProperties.camera, focalLength: Number(e.target.value) } })} className="w-16 pointer-events-auto" />
+            <span className="text-teal-300 font-mono w-8 text-right">{layerProperties.camera.focalLength}mm</span>
+          </div>
+          <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+            <div className="property-port input" style={getPortStyle('camera', isPortConnected('camera', 'cam_aperture', false))} onPointerDown={(e) => startWiringFrom(e, 'camera', 1, false, 'cam_aperture')} />
+            <span className="text-[#94a3b8] group-hover:text-white transition-colors w-14">Aperture</span>
+            <input type="range" min="1.0" max="22.0" step="0.1" value={layerProperties.camera.aperture} onChange={(e) => setLayerProperties({ ...layerProperties, camera: { ...layerProperties.camera, aperture: Number(e.target.value) } })} className="w-16 pointer-events-auto" />
+            <span className="text-teal-300 font-mono w-8 text-right">f/{layerProperties.camera.aperture}</span>
+          </div>
+        </CosmicNode>
+      </div>
     </div>
   );
 };

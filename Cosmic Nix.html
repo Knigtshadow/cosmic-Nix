@@ -1,1143 +1,1273 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-[#111111]">
+<html lang="en" class="h-full bg-[#0d0f12]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cosmic Nix - AE Motion Suite</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <title>Creative Studio - Dark Phoenix Motion Suite & Cosmos</title>
     
-    <style>
-        /* CSS reset & base Cosmic Nix Design System */
-        body { 
-            font-family: 'Inter', sans-serif; 
-            overflow: hidden; 
-            background-color: #000000;
-            color: #ECECEC; 
-            user-select: none;
-            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-            background-size: 24px 24px;
-            background-position: center;
-            transition: background-image 0.5s ease;
-        }
-        
-        body.crimson-active {
-            background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
-            background-size: 16px 16px;
-        }
-
-        /* Reusable UI Components */
-        .btn {
-            background: #1C1C1C; border: 1px solid #2A2A2A; color: #BBB;
-            padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 500;
-            display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 0.2s;
-        }
-        .btn:hover { background: #252525; color: #FFF; border-color: #333; }
-        
-        .btn-primary { background: #EFEFEF; color: #000; border-color: #EFEFEF; font-weight: 600; }
-        .btn-primary:hover { background: #FFF; color: #000; box-shadow: 0 0 15px rgba(255,255,255,0.2); }
-
-        .btn-accent { background: #1E3A8A; color: #93C5FD; border-color: #1E40AF; font-weight: 600; }
-        .btn-accent:hover { background: #1D4ED8; color: #FFF; box-shadow: 0 0 15px rgba(59,130,246,0.3); }
-
-        .glass-panel {
-            background: #161616; border: 1px solid #282828; border-radius: 16px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.6); overflow: hidden;
-        }
-
-        .pro-input {
-            background: #111; border: 1px solid #2A2A2A; border-radius: 8px;
-            color: #CCC; font-size: 11px; padding: 8px 12px; outline: none; transition: all 0.2s; w-full;
-        }
-        .pro-input:focus { border-color: #60A5FA; box-shadow: 0 0 0 1px #60A5FA; }
-
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
-        ::-webkit-scrollbar-thumb:hover { background: #444; }
-
-        /* Node Graph System (Cosmic Workspace) */
-        .svg-connections { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; opacity: 1; transition: opacity 0.3s; }
-        .connection-path { fill: none; stroke: #555; stroke-width: 2px; transition: stroke 0.3s, stroke-width 0.3s; }
-        .connection-path.video-path { stroke: #60A5FA; stroke-dasharray: 4 4; animation: flow 1s linear infinite; }
-        .connection-path.audio-path { stroke: #4ADE80; }
-        .connection-path.data-path { stroke: #FACC15; }
-        @keyframes flow { to { stroke-dashoffset: -8; } }
-
-        .node {
-            position: absolute; display: flex; flex-direction: column; z-index: 10;
-            background: #161616; border: 1px solid #282828; border-radius: 16px; 
-            box-shadow: 0 10px 40px rgba(0,0,0,0.6); transition: box-shadow 0.2s;
-        }
-        .node:hover { box-shadow: 0 15px 50px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.05); }
-        .node:active { cursor: grabbing; }
-        
-        .node-glow-top {
-            position: absolute; top: -1px; left: 10%; right: 10%; height: 2px;
-            filter: blur(2px); z-index: -1;
-        }
-        .glow-blue { background: linear-gradient(90deg, transparent, rgba(96,165,250,0.8), transparent); }
-        .glow-purple { background: linear-gradient(90deg, transparent, rgba(167,139,250,0.8), transparent); }
-        .glow-red { background: linear-gradient(90deg, transparent, rgba(248,113,113,0.8), transparent); }
-
-        .node-header {
-            padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            font-size: 11px; font-weight: 600; color: #DDD; cursor: grab; border-bottom: 1px solid #222;
-        }
-        .node-header:active { cursor: grabbing; }
-        
-        .node-dot { width: 6px; height: 6px; border-radius: 50%; background: #666; }
-        .dot-green { background: #4ADE80; box-shadow: 0 0 8px rgba(74,222,128,0.5); }
-        .dot-red { background: #F87171; box-shadow: 0 0 8px rgba(248,113,113,0.5); }
-        .dot-yellow { background: #FACC15; box-shadow: 0 0 8px rgba(250,204,21,0.5); }
-        .dot-blue { background: #60A5FA; box-shadow: 0 0 8px rgba(96,165,250,0.5); }
-        .dot-purple { background: #A78BFA; box-shadow: 0 0 8px rgba(167,139,250,0.5); }
-        .dot-white { background: #FFF; box-shadow: 0 0 8px rgba(255,255,255,0.5); }
-
-        .port { 
-            width: 12px; height: 12px; border-radius: 50%; position: absolute; 
-            z-index: 20; border: 2.5px solid #161616; cursor: crosshair; transition: transform 0.2s;
-        }
-        .port:hover { transform: scale(1.3); }
-        .port-in { left: -6px; transform: translateY(-50%); }
-        .port-in:hover { transform: translateY(-50%) scale(1.3); }
-        .port-out { right: -6px; transform: translateY(-50%); }
-        .port-out:hover { transform: translateY(-50%) scale(1.3); }
-
-        /* Workspace Grid (Crimson View) */
-        #crimson-workspace {
-            display: grid; grid-template-columns: 280px 1fr 320px; grid-template-rows: 1fr 280px;
-            gap: 12px; padding: 12px; height: calc(100vh - 64px); margin-top: 64px;
-            opacity: 0; pointer-events: none; position: absolute; inset: 0; transition: opacity 0.3s;
-        }
-        body.crimson-active #crimson-workspace { opacity: 1; pointer-events: auto; }
-        body.crimson-active #cosmic-workspace, body.crimson-active .svg-connections { opacity: 0; pointer-events: none; }
-
-        /* Timeline Styles */
-        .track-lane { height: 32px; border-bottom: 1px solid #222; position: relative; background: #111; display: flex; align-items: center; }
-        .track-lane:nth-child(even) { background: #141414; }
-        .tl-clip { 
-            position: absolute; height: 24px; border-radius: 6px; font-size: 10px; font-weight: 500; 
-            padding: 0 8px; display: flex; align-items: center; overflow: hidden; cursor: grab; 
-            border: 1px solid rgba(255,255,255,0.1); user-select: none; transition: filter 0.2s;
-        }
-        .tl-clip:hover { filter: brightness(1.2); }
-        .tl-clip.video { background: rgba(96, 165, 250, 0.2); border-color: rgba(96, 165, 250, 0.4); color: #93C5FD; }
-        .tl-clip.audio { background: rgba(74, 222, 128, 0.2); border-color: rgba(74, 222, 128, 0.4); color: #86EFAC; }
-        .tl-clip.fx { background: rgba(167, 139, 250, 0.2); border-color: rgba(167, 139, 250, 0.4); color: #C4B5FD; }
-        
-        .kf-diamond { width: 8px; height: 8px; border: 1px solid #888; transform: rotate(45deg); cursor: pointer; transition: all 0.2s; }
-        .kf-diamond.active { background: #60A5FA; border-color: #60A5FA; box-shadow: 0 0 6px rgba(96,165,250,0.6); }
-
-        /* Corner Stats */
-        .stats-overlay { position: fixed; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #555; z-index: 50; line-height: 1.6; pointer-events: none; }
-        .stats-left { bottom: 20px; left: 24px; }
-        .stats-right { bottom: 20px; right: 24px; text-align: right; }
-
-        /* ===== RESPONSIVE DESIGN SYSTEM ===== */
-        /* Fluid typography */
-        html { font-size: clamp(10px, 1.2vw, 16px); }
-        body { font-size: 1rem; }
-
-        /* Cosmic workspace: responsive node graph */
-        #cosmic-workspace { position: absolute; inset: 0; transition: opacity 0.3s; }
-        .node { position: absolute; min-width: 180px; max-width: 90vw; }
-        .node-header { flex-shrink: 0; }
-        .node-glow-top { position: absolute; top: 0; left: 0; right: 0; height: 2px; }
-        @media(max-width:1200px) {
-            #node-preview { left: auto; right: 20px; top: 20px; width: 280px; }
-            #node-comp { left: auto; right: 20px; top: 280px; width: 220px; }
-            #node-fx { left: 20px; top: auto; bottom: 20px; width: 220px; }
-            #node-transform { left: 20px; top: 20px; width: 220px; }
-            #node-media { left: 20px; top: 280px; width: 220px; }
-            #quick-ai-prompt { width: 100%; }
-        }
-        @media(max-width:768px) {
-            .node { left: 10px; right: 10px; width: calc(100% - 20px); }
-            #node-preview { top: 10px; }
-            #node-comp { top: 260px; }
-            #node-fx { top: auto; bottom: 10px; }
-            #node-transform { top: 200px; }
-            #node-media { top: 380px; }
-        }
-
-        /* Floating AI Prompt Panel - responsive */
-        #gemini-prompt-panel {
-            width: min(480px, 90vw);
-            left: max(10px, calc((100vw - 480px) / 2));
-        }
-        @media(max-width:500px) {
-            #gemini-prompt-panel { left: 10px !important; width: calc(100% - 20px) !important; }
-        }
-
-        /* Top bar - responsive */
-        .top-bar { padding: 0 clamp(8px, 2vw, 24px); }
-        @media(max-width:600px) {
-            .top-bar .menu-group { display: none; }
-            .top-bar .render-group { flex: 1; }
-        }
-
-        /* Glass panels - responsive sizing */
-        .glass-panel { border-radius: clamp(8px, 1.2vw, 16px); }
-        .dock-panel { min-height: 120px; }
-        .panel-title { height: clamp(28px, 3.5vh, 36px); font-size: clamp(9px, 1vw, 11px); }
-
-        /* Inspector tabs responsive */
-        .inspector-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .inspector-tab { flex: 0 0 auto; min-width: 0; padding: 6px 8px; font-size: clamp(9px, 0.9vw, 11px); }
-
-        /* Timeline responsive */
-        .timeline-hierarchy { min-width: clamp(140px, 12vw, 300px); }
-        .timeline-canvas { min-width: 400px; }
-        .timeline-toolbar { flex-wrap: wrap; gap: 4px; }
-        .timeline-tabs { gap: 2px; }
-
-        /* Stats overlay responsive */
-        .stats-left { bottom: clamp(10px, 2vh, 20px); left: clamp(10px, 2vw, 24px); }
-        .stats-right { bottom: clamp(10px, 2vh, 20px); right: clamp(10px, 2vw, 24px); }
-
-        /* AI modal responsive */
-        .ai-modal { width: min(500px, 92vw); max-height: 90vh; }
-        .ai-modal-body { max-height: calc(90vh - 60px); overflow-y: auto; }
-
-        /* Node graph SVG connections - responsive */
-        .svg-connections { position: fixed; inset: 0; pointer-events: none; }
-
-        /* Compact scrollbar for all panels */
-        .dock-panel::-webkit-scrollbar, .inspector-scroll::-webkit-scrollbar,
-        .timeline-scroll::-webkit-scrollbar, .timeline-hierarchy::-webkit-scrollbar {
-            width: 4px; height: 4px;
-        }
-
-        /* Touch-friendly targets on mobile */
-        @media(max-width:768px) {
-            .btn { min-height: 32px; padding: 8px 12px; }
-            .icon-button { width: 32px; height: 32px; }
-            .panel-title { padding: 0 8px; }
-        }
-
-        /* Full responsive breakpoints */
-        @media(max-width:480px) {
-            body { overflow-y: auto; }
-            .timeline-shell { resize: none !important; }
-            .dock-panel { resize: none !important; }
-            .timeline-hierarchy { flex-basis: 140px !important; }
-            .timeline-canvas { min-width: 200px; }
-        }
-        @media(min-width:481px) and (max-width:980px) {
-            .timeline-hierarchy { flex-basis: 200px; }
-        }
-        @media(min-width:981px) {
-            .timeline-hierarchy { flex-basis: 300px; }
-        }
-
-        /* Smooth transitions for workspace switching */
-        #cosmic-workspace, #crimson-workspace, .svg-connections {
-            transition: opacity 0.25s ease, transform 0.25s ease;
-        }
-
-        /* Cosmic Stars Background */
-        #cosmic-stars-canvas {
-            pointer-events: none;
-            opacity: 1;
-            transition: opacity 1s ease-in-out;
-            z-index: 0;
-            background-color: #030008;
-        }
-        body.crimson-active #cosmic-stars-canvas {
-            opacity: 0;
-        }
-
-        /* Focus visible for accessibility */
-        button:focus-visible, input:focus-visible {
-            outline: 2px solid #60A5FA; outline-offset: 2px;
-        }
-
-        /* Prevent layout shift on font load */
-        body { font-family: 'Inter', system-ui, sans-serif; }
-
-        /* Sidebar/Topbar transition */
-        .panel-transition { transition: all 0.2s ease; }
-        /* ===== END RESPONSIVE ===== */
-        body > .fixed.top-0.left-0.right-0 { height:48px; padding-left:12px; padding-right:12px; }
-        #crimson-workspace { grid-template-columns: minmax(190px,.8fr) minmax(360px,2fr) minmax(250px,1fr); grid-template-rows:minmax(280px,1fr) minmax(250px,.72fr); gap:8px; padding:8px; height:calc(100vh - 48px); margin-top:48px; }
-        .dock-panel { min-width:0; min-height:0; border-radius:12px; resize:horizontal; overflow:auto; } .dock-panel.no-resize { resize:none; }
-        .panel-title { height:32px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 10px; background:#151515; border-bottom:1px solid #252525; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
-        .icon-button { width:25px; height:25px; display:inline-grid; place-items:center; border-radius:5px; color:#858585; cursor:pointer; } .icon-button:hover { background:#282828; color:white; }
-        .workspace-tabs,.timeline-tabs { display:flex; align-items:end; overflow-x:auto; background:#151515; border-bottom:1px solid #252525; }
-        .workspace-tab,.timeline-tab { flex:0 0 auto; padding:10px 10px 8px; color:#787878; background:transparent; border:0; border-bottom:2px solid transparent; font:600 10px Inter,sans-serif; cursor:pointer; }
-        .workspace-tab:hover,.timeline-tab:hover { color:#e4e4e4; background:#1b1b1b; } .workspace-tab.active,.timeline-tab.active { color:#f0f7ff; border-color:#60A5FA; background:#1b1b1b; }
-        .inspector-view,.timeline-view { display:none; } .inspector-view.active,.timeline-view.active { display:block; }
-        .inspector-scroll { height:calc(100% - 39px); overflow:auto; padding:12px; } .property-group { border-bottom:1px solid #252525; padding-bottom:12px; margin-bottom:12px; }.property-group:last-child{border-bottom:0}
-        .property-heading { display:flex; align-items:center; gap:6px; color:#bfc7d5; font-size:10px; font-weight:700; margin-bottom:10px; }.property-row { min-height:28px; display:grid; grid-template-columns:14px minmax(68px,1fr) minmax(0,1.2fr); gap:7px; align-items:center; font-size:10px; color:#b9b9b9; }.property-row input { min-width:0; height:24px; padding:3px 7px; }
-        .timeline-shell { grid-column:1 / -1; resize:vertical; overflow:hidden; }.timeline-toolbar { height:34px; display:flex; align-items:center; justify-content:space-between; padding:0 8px; background:#151515; border-bottom:1px solid #252525; gap:8px; }.timeline-body { height:calc(100% - 34px); display:flex; overflow:hidden; }
-        .timeline-hierarchy { flex:0 0 300px; min-width:180px; max-width:45%; resize:horizontal; overflow:auto; border-right:1px solid #252525; background:#111; }.timeline-head,.layer-row { height:30px; display:flex; align-items:center; gap:6px; padding:0 8px; border-bottom:1px solid #202020; white-space:nowrap; font-size:10px; }.timeline-head {height:28px;position:sticky;top:0;z-index:3;color:#777;background:#171717;font-size:9px;text-transform:uppercase}.layer-row{color:#c9c9c9;cursor:pointer}.layer-row:hover,.layer-row.selected{background:#202733}.property-layer{padding-left:30px;color:#929292;background:#0e0e0e}.twisty{width:12px;color:#777;cursor:pointer;text-align:center}
-        .timeline-scroll { flex:1; overflow:auto; background:#0b0b0b; position:relative; }.timeline-canvas { width:1800px; min-height:240px; position:relative; }.time-ruler { height:28px; position:sticky; top:0; z-index:5; background:#171717; border-bottom:1px solid #252525; cursor:ew-resize; }.ruler-mark{position:absolute;top:0;height:100%;border-left:1px solid #303030;padding:7px 4px;font:9px 'JetBrains Mono',monospace;color:#858585}.time-grid{position:absolute;top:28px;left:0;right:0;bottom:0;background-image:linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:60px 100%;pointer-events:none}.timeline-lane{height:30px;position:relative;border-bottom:1px solid #202020}.timeline-lane:nth-of-type(odd){background:rgba(255,255,255,.012)}
-        .clip { position:absolute;top:5px;height:20px;border-radius:4px;padding:3px 7px;overflow:hidden;white-space:nowrap;font-size:9px;cursor:grab;border:1px solid }.clip.fx{color:#d8c7ff;background:rgba(167,139,250,.22);border-color:rgba(167,139,250,.5)}.clip.video{color:#b6ddff;background:rgba(96,165,250,.22);border-color:rgba(96,165,250,.5)}.clip.audio{color:#b8f4ce;background:rgba(74,222,128,.2);border-color:rgba(74,222,128,.45)}.keyframe{position:absolute;top:10px;width:8px;height:8px;transform:rotate(45deg);background:#60A5FA;border:1px solid #b9e0ff;box-shadow:0 0 7px rgba(96,165,250,.6);cursor:pointer}.cti{position:absolute;top:0;bottom:0;width:1px;background:#60A5FA;z-index:8;pointer-events:none;box-shadow:0 0 8px rgba(96,165,250,.75)}.cti::before{content:'';position:absolute;top:0;left:-5px;width:11px;height:8px;background:#60A5FA;clip-path:polygon(0 0,100% 0,50% 100%)}
-        .graph-canvas{position:relative;height:100%;min-height:240px;overflow:hidden;background:linear-gradient(#101010,#0b0b0b)}.graph-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:100% 32px,60px 100%}.graph-line{position:absolute;inset:18px 12px 18px 0;width:calc(100% - 12px);height:calc(100% - 36px);overflow:visible}.graph-legend{position:absolute;top:8px;left:10px;z-index:2;display:flex;gap:12px;font-size:9px;color:#aaa}.transport{display:flex;align-items:center;gap:4px}.transport button{border:0;background:transparent;color:#999;padding:4px;cursor:pointer;border-radius:4px}.transport button:hover{color:white;background:#292929}
-        .panel-maximized{position:fixed!important;inset:56px 8px 8px!important;z-index:90!important;width:auto!important;height:auto!important;max-width:none!important;resize:none!important}.effect-item{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;padding:7px 8px;border-radius:6px;color:#bbb;font-size:10px;text-align:left}.effect-item:hover,.effect-item.active{background:#251f34;color:#eadfff}.marker{position:absolute;top:28px;width:1px;height:calc(100% - 28px);background:#facc15;z-index:3}.marker::before{content:'';position:absolute;top:0;left:0;border-top:7px solid #facc15;border-right:7px solid transparent}.key-row{cursor:pointer;border-radius:5px}.key-row:hover,.key-row.selected{background:#202733}.graph-tools{position:absolute;right:8px;top:7px;z-index:3;display:flex;gap:3px}.graph-tools button{font-size:9px;padding:4px 6px}
-        @media(max-width:980px){#crimson-workspace{grid-template-columns:minmax(170px,.7fr) minmax(320px,1.8fr);grid-template-rows:minmax(250px,1fr) minmax(210px,.7fr)}.inspector-dock{grid-column:1 / -1;max-height:230px;resize:vertical}.timeline-shell{grid-row:3}}@media(max-width:650px){#crimson-workspace{display:flex;flex-direction:column;overflow:auto;height:calc(100vh - 48px);margin-top:48px;padding:6px}.dock-panel,.timeline-shell{flex:0 0 280px;min-height:220px;resize:none}.timeline-hierarchy{flex-basis:200px}}
-    </style>
-</head>
-
-<body>
-    <!-- Top Navigation Bar (Always Visible) -->
-    <div class="fixed top-0 left-0 right-0 h-16 flex items-center justify-between px-6 z-[100] pointer-events-none">
-        <div class="flex items-center gap-4 pointer-events-auto">
-            <!-- App Logo -->
-            <div class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer" onclick="showToast('Cosmic Nix Core v2.0')">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M12 2L2 22H22L12 2Z" stroke="#FFF" stroke-width="2" stroke-linejoin="round"/>
-                    <circle cx="12" cy="14" r="3" fill="#60A5FA"/>
-                </svg>
-            </div>
-            
-            <div class="flex bg-[#161616] rounded-xl border border-[#282828] p-1 shadow-lg">
-                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">File</button>
-                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">Edit</button>
-                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">Composition</button>
-                <button class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#BBB] hover:text-white hover:bg-[#222] transition-colors">AI</button>
-            </div>
-            
-            <div class="flex items-center gap-3 pointer-events-auto">
-            <div class="flex items-center bg-[#161616] rounded-xl border border-[#282828] overflow-hidden shadow-lg">
-                <button class="px-3 py-1.5 hover:bg-[#222] border-r border-[#282828] text-[#4ADE80] flex items-center gap-1 text-[11px] font-bold" onclick="showExport()"><i data-lucide="play-circle" class="w-4 h-4"></i> Render</button>
-                <button class="px-3 py-1.5 text-[11px] font-medium hover:bg-[#222] flex items-center gap-1.5 text-[#BBB]">1080p <i data-lucide="chevron-down" class="w-3 h-3"></i></button>
-            </div>
-            
-            <div class="flex items-center gap-2 pointer-events-auto">
-                <!-- Workspace Switch Panel -->
-                <div class="flex items-center bg-[#161616] rounded-xl border border-[#282828] overflow-hidden shadow-lg">
-                    <button id="btn-ws-cosmic" class="px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2" onclick="switchToCosmic()">
-                        <div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Cosmic Nodes
-                    </button>
-                    <button id="btn-ws-crimson" class="px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent" onclick="switchToCrimson()">
-                        <div class="w-2 h-2 rounded-full bg-[#444]"></div> Crimson Panels
-                    </button>
-                </div>
-            </div>
-            <button class="btn btn-primary px-4 font-semibold shadow-lg" onclick="openGeminiStoryboardModal()"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Gemini Copilot</button>
-        </div>
-    </div>
-
-    <!-- Title Overlay (Cosmic Workspace Only) -->
-    <div id="cosmic-title-overlay" class="fixed top-20 left-1/2 -translate-x-1/2 text-[10px] font-mono tracking-widest text-[#555] uppercase z-0 pointer-events-none">
-        Comp 1: Deep Space Sequence • Node Graph Active
-    </div>
-
-    <svg id="connections-svg" class="svg-connections"></svg>
-
-    <!-- React mount point — Vite dev server loads React bundle with HMR -->
-
-    <div id="cosmic-workspace" class="absolute inset-0">
-        
-        <!-- Cosmic Stars Background Canvas -->
-        <canvas id="cosmic-stars-canvas" class="absolute inset-0 w-full h-full"></canvas>
-
-        <!-- 1. Media Node (Video) -->
-        <div class="node" id="node-media" style="left: 120px; top: 380px; width: 220px;">
-            <div class="node-glow-top glow-blue"></div>
-            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="video" class="w-3.5 h-3.5 text-blue-400"></i> Media Input</div><div class="node-dot dot-blue"></div></div>
-            <div class="p-3 pb-4">
-                <div class="flex flex-col items-end gap-[14px] mb-4 relative mt-2">
-                    <div class="flex items-center gap-2 text-[10px] text-[#888]">video out <div class="node-dot dot-blue"></div></div>
-                    <div id="port-out-media-v" class="port port-out dot-blue" style="top: 8px;"></div>
-                    
-                    <div class="flex items-center gap-2 text-[10px] text-[#888]">audio out <div class="node-dot dot-green"></div></div>
-                    <div id="port-out-media-a" class="port port-out dot-green" style="top: 32px;"></div>
-                </div>
-                <div class="relative bg-[#111] border border-[#2A2A2A] rounded-lg px-3 py-2 flex items-center justify-between cursor-pointer hover:border-[#444] transition-colors">
-                    <span class="text-[11px] text-[#CCC] font-mono truncate">1_DeepSpace_Main.mov</span>
-                    <i data-lucide="chevron-down" class="w-3 h-3 text-[#666]"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- 2. Transform Node -->
-        <div class="node" id="node-transform" style="left: 420px; top: 260px; width: 240px;">
-            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="move" class="w-3.5 h-3.5 text-white"></i> Transform</div></div>
-            <div class="px-1.5 pb-1.5">
-                <div class="bg-[#1C1C1C] border-y border-[#282828] px-3 py-2.5 flex items-center justify-between relative">
-                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div><span class="text-[10px] text-[#888]">in</span></div>
-                    <div class="flex items-center gap-2"><span class="text-[10px] text-[#888]">out</span><div class="node-dot dot-blue"></div></div>
-                    <div id="port-in-trans" class="port port-in dot-blue" style="top: 50%;"></div>
-                    <div id="port-out-trans" class="port port-out dot-blue" style="top: 50%;"></div>
-                </div>
-                <div class="p-3 space-y-3">
-                    <div class="flex items-center justify-between">
-                        <span class="text-[10px] text-[#888]">Scale</span>
-                        <div class="flex items-center gap-2">
-                            <input type="range" class="w-16 accent-blue-500" value="100">
-                            <span class="text-[10px] font-mono text-[#CCC] w-8">100%</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-[10px] text-[#888]">Position</span>
-                        <span class="text-[10px] font-mono text-[#CCC]">960, 540</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 3. Lumetri FX Node -->
-        <div class="node" id="node-fx" style="left: 420px; top: 480px; width: 240px;">
-            <div class="node-glow-top glow-purple"></div>
-            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="palette" class="w-3.5 h-3.5 text-purple-400"></i> Lumetri Grade</div></div>
-            <div class="px-1.5 pb-1.5">
-                <div class="bg-[#1C1C1C] border-y border-[#282828] px-3 py-2.5 flex items-center justify-between relative">
-                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div></div>
-                    <div class="flex items-center gap-2"><div class="node-dot dot-blue"></div></div>
-                    <div id="port-in-fx" class="port port-in dot-blue" style="top: 50%;"></div>
-                    <div id="port-out-fx" class="port port-out dot-blue" style="top: 50%;"></div>
-                </div>
-                <div class="p-3 space-y-3 text-[10px]">
-                    <div>
-                        <div class="flex justify-between text-[#888] mb-1"><span>Exposure</span><span class="text-purple-300">+1.2</span></div>
-                        <input type="range" class="w-full accent-purple-500" value="65">
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-[#888] mb-1"><span>Contrast</span><span class="text-purple-300">15.0</span></div>
-                        <input type="range" class="w-full accent-purple-500" value="65">
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 4. Composition Merger (Main Output) -->
-        <div class="node" id="node-comp" style="left: 780px; top: 340px; width: 240px;">
-            <div class="node-header"><div class="flex items-center gap-2"><i data-lucide="layers" class="w-3.5 h-3.5 text-white"></i> Main Comp</div></div>
-            <div class="p-3">
-                <div class="flex justify-between items-start mb-4 relative mt-2">
-                    <div class="flex flex-col gap-[14px]">
-                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-blue"></div> video 1</div>
-                        <div id="port-in-comp-v1" class="port port-in dot-blue" style="top: 8px;"></div>
-                        
-                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-blue"></div> video 2</div>
-                        <div id="port-in-comp-v2" class="port port-in dot-blue" style="top: 32px;"></div>
-                        
-                        <div class="flex items-center gap-2 text-[10px] text-[#888]"><div class="node-dot dot-green"></div> audio mix</div>
-                        <div id="port-in-comp-a" class="port port-in dot-green" style="top: 56px;"></div>
-                    </div>
-                    <div class="flex items-center gap-2 text-[10px] text-[#888]">render <div class="node-dot dot-white"></div></div>
-                    <div id="port-out-comp" class="port port-out dot-white" style="top: 32px;"></div>
-                </div>
-                <div class="bg-[#111] border border-[#2A2A2A] rounded-lg p-2 text-center text-[10px] text-[#666] font-mono">1920x1080 • 24fps • 8bpc</div>
-            </div>
-        </div>
-
-        <!-- 5. Preview Monitor Node -->
-        <div class="node" id="node-preview" style="left: 1140px; top: 220px; width: 340px;">
-            <div class="node-glow-top glow-white"></div>
-            <div class="node-header border-b border-[#222]">
-                <div class="flex items-center gap-2"><i data-lucide="monitor-play" class="w-4 h-4 text-white"></i> Output Preview</div>
-                <div class="flex gap-2"><i data-lucide="maximize-2" class="w-3 h-3 text-[#666] hover:text-white cursor-pointer"></i></div>
-            </div>
-            
-            <div class="p-3">
-                <div class="flex items-center gap-2 text-[10px] text-[#888] mb-3 relative ml-2">
-                    <div class="node-dot dot-white"></div> stream
-                    <div id="port-in-preview" class="port port-in dot-white" style="top: 50%;"></div>
-                </div>
-                
-                <div class="bg-[#000] rounded-xl overflow-hidden aspect-video relative mb-1 border border-[#222] shadow-[0_0_30px_rgba(255,255,255,0.05)]">
-                    <img id="main-preview-img" src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80" alt="Preview Image">
-                    
-                    <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/90 to-transparent">
-                        <div class="text-xl font-bold text-white tracking-widest drop-shadow-md">DEEP SPACE SUITE</div>
-                        <div class="text-[10px] font-mono text-blue-300 mt-1" id="preview-subtitle">AI Generation Complete</div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Attached playback toolbar -->
-            <div class="border-t border-[#222] p-2 bg-[#141414] rounded-b-2xl flex justify-between items-center">
-                <span class="font-mono text-[9px] text-[#666]">Fit 100%</span>
-                <div class="flex gap-4">
-                    <i data-lucide="skip-back" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
-                    <i data-lucide="play" class="w-4 h-4 text-white hover:text-blue-400 cursor-pointer fill-current"></i>
-                    <i data-lucide="skip-forward" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
-                </div>
-                <span class="font-mono text-[10px] text-blue-400">00:00:14:12</span>
-            </div>
-        </div>
-
-        <!-- Floating AI Prompt Panel -->
-        <div class="fixed bottom-10 left-1/2 -translate-x-1/2 glass-panel p-4 shadow-2xl z-50 w-[480px]">
-            <div class="absolute top-0 left-1/4 right-1/4 h-[1px] bg-gradient-to-r from-transparent via-[#60A5FA]/50 to-transparent"></div>
-            <div class="flex justify-between items-center mb-2">
-                <div class="text-[9px] font-bold tracking-wider text-blue-400 uppercase flex items-center gap-1"><i data-lucide="sparkles" class="w-3 h-3"></i> Gemini Flash Editor</div>
-                <div class="text-[9px] text-[#666] font-mono">Model: gemini-3.1-flash</div>
-            </div>
-            <div class="flex gap-2">
-                <input type="search" id="quick-ai-prompt" class="pro-input flex-1" placeholder="Describe a change (e.g., 'Make the nebula more purple')">
-                <button class="btn btn-primary" onclick="triggerAIGen()"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Gen</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Redesigned Crimson workspace: keeps the original workspace below as a preserved reference. -->
-    <div id="crimson-workspace" aria-label="Crimson editing workspace">
-        <aside class="glass-panel dock-panel flex flex-col">
-            <div class="panel-title"><span class="flex items-center gap-2"><i data-lucide="folder-tree" class="w-3.5 h-3.5 text-purple-400"></i> Project</span><span class="flex"><button class="icon-button" title="Search"><i data-lucide="search" class="w-3.5 h-3.5"></i></button><button class="icon-button" title="Add asset"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button></span></div>
-            <div class="p-2 overflow-auto text-[10px]">
-                <div class="text-[#777] uppercase tracking-wider text-[9px] px-2 py-2">Compositions</div>
-                <button class="w-full text-left flex items-center gap-2 p-2 rounded bg-[#202633] border border-[#314158] text-white"><i data-lucide="film" class="w-3.5 h-3.5 text-purple-400"></i><span>Deep_Space_Sequence</span></button>
-                <div class="text-[#777] uppercase tracking-wider text-[9px] px-2 pt-4 pb-2">Assets</div>
-                <button class="w-full text-left flex items-center gap-2 p-2 rounded hover:bg-[#1c1c1c] text-[#bbb]"><i data-lucide="video" class="w-3.5 h-3.5 text-blue-400"></i><span class="truncate">1_DeepSpace_Main.mov</span></button>
-                <button class="w-full text-left flex items-center gap-2 p-2 rounded hover:bg-[#1c1c1c] text-[#bbb]"><i data-lucide="mic" class="w-3.5 h-3.5 text-green-400"></i><span>AI_Voiceover.wav</span></button>
-                <button class="w-full text-left flex items-center gap-2 p-2 rounded hover:bg-[#1c1c1c] text-[#bbb]"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-orange-400"></i><span>Gemini Storyboard</span></button>
-            </div>
-        </aside>
-
-        <main class="glass-panel dock-panel no-resize flex flex-col min-h-0">
-            <div class="panel-title"><span class="flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5 text-blue-400"></i> Deep_Space_Sequence</span><span class="font-mono text-[#777] font-normal normal-case tracking-normal">1920 × 1080 · 24 fps</span></div>
-            <div class="flex-1 min-h-0 bg-black relative flex items-center justify-center overflow-hidden">
-                <img id="crimson-preview" src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80" alt="Deep space composition preview">
-                <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none"></div>
-                <div class="absolute bottom-8 text-lg sm:text-2xl font-bold text-white tracking-[.22em] drop-shadow-md">DEEP SPACE SUITE</div>
-            </div>
-            <div class="h-9 bg-[#151515] flex items-center justify-between px-3 border-t border-[#252525]">
-                <span id="current-time-display" class="font-mono text-[10px] text-blue-400">00:00:14:12</span>
-                <div class="transport"><button title="Previous frame" onclick="nudgeTime(-1)"><i data-lucide="skip-back" class="w-3.5 h-3.5"></i></button><button title="Play or pause" onclick="togglePlayback()"><i id="play-icon" data-lucide="play" class="w-4 h-4 text-white fill-current"></i></button><button title="Next frame" onclick="nudgeTime(1)"><i data-lucide="skip-forward" class="w-3.5 h-3.5"></i></button></div>
-                <span class="text-[9px] text-[#777]">Fit · Full · Active Camera</span>
-            </div>
-        </main>
-
-        <aside class="glass-panel dock-panel inspector-dock flex flex-col">
-            <div class="workspace-tabs" role="tablist" aria-label="Inspector panels">
-                <button class="workspace-tab active" data-inspector="properties">Properties</button><button class="workspace-tab" data-inspector="effects">Effects</button><button class="workspace-tab" data-inspector="controls">Controls</button><button class="workspace-tab" data-inspector="masks">Masks</button><button class="workspace-tab" data-inspector="compositing">Composite</button><button class="workspace-tab" data-inspector="animation">Animation</button>
-            </div>
-            <section id="inspector-properties" class="inspector-view active inspector-scroll">
-                <div class="property-group"><div class="property-heading"><i data-lucide="move" class="w-3 h-3 text-blue-400"></i> Transform</div><div class="property-row"><button class="kf-diamond active" title="Toggle Position keyframe"></button><span>Position</span><input class="pro-input" value="960.0, 540.0"></div><div class="property-row"><button class="kf-diamond" title="Toggle Scale keyframe"></button><span>Scale</span><input class="pro-input" value="100.0, 100.0"></div><div class="property-row"><button class="kf-diamond" title="Toggle Rotation keyframe"></button><span>Rotation</span><input class="pro-input" value="0 × 0.0°"></div></div>
-                <div class="property-group"><div class="property-heading"><i data-lucide="layers" class="w-3 h-3 text-purple-400"></i> Layer</div><div class="property-row"><span></span><span>Blend</span><input class="pro-input" value="Normal"></div><div class="property-row"><span></span><span>Opacity</span><input class="pro-input" value="100%"></div></div>
-            </section>
-            <section id="inspector-effects" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="sparkles" class="w-3 h-3 text-purple-400"></i> Applied effects</div><button class="effect-item active" data-effect="Lumetri Grade"><span>Lumetri Grade</span><span class="flex gap-2"><i data-lucide="eye" class="w-3 h-3"></i><i data-lucide="grip-vertical" class="w-3 h-3 text-[#666]"></i></span></button><button class="effect-item" data-effect="Glow"><span>Glow</span><span class="text-[#777]">disabled</span></button></div><div class="property-group"><div class="property-heading">Effect browser</div><input class="pro-input w-full" placeholder="Search effects" oninput="filterEffects(this.value)"><div id="effect-categories" class="mt-2 space-y-1 text-[10px] text-[#aaa]"><button class="effect-item" onclick="addEffect('Gaussian Blur')">Blur & Sharpen</button><button class="effect-item" onclick="addEffect('Curves')">Color Correction</button><button class="effect-item" onclick="addEffect('Turbulent Displace')">Distort</button><button class="effect-item" onclick="addEffect('Fractal Noise')">Generate</button><button class="effect-item" onclick="addEffect('Keylight')">Keying & Matte</button><button class="effect-item" onclick="addEffect('Posterize Time')">Time & Transition</button></div></div></section>
-            <section id="inspector-controls" class="inspector-view inspector-scroll"><div class="property-group"><div id="effect-controls-title" class="property-heading"><i data-lucide="sliders-horizontal" class="w-3 h-3 text-purple-400"></i> Lumetri Grade controls</div><div class="property-row"><button class="kf-diamond"></button><span>Exposure</span><input class="pro-input" value="+1.20"></div><div class="property-row"><button class="kf-diamond"></button><span>Contrast</span><input class="pro-input" value="15.0"></div><div class="property-row"><span></span><span>Saturation</span><input class="pro-input" value="108.0"></div><div class="property-row"><span></span><span>Enabled</span><input class="pro-input" value="On"></div></div></section>
-            <section id="inspector-masks" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="lasso-select" class="w-3 h-3 text-orange-400"></i> Masks</div><button class="btn w-full justify-center" onclick="showToast('New mask ready to draw')"><i data-lucide="plus" class="w-3 h-3"></i> New mask</button><button class="effect-item active mt-2"><span>Mask 1 · Add</span><i data-lucide="eye" class="w-3 h-3"></i></button><div class="property-row mt-3"><button class="kf-diamond"></button><span>Mask path</span><input class="pro-input" value="4 vertices"></div><div class="property-row"><span></span><span>Feather</span><input class="pro-input" value="12 px"></div><div class="property-row"><span></span><span>Expansion</span><input class="pro-input" value="0 px"></div><div class="property-row"><span></span><span>Invert</span><input class="pro-input" value="Off"></div></div></section>
-            <section id="inspector-compositing" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="layers-2" class="w-3 h-3 text-purple-400"></i> Compositing</div><div class="property-row"><span></span><span>Blend mode</span><input class="pro-input" value="Normal"></div><div class="property-row"><span></span><span>Opacity</span><input class="pro-input" value="100%"></div><div class="property-row"><span></span><span>Track matte</span><input class="pro-input" value="None"></div><div class="property-row"><span></span><span>Alpha</span><input class="pro-input" value="Straight"></div><button class="btn mt-3" onclick="showToast('Layer isolation toggled')"><i data-lucide="focus" class="w-3 h-3"></i> Isolate layer</button></div></section>
-            <section id="inspector-animation" class="inspector-view inspector-scroll"><div class="property-group"><div class="property-heading"><i data-lucide="key-round" class="w-3 h-3 text-blue-400"></i> Property Keys</div><div class="text-[10px] text-[#999] leading-relaxed">Position has 3 keys. Open Graph Editor to shape its value and speed curves.</div><button class="btn mt-3" onclick="selectTimelineMode('graph')"><i data-lucide="chart-no-axes-combined" class="w-3 h-3"></i> Open Graph Editor</button></div></section>
-        </aside>
-
-        <section class="glass-panel timeline-shell flex flex-col">
-            <div class="timeline-toolbar"><div class="timeline-tabs" role="tablist"><button class="timeline-tab active" data-timeline="timeline">Timeline</button><button class="timeline-tab" data-timeline="graph">Graph Editor</button><button class="timeline-tab" data-timeline="keys">Property Keys</button><button class="timeline-tab" data-timeline="markers">Markers</button></div><div class="flex items-center gap-2"><button id="snap-toggle" class="icon-button" title="Toggle snapping" onclick="toggleSnapping()"><i data-lucide="magnet" class="w-3.5 h-3.5"></i></button><button class="btn py-1 px-2 text-[9px]" onclick="openGeminiStoryboardModal()"><i data-lucide="wand-2" class="w-3 h-3"></i> Storyboard</button><button class="btn py-1 px-2 text-[9px]" onclick="showToast('Layer added')"><i data-lucide="plus" class="w-3 h-3"></i> Layer</button></div></div>
-            <div id="timeline-timeline" class="timeline-view active timeline-body">
-                <!-- The timeline panel is split into two halves:
-                     LEFT  → timeline-hierarchy: the layer stack (like AE's layer panel).
-                             Each layer row shows its name, type color dot, visibility eye,
-                             and expandable property groups (Effects, Transform, etc.).
-                             This is where you select, lock, hide, and drill into a layer's
-                             properties — exactly like the Layer/Property panel in After Effects.
-                     RIGHT → timeline-scroll / timeline-canvas: the actual time ruler, clips,
-                             keyframes, markers, and the CTI (current time indicator).
-                             This is the horizontal time-based editor where you position and
-                             trim clips, see keyframe diamonds, and scrub through the comp.
-                     The split exists because AE separates "what layers exist and what are their
-                     properties" (hierarchy, left) from "where those layers sit in time" (canvas, right). -->
-                <div class="timeline-hierarchy"><div class="timeline-head"><span class="flex-1">Layer / Property</span><span>V</span><span>Lock</span></div><div class="layer-row selected" data-layer="Lumetri Grade"><span class="twisty" data-target="fx-properties">⌄</span><span class="w-2 h-2 rounded-full bg-purple-500"></span><span class="flex-1">3. Lumetri Grade</span><i data-lucide="eye" class="w-3 h-3 text-[#777]"></i></div><div id="fx-properties"><div class="layer-row property-layer"><span>▸</span><span class="flex-1">Effects</span></div><div class="layer-row property-layer"><span>◇</span><span class="flex-1">Exposure</span></div></div><div class="layer-row" data-layer="1_DeepSpace_Main"><span class="twisty" data-target="video-properties">⌄</span><span class="w-2 h-2 rounded-full bg-blue-500"></span><span class="flex-1">2. 1_DeepSpace_Main</span><i data-lucide="eye" class="w-3 h-3 text-[#777]"></i></div><div id="video-properties"><div class="layer-row property-layer"><span>◇</span><span class="flex-1">Transform › Position</span></div><div class="layer-row property-layer"><span>◇</span><span class="flex-1">Transform › Scale</span></div></div><div class="layer-row" data-layer="AI_Voiceover"><span class="twisty">▸</span><span class="w-2 h-2 rounded-full bg-green-500"></span><span class="flex-1">1. AI_Voiceover.wav</span><i data-lucide="volume-2" class="w-3 h-3 text-[#777]"></i></div></div>
-                <div id="timeline-scroll" class="timeline-scroll"><div id="timeline-canvas" class="timeline-canvas"><div id="time-ruler-new" class="time-ruler"><span class="ruler-mark" style="left:0">00:00</span><span class="ruler-mark" style="left:240px">00:05</span><span class="ruler-mark" style="left:480px">00:10</span><span class="ruler-mark" style="left:720px">00:15</span><span class="ruler-mark" style="left:960px">00:20</span><span class="ruler-mark" style="left:1200px">00:25</span></div><div class="time-grid"></div><div class="marker" style="left:336px" title="Reveal title"></div><div class="marker" style="left:720px" title="Transition"></div><div class="timeline-lane"><div class="clip fx" style="left:48px;width:510px">Lumetri Grade Adjustment</div></div><div class="timeline-lane"><div class="clip" style="left:48px;width:510px"></div></div><div class="timeline-lane"><span class="keyframe" style="left:166px"></span><span class="keyframe" style="left:426px"></span><span class="keyframe" style="left:548px"></span></div><div class="timeline-lane"><span class="keyframe" style="left:166px"></span><span class="keyframe" style="left:548px"></span></div><div class="timeline-lane"><div class="clip video" style="left:48px;width:660px">1_DeepSpace_Main.mov</div></div><div class="timeline-lane"><span class="keyframe" style="left:190px"></span><span class="keyframe" style="left:430px"></span><span class="keyframe" style="left:550px"></span></div><div class="timeline-lane"><span class="keyframe" style="left:190px"></span><span class="keyframe" style="left:550px"></span></div><div class="timeline-lane"><div class="clip audio" style="left:144px;width:350px">AI_Voiceover.wav</div></div><div id="cti" class="cti" style="left:430px"></div></div></div>
-            </div>
-            <div id="timeline-graph" class="timeline-view graph-canvas"><div class="graph-legend"><span class="text-blue-300">● Position X — Value Graph</span><span class="text-green-300">● Velocity / Speed</span><button class="btn py-0.5 px-2 text-[9px]" onclick="toggleGraphType()" id="graph-type">Value Graph</button></div><div class="graph-tools"><button class="btn" onclick="showToast('Graph selection tool active')">Select</button><button class="btn" onclick="showToast('Graph fitted to selection')">Fit</button><button class="btn" onclick="showToast('Graph zoom reset')">100%</button></div><div class="graph-grid"></div><svg class="graph-line" viewBox="0 0 1000 200" preserveAspectRatio="none"><path id="value-curve" d="M0 165 C150 165,210 155,310 112 S430 52,520 95 S690 155,1000 35" fill="none" stroke="#60A5FA" stroke-width="2" vector-effect="non-scaling-stroke"/><path id="speed-curve" d="M0 180 C140 180,205 75,310 115 S420 180,520 120 S680 55,1000 155" fill="none" stroke="#4ADE80" stroke-width="1.5" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><circle cx="310" cy="112" r="5" fill="#60A5FA"/><circle cx="520" cy="95" r="5" fill="#60A5FA"/></svg><div id="graph-cti" class="cti" style="left:430px"></div></div>
-            <div id="timeline-keys" class="timeline-view inspector-scroll text-[10px]"><div class="property-group"><div class="property-heading">Selected property keys · 1_DeepSpace_Main › Transform › Position</div><div class="grid grid-cols-3 gap-2 text-[#999] border-b border-[#252525] pb-2 mb-2"><span>Time</span><span>Value</span><span>Interpolation</span></div><div class="grid grid-cols-3 gap-2 py-1"><span class="text-blue-300">00:00:03:12</span><span>472, 540</span><span>Bezier</span></div><div class="grid grid-cols-3 gap-2 py-1"><span class="text-blue-300">00:00:08:18</span><span>960, 540</span><span>Bezier</span></div><div class="grid grid-cols-3 gap-2 py-1"><span class="text-blue-300">00:00:11:06</span><span>1280, 540</span><span>Bezier</span></div></div></div>
-            <div id="timeline-markers" class="timeline-view inspector-scroll text-[10px]"><div class="property-group"><div class="property-heading">Composition markers</div><button class="btn mb-2" onclick="showToast('Marker added at current time')"><i data-lucide="plus" class="w-3 h-3"></i> Add marker</button><button class="key-row grid grid-cols-3 gap-2 w-full text-left p-2" onclick="setCurrentFrame(168)"><span class="text-yellow-300">00:00:07:00</span><span>Reveal title</span><span class="text-[#777]">Comment</span></button><button class="key-row grid grid-cols-3 gap-2 w-full text-left p-2" onclick="setCurrentFrame(360)"><span class="text-yellow-300">00:00:15:00</span><span>Transition</span><span class="text-[#777]">Chapter</span></button></div></div>
-        </section>
-    </div>
-
-    <div id="crimson-workspace-legacy" aria-hidden="true" style="display:none">
-        
-        <!-- Left: Project Bin -->
-        <div class="glass-panel flex flex-col">
-            <div class="h-10 border-b border-[#222] flex items-center px-4 justify-between bg-[#141414]">
-                <span class="text-[11px] font-bold text-white flex items-center gap-2"><i data-lucide="folder" class="w-3.5 h-3.5 text-[#888]"></i> Project</span>
-                <i data-lucide="search" class="w-3.5 h-3.5 text-[#666] hover:text-white cursor-pointer"></i>
-            </div>
-            <div class="p-3 flex-1 overflow-y-auto space-y-2">
-                <div class="flex items-center gap-2 p-2 bg-[#1C1C1C] rounded border border-[#2A2A2A] hover:border-[#444] cursor-pointer" onclick="showToast('Selected Sequence')">
-                    <i data-lucide="film" class="w-4 h-4 text-purple-400"></i>
-                    <div><div class="text-[11px] text-white">Deep_Space_Sequence</div><div class="text-[9px] text-[#666]">Composition</div></div>
-                </div>
-                <div class="flex items-center gap-2 p-2 hover:bg-[#1C1C1C] rounded cursor-pointer">
-                    <i data-lucide="video" class="w-4 h-4 text-blue-400"></i>
-                    <div><div class="text-[11px] text-[#CCC]">1_DeepSpace_Main.mov</div><div class="text-[9px] text-[#666]">1920x1080 • H.264</div></div>
-                </div>
-                <div class="flex items-center gap-2 p-2 hover:bg-[#1C1C1C] rounded cursor-pointer">
-                    <i data-lucide="mic" class="w-4 h-4 text-green-400"></i>
-                    <div><div class="text-[11px] text-[#CCC]">AI_Voiceover.wav</div><div class="text-[9px] text-[#666]">48kHz • Stereo</div></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Center: Preview Monitor (Mirrored from Cosmic) -->
-        <div class="glass-panel flex flex-col relative overflow-hidden">
-            <div class="h-10 border-b border-[#222] flex items-center px-4 justify-between bg-[#141414] z-10">
-                <span class="text-[11px] font-bold text-white flex items-center gap-2"><i data-lucide="monitor" class="w-3.5 h-3.5 text-[#888]"></i> Composition</span>
-                <div class="flex gap-3 text-[10px] text-[#666] font-mono">
-                    <span>100%</span> <span>Full</span> <span>Active Camera</span>
-                </div>
-            </div>
-            <div class="flex-1 bg-black relative flex items-center justify-center border-b border-[#222]">
-                <img src="https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-80">
-                <div class="absolute bottom-10 text-2xl font-bold text-white tracking-widest drop-shadow-md">DEEP SPACE SUITE</div>
-            </div>
-            <div class="h-12 bg-[#141414] flex items-center justify-between px-4">
-                <span class="font-mono text-[11px] text-blue-400">00:00:14:12</span>
-                <div class="flex gap-5">
-                    <i data-lucide="skip-back" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
-                    <i data-lucide="play" class="w-4 h-4 text-white hover:text-blue-400 cursor-pointer fill-current"></i>
-                    <i data-lucide="skip-forward" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer"></i>
-                </div>
-                <div class="flex gap-2">
-                    <i data-lucide="camera" class="w-4 h-4 text-[#666] hover:text-white cursor-pointer"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- Right: Inspector / Gemini AI -->
-        <div class="glass-panel flex flex-col">
-            <div class="flex h-10 border-b border-[#222] bg-[#141414]">
-                <button class="flex-1 text-[11px] font-bold text-white border-b-2 border-blue-500 bg-[#1C1C1C]">Effect Controls</button>
-                <button class="flex-1 text-[11px] font-medium text-[#888] hover:text-white" onclick="openGeminiTTSModal()">AI Studio</button>
-            </div>
-            <div class="p-4 flex-1 overflow-y-auto space-y-6">
-                <!-- Transform Group -->
-                <div>
-                    <div class="text-[10px] font-bold text-[#888] uppercase tracking-widest mb-3 flex justify-between">Transform <i data-lucide="rotate-ccw" class="w-3 h-3"></i></div>
-                    <div class="space-y-3">
-                        <div class="flex items-center gap-2">
-                            <div class="kf-diamond active"></div><span class="text-[11px] text-[#CCC] w-16">Position</span>
-                            <input type="text" class="pro-input text-center flex-1" value="960.0, 540.0">
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Scale</span>
-                            <input type="range" class="flex-1 accent-blue-500" value="100">
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="h-px w-full bg-[#222]"></div>
-
-                <!-- Lumetri Group -->
-                <div>
-                    <div class="text-[10px] font-bold text-purple-400 uppercase tracking-widest mb-3 flex justify-between">Lumetri Grade <i data-lucide="eye" class="w-3 h-3 text-white"></i></div>
-                    <div class="space-y-3">
-                        <div class="flex items-center gap-2">
-                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Exposure</span>
-                            <input type="range" class="flex-1 accent-purple-500" value="65">
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <div class="kf-diamond"></div><span class="text-[11px] text-[#CCC] w-16">Contrast</span>
-                            <input type="range" class="flex-1 accent-purple-500" value="75">
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Bottom: Professional Timeline (col-span-3) -->
-        <div class="glass-panel col-span-3 flex flex-col">
-            <div class="h-8 bg-[#141414] border-b border-[#222] flex items-center px-4 justify-between">
-                <span class="text-[10px] font-bold text-white tracking-widest uppercase">Deep_Space_Sequence • Timeline</span>
-                <div class="flex gap-2">
-                    <button class="btn py-1 px-2 text-[10px]" onclick="openGeminiStoryboardModal()"><i data-lucide="wand-2" class="w-3 h-3"></i> AI Storyboard</button>
-                    <button class="btn py-1 px-2 text-[10px]"><i data-lucide="plus" class="w-3 h-3"></i> Add Layer</button>
-                </div>
-            </div>
-            <div class="flex-1 flex overflow-hidden">
-                <!-- Layer Headers -->
-                <div class="w-64 bg-[#111] border-r border-[#222] flex flex-col shrink-0">
-                    <div class="h-6 bg-[#161616] border-b border-[#222] flex items-center px-2 text-[9px] text-[#666] justify-between"><span>Layer Name</span><span>👁 🔒</span></div>
-                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-purple-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-purple-500"></div> 3. Lumetri Grade</span><span class="text-[10px]">👁</span></div>
-                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-blue-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-blue-500"></div> 2. 1_DeepSpace_Main</span><span class="text-[10px]">👁</span></div>
-                    <div class="track-lane px-3 justify-between"><span class="text-[11px] text-green-300 flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500"></div> 1. AI_Voiceover.wav</span><span class="text-[10px]">👁</span></div>
-                </div>
-                <!-- Timeline Tracks -->
-                <div class="flex-1 overflow-x-auto relative bg-[#0A0A0A] cursor-ew-resize">
-                    <div class="h-6 border-b border-[#222] bg-[#161616] relative overflow-hidden" id="time-ruler">
-                        <span class="absolute top-1 left-[10px] text-[9px] font-mono text-[#666]">00:00s</span>
-                        <span class="absolute top-1 left-[160px] text-[9px] font-mono text-[#666]">05:00s</span>
-                        <span class="absolute top-1 left-[310px] text-[9px] font-mono text-[#666]">10:00s</span>
-                        <span class="absolute top-1 left-[460px] text-[9px] font-mono text-[#666]">15:00s</span>
-                    </div>
-                    <div class="relative w-[2000px] mt-1" id="timeline-lanes">
-                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip fx" style="left: 10px; width: 450px;">Lumetri Grade Adjustment</div></div>
-                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip video" style="left: 10px; width: 600px;">1_DeepSpace_Main.mov</div></div>
-                        <div class="track-lane bg-transparent border-none h-[32px] mb-0"><div class="tl-clip audio" style="left: 50px; width: 300px;">AI_Voiceover.wav</div></div>
-                        
-                        <!-- Playhead -->
-                        <div class="absolute top-0 bottom-0 w-[1px] bg-blue-500 z-20 pointer-events-none" style="left: 430px;">
-                            <div class="absolute -top-6 -left-1.5 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-transparent border-t-blue-500"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- AI Voiceover (TTS) Modal -->
-    <div id="modal-tts" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
-        <div class="w-[500px] glass-panel p-6 space-y-4 border-t border-t-green-500/30">
-            <div class="flex justify-between items-center border-b border-[#222] pb-3">
-                <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="mic" class="w-4 h-4 text-green-400"></i> Gemini AI Voiceover (TTS)</h2>
-                <i data-lucide="x" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer" onclick="closeModal('modal-tts')"></i>
-            </div>
-            <div>
-                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Voiceover Script</label>
-                <textarea id="tts-prompt" class="pro-input w-full h-24 resize-none" placeholder="Say in a deep cinematic voice: Welcome to the edge of the universe..."></textarea>
-            </div>
-            <div>
-                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Voice Actor Model</label>
-                <select id="tts-voice" class="pro-input w-full">
-                    <option value="Charon">Charon (Informative, Deep)</option>
-                    <option value="Kore">Kore (Firm)</option>
-                    <option value="Zephyr">Zephyr (Bright)</option>
-                </select>
-            </div>
-            <div class="h-16 bg-[#000] border border-[#222] rounded-lg flex items-center justify-center text-[10px] text-[#666]" id="tts-output">
-                Audio preview will appear here
-            </div>
-            <div class="flex justify-end gap-3 pt-2">
-                <button class="btn" onclick="closeModal('modal-tts')">Cancel</button>
-                <button class="btn btn-primary bg-green-500 border-green-500 hover:bg-green-400 text-black" onclick="generateTTS()"><i data-lucide="zap" class="w-3.5 h-3.5"></i> Synthesize Audio</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- AI Storyboard Modal -->
-    <div id="modal-storyboard" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
-        <div class="w-[600px] glass-panel p-6 space-y-4 border-t border-t-orange-500/30">
-            <div class="flex justify-between items-center border-b border-[#222] pb-3">
-                <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="layout-grid" class="w-4 h-4 text-orange-400"></i> AI Storyboard Generation</h2>
-                <i data-lucide="x" class="w-4 h-4 text-[#888] hover:text-white cursor-pointer" onclick="closeModal('modal-storyboard')"></i>
-            </div>
-            <div>
-                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Concept</label>
-                <input type="text" id="story-prompt" class="pro-input w-full" value="A cinematic journey through a purple nebula into a black hole">
-            </div>
-            <div class="h-[200px] bg-[#111] border border-[#222] rounded-lg p-3 grid grid-cols-3 gap-3 overflow-y-auto" id="story-output">
-                <div class="col-span-3 flex items-center justify-center text-[10px] text-[#666]">Click generate to create sequence shots</div>
-            </div>
-            <div class="flex justify-end gap-3 pt-2">
-                <button class="btn" onclick="closeModal('modal-storyboard')">Cancel</button>
-                <button class="btn btn-primary bg-orange-500 border-orange-500 hover:bg-orange-400 text-black" onclick="generateStoryboard()"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Generate Sequence</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Export Modal -->
-    <div id="modal-export" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
-        <div class="w-[400px] glass-panel p-6 space-y-4">
-            <h2 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="download" class="w-4 h-4 text-blue-400"></i> Render Queue Output</h2>
-            <div>
-                <label class="text-[10px] font-bold text-[#888] uppercase block mb-1">Format</label>
-                <select class="pro-input w-full"><option>H.264 High Quality (MP4)</option><option>Apple ProRes 422</option></select>
-            </div>
-            <div class="flex justify-end gap-3 pt-2">
-                <button class="btn" onclick="closeModal('modal-export')">Cancel</button>
-                <button class="btn btn-primary" onclick="closeModal('modal-export'); showToast('Render started in background...')">Render</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="toast-container" class="fixed bottom-6 right-6 flex flex-col gap-2 z-[9999] pointer-events-none"></div>
+    <!-- React & ReactDOM -->
+    <script crossorigin src="/vite/vendor/react.production.min.js"></script>
+    <script crossorigin src="/vite/vendor/react-dom.production.min.js"></script>
     
-    <!-- Stats Overlay -->
-    <div class="stats-overlay stats-left">T: 0.00s<br>I: 0<br>N: 14 (14)<br>S: 60 24</div>
-    <div class="stats-overlay stats-right">CPU: 12%<br>RAM: 4.2GB<br>GPU: Active<br>Sync: OK</div>
+    <!-- Babel for JSX -->
+    <script crossorigin src="/vite/vendor/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="/vite/vendor/tailwind.min.js"></script>
+    
+    <!-- Three.js for 3D Cosmos Background & 3D Camera Orbit Simulation -->
+    <script src="/vite/vendor/three.min.js"></script>
 
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="/vite/vendor/fontawesome/css/all.min.css">
+    
     <script>
-        lucide.createIcons();
-
-        // Crimson editor interactions: inspector modes, timeline modes and a shared composition time indicator.
-        let currentFrame = 348; // 00:00:14:12 at 24fps
-        let isPlaying = false;
-        let playTimer = null;
-        let graphShowsSpeed = false;
-        let snappingEnabled = true;
-        const fps = 24;
-        const pixelsPerSecond = 48;
-        let propertyPanelsExpanded = new Set();
-
-        function frameToTimecode(frame) {
-            const totalSeconds = Math.max(0, Math.floor(frame / fps));
-            const ff = Math.max(0, frame % fps);
-            const minutes = Math.floor(totalSeconds / 60);
-            const seconds = totalSeconds % 60;
-            return `00:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}:${String(ff).padStart(2, '0')}`;
-        }
-        function setCurrentFrame(frame) {
-            currentFrame = Math.max(0, Math.min(frame, 900));
-            const x = (currentFrame / fps) * pixelsPerSecond;
-            ['cti', 'graph-cti'].forEach(id => { const el = document.getElementById(id); if (el) el.style.left = `${x}px`; });
-            const display = document.getElementById('current-time-display');
-            if (display) display.textContent = frameToTimecode(currentFrame);
-        }
-        function nudgeTime(direction) { setCurrentFrame(currentFrame + direction); }
-        function toggleSnapping() { snappingEnabled = !snappingEnabled; document.getElementById('snap-toggle')?.classList.toggle('text-blue-300', snappingEnabled); showToast(`Snapping ${snappingEnabled ? 'enabled' : 'disabled'}`); }
-        function addEffect(name) { document.querySelectorAll('.effect-item').forEach(item => item.classList.remove('active')); selectInspector('effects'); document.getElementById('effect-controls-title').lastChild.textContent = ` ${name} controls`; showToast(`${name} added to the effect stack`); }
-        function filterEffects(query) { document.querySelectorAll('#effect-categories .effect-item').forEach(item => item.style.display = item.textContent.toLowerCase().includes(query.toLowerCase()) ? '' : 'none'); }
-        function togglePlayback() {
-            isPlaying = !isPlaying;
-            const icon = document.getElementById('play-icon');
-            if (icon) { icon.setAttribute('data-lucide', isPlaying ? 'pause' : 'play'); lucide.createIcons(); }
-            if (isPlaying) playTimer = window.setInterval(() => setCurrentFrame(currentFrame + 1), 1000 / fps);
-            else window.clearInterval(playTimer);
-        }
-        function selectInspector(name) {
-            document.querySelectorAll('[data-inspector]').forEach(tab => tab.classList.toggle('active', tab.dataset.inspector === name));
-            document.querySelectorAll('.inspector-view').forEach(view => view.classList.toggle('active', view.id === `inspector-${name}`));
-        }
-        function selectTimelineMode(name) {
-            document.querySelectorAll('[data-timeline]').forEach(tab => tab.classList.toggle('active', tab.dataset.timeline === name));
-            document.querySelectorAll('.timeline-view').forEach(view => view.classList.toggle('active', view.id === `timeline-${name}`));
-        }
-        function toggleGraphType() {
-            graphShowsSpeed = !graphShowsSpeed;
-            const value = document.getElementById('value-curve'); const speed = document.getElementById('speed-curve'); const button = document.getElementById('graph-type');
-            if (value) value.style.opacity = graphShowsSpeed ? '.24' : '1';
-            if (speed) speed.style.opacity = graphShowsSpeed ? '1' : '.52';
-            if (button) button.textContent = graphShowsSpeed ? 'Speed Graph' : 'Value Graph';
-        }
-        document.querySelectorAll('[data-inspector]').forEach(tab => tab.addEventListener('click', () => selectInspector(tab.dataset.inspector)));
-        document.querySelectorAll('[data-timeline]').forEach(tab => tab.addEventListener('click', () => selectTimelineMode(tab.dataset.timeline)));
-        document.querySelectorAll('.twisty[data-target]').forEach(twisty => twisty.addEventListener('click', event => {
-            event.stopPropagation(); const target = document.getElementById(twisty.dataset.target); if (!target) return;
-            const hidden = target.style.display === 'none'; target.style.display = hidden ? '' : 'none'; twisty.textContent = hidden ? '⌄' : '▸';
-            if (hidden) propertyPanelsExpanded.add(target.id); else propertyPanelsExpanded.delete(target.id);
-        }));
-        // Collapse child property panels by default (drill-in pattern like AE)
-        document.querySelectorAll('.timeline-hierarchy [id$="-properties"]').forEach(panel => {
-            panel.style.display = 'none';
-            const twisty = panel.previousElementSibling?.querySelector('.twisty');
-            if (twisty) twisty.textContent = '▸';
-        });
-        document.querySelectorAll('.layer-row[data-layer]').forEach(row => row.addEventListener('click', () => {
-            document.querySelectorAll('.layer-row[data-layer]').forEach(item => item.classList.remove('selected')); row.classList.add('selected'); showToast(`Selected ${row.dataset.layer}`);
-        }));
-        (() => {
-            const ruler = document.getElementById('time-ruler-new');
-            if (!ruler) return;
-            let scrubbing = false;
-            const scrub = event => { const rect = ruler.getBoundingClientRect(); const scroll = document.getElementById('timeline-scroll'); let x = event.clientX - rect.left + (scroll ? scroll.scrollLeft : 0); if (snappingEnabled) { const snapPoints = [166,190,336,426,430,548,550,720]; const closest = snapPoints.reduce((best, point) => Math.abs(point - x) < Math.abs(best - x) ? point : best, x); if (Math.abs(closest - x) < 9) x = closest; } setCurrentFrame(Math.round((x / pixelsPerSecond) * fps)); };
-            ruler.addEventListener('pointerdown', event => { scrubbing = true; ruler.setPointerCapture(event.pointerId); scrub(event); });
-            ruler.addEventListener('pointermove', event => { if (scrubbing) scrub(event); });
-            ruler.addEventListener('pointerup', () => { scrubbing = false; });
-        })();
-        document.querySelectorAll('.clip').forEach(clip => {
-            let dragging = false, startX = 0, startLeft = 0;
-            clip.addEventListener('pointerdown', event => { dragging = true; startX = event.clientX; startLeft = parseFloat(clip.style.left) || 0; clip.setPointerCapture(event.pointerId); });
-            clip.addEventListener('pointermove', event => { if (!dragging) return; const snapped = Math.max(0, Math.round((startLeft + event.clientX - startX) / 12) * 12); clip.style.left = `${snapped}px`; });
-            clip.addEventListener('pointerup', () => { dragging = false; });
-        });
-
-        // 3. Node Dragging — make all cosmic nodes movable
-        (function makeNodesDraggable() {
-            const nodes = document.querySelectorAll('#cosmic-workspace .node');
-            nodes.forEach(node => {
-                let drag = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-                node.style.cursor = 'grab';
-                node.addEventListener('pointerdown', e => {
-                    if (e.target.closest('input, textarea, select, button, .port, .node-dot')) return;
-                    drag = true;
-                    startX = e.clientX;
-                    startY = e.clientY;
-                    origLeft = parseFloat(node.style.left) || 0;
-                    origTop = parseFloat(node.style.top) || 0;
-                    node.setPointerCapture(e.pointerId);
-                    node.style.cursor = 'grabbing';
-                    node.style.zIndex = 20;
-                    e.preventDefault();
-                });
-                node.addEventListener('pointermove', e => {
-                    if (!drag) return;
-                    const dx = e.clientX - startX;
-                    const dy = e.clientY - startY;
-                    node.style.left = (origLeft + dx) + 'px';
-                    node.style.top = (origTop + dy) + 'px';
-                    // Redraw SVG connections in real-time while dragging
-                    if (typeof drawConnections === 'function') drawConnections();
-                });
-                node.addEventListener('pointerup', e => {
-                    if (!drag) return;
-                    drag = false;
-                    node.style.cursor = 'grab';
-                    node.style.zIndex = '';
-                    node.releasePointerCapture(e.pointerId);
-                    drawConnections();
-                });
-                node.addEventListener('pointercancel', e => {
-                    drag = false;
-                    node.style.cursor = 'grab';
-                    node.style.zIndex = '';
-                });
-            });
-        })();
-        document.addEventListener('keydown', event => {
-            if (event.target.matches('input, textarea, select')) return;
-            if (event.key === 'ArrowLeft') { event.preventDefault(); nudgeTime(event.shiftKey ? -10 : -1); }
-            if (event.key === 'ArrowRight') { event.preventDefault(); nudgeTime(event.shiftKey ? 10 : 1); }
-            if (event.key === ' ') { event.preventDefault(); togglePlayback(); }
-            if (event.key.toLowerCase() === 'g') selectTimelineMode('graph');
-        });
-
-        // 1. Workspace Toggling Logic
-        const btnCosmic = document.getElementById('btn-ws-cosmic');
-        const btnCrimson = document.getElementById('btn-ws-crimson');
-
-        function switchToCosmic() { switchWorkspace('cosmic'); }
-        function switchToCrimson() { switchWorkspace('crimson'); }
-
-        function switchWorkspace(mode) {
-            if (mode === 'cosmic') {
-                document.body.classList.remove('crimson-active');
-                btnCosmic.className = 'px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2';
-                btnCosmic.innerHTML = '<div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Cosmic Nodes';
-                btnCrimson.className = 'px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent';
-                btnCrimson.innerHTML = '<div class="w-2 h-2 rounded-full bg-[#444]"></div> Crimson Panels';
-                setTimeout(drawConnections, 100); // Redraw after transition
-                cancelAnimationFrame(starAnimationId);
-                initStars();
-                animateStars();
-            } else {
-                document.body.classList.add('crimson-active');
-                btnCrimson.className = 'px-4 py-1.5 rounded-lg text-[11px] font-bold bg-[#2A2A2A] text-white transition-all flex items-center gap-2';
-                btnCrimson.innerHTML = '<div class="w-2 h-2 rounded-full bg-blue-400 shadow-[0_0_8px_#60A5FA]"></div> Crimson Panels';
-                btnCosmic.className = 'px-4 py-1.5 rounded-lg text-[11px] font-medium text-[#888] hover:text-white transition-all flex items-center gap-2 bg-transparent';
-                btnCosmic.innerHTML = '<div class="w-2 h-2 rounded-full bg-[#444]"></div> Cosmic Nodes';
-                cancelAnimationFrame(starAnimationId);
-            }
-        }
-
-        // Cosmic Stars Background
-        let starAnimationId;
-        const cosmicCanvasEl = document.getElementById('cosmic-stars-canvas');
-        let ctx = cosmicCanvasEl ? cosmicCanvasEl.getContext('2d') : null;
-        let stars = [];
-
-        function initStars() {
-            if (!cosmicCanvasEl) return;
-            cosmicCanvasEl.width = window.innerWidth;
-            cosmicCanvasEl.height = window.innerHeight;
-            stars = [];
-            for (let i = 0; i < 200; i++) {
-                stars.push({
-                    x: Math.random() * cosmicCanvasEl.width,
-                    y: Math.random() * cosmicCanvasEl.height,
-                    radius: Math.random() * 1.5,
-                    opacity: Math.random() * 0.7 + 0.3,
-                    speed: Math.random() * 0.5 + 0.1,
-                    color: ['#ffffff', '#a855f7', '#3b82f6'][Math.floor(Math.random()*3)]
-                });
-            }
-        }
-
-        function animateStars() {
-            if (!cosmicCanvasEl || !ctx) return;
-            ctx.fillStyle = '#030008';
-            ctx.fillRect(0, 0, cosmicCanvasEl.width, cosmicCanvasEl.height);
-            stars.forEach(star => {
-                ctx.beginPath();
-                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-                ctx.fillStyle = `${star.color}${Math.floor(star.opacity * 255).toString(16).padStart(2, '0')}`;
-                ctx.fill();
-                star.y -= star.speed;
-                if (star.y < 0) {
-                    star.y = cosmicCanvasEl.height;
-                    star.x = Math.random() * cosmicCanvasEl.width;
-                }
-                star.opacity += (Math.random() - 0.5) * 0.1;
-                star.opacity = Math.max(0.3, Math.min(1, star.opacity));
-            });
-            starAnimationId = requestAnimationFrame(animateStars);
-        }
-
-        // Start cosmic stars immediately (canvas is already in DOM before script)
-        initStars();
-        animateStars();
-
-        // 2. Node Connections Logic (Cosmic Workspace)
-        const connections = [
-            { from: 'port-out-media-v', to: 'port-in-trans', type: 'video-path' },
-            { from: 'port-out-trans', to: 'port-in-fx', type: 'video-path' },
-            { from: 'port-out-fx', to: 'port-in-comp-v1', type: 'video-path' },
-            { from: 'port-out-media-a', to: 'port-in-comp-a', type: 'audio-path' },
-            { from: 'port-out-comp', to: 'port-in-preview', type: 'data-path' }
-        ];
-
-        function drawConnections() {
-            if(document.body.classList.contains('crimson-active')) return;
-            
-            const svg = document.getElementById('connections-svg');
-            svg.innerHTML = ''; 
-
-            connections.forEach(conn => {
-                const fromEl = document.getElementById(conn.from);
-                const toEl = document.getElementById(conn.to);
-                if (!fromEl || !toEl) return;
-
-                const fromRect = fromEl.getBoundingClientRect();
-                const toRect = toEl.getBoundingClientRect();
-
-                const startX = fromRect.left + fromRect.width / 2;
-                const startY = fromRect.top + fromRect.height / 2;
-                const endX = toRect.left + toRect.width / 2;
-                const endY = toRect.top + toRect.height / 2;
-
-                const dx = Math.abs(endX - startX);
-                const offset = Math.max(dx * 0.5, 40);
-
-                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                path.setAttribute('d', `M ${startX},${startY} C ${startX + offset},${startY} ${endX - offset},${endY} ${endX},${endY}`);
-                path.setAttribute('class', `connection-path ${conn.type}`);
-                
-                svg.appendChild(path);
-            });
-        }
-        window.addEventListener('load', drawConnections);
-        window.addEventListener('resize', () => { drawConnections(); if(!document.body.classList.contains('crimson-active')) initStars(); });
-
-        // Node graph interactions: dragging (defined once above), timeline scrubbing, clip dragging.
-        function showToast(msg) {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            toast.className = 'bg-[#1C1C1C] border border-[#2A2A2A] text-white px-4 py-2.5 rounded-lg shadow-2xl text-[11px] font-medium transform transition-all translate-y-4 opacity-0 flex items-center gap-2';
-            toast.innerHTML = `<div class="w-1.5 h-1.5 rounded-full bg-blue-400"></div> ${msg}`;
-            container.appendChild(toast);
-            requestAnimationFrame(() => toast.classList.remove('translate-y-4', 'opacity-0'));
-            setTimeout(() => { toast.classList.add('opacity-0'); setTimeout(() => toast.remove(), 300); }, 3000);
-        }
-
-        function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('flex'); }
-        function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
-        function openGeminiTTSModal() { openModal('modal-tts'); }
-        function openGeminiStoryboardModal() { openModal('modal-storyboard'); }
-        function showExport() { openModal('modal-export'); }
-
-        // 4. Gemini AI Integrations
-        
-        function triggerAIGen() {
-            const val = document.getElementById('quick-ai-prompt').value.trim();
-            if(!val) { showToast('Enter a prompt first'); return; };
-            document.getElementById('quick-ai-prompt').value = '';
-            showToast("Generating image variations via Gemini 3.1 Flash...");
-            document.getElementById('preview-subtitle').textContent = "Processing AI Request...";
-            
-            setTimeout(() => {
-                document.getElementById('main-preview-img').src = "https://images.unsplash.com/photo-1543722530-d2c3201371e7?q=80&w=1000&auto=format&fit=crop";
-                document.getElementById('preview-subtitle').textContent = "AI Generation Applied";
-                showToast("Image generation complete.");
-            }, 1500);
-        }
-
-        async function generateStoryboard() {
-            const theme = document.getElementById('story-prompt').value;
-            const output = document.getElementById('story-output');
-            output.innerHTML = `<div class="col-span-3 flex flex-col items-center justify-center text-orange-400 py-6"><div class="w-5 h-5 border-2 border-orange-500 border-t-transparent rounded-full animate-spin mb-2"></div>Generating structured storyboard...</div>`;
-
-            try {
-                const apiKey = "";
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-                const payload = {
-                    contents: [{ role: 'user', parts: [{ text: `Create 3 short visual storyboard shots for a video editor about: "${theme}". Return a JSON array of objects with keys: shot (int), angle (string), desc (string).` }] }],
-                    generationConfig: {
-                        responseMimeType: "application/json",
-                        responseSchema: {
-                            type: "ARRAY",
-                            items: {
-                                type: "OBJECT",
-                                properties: { "shot": { "type": "INTEGER" }, "angle": { "type": "STRING" }, "desc": { "type": "STRING" } },
-                                "propertyOrdering": ["shot", "angle", "desc"]
-                            }
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        phoenix: {
+                            bg: '#0d0f12',
+                            panel: '#15181e',
+                            border: '#242933',
+                            hover: '#1e232d',
+                            accent: '#6366f1',
+                            highlight: '#38bdf8',
+                            text: '#f1f5f9',
+                            muted: '#94a3b8'
                         }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Menlo', 'monospace']
                     }
-                };
-
-                const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-                const result = await response.json();
-                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-
-                if(jsonText) {
-                    const shots = JSON.parse(jsonText);
-                    output.innerHTML = '';
-                    shots.forEach(s => {
-                        output.innerHTML += `<div class="bg-[#1C1C1C] border border-[#2A2A2A] rounded-lg p-2 flex flex-col gap-1"><div class="text-[9px] font-bold text-orange-400 flex justify-between">Shot ${s.shot} <span class="text-[#666] font-mono">${s.angle}</span></div><div class="text-[9px] text-[#CCC] line-clamp-4 leading-relaxed">${s.desc}</div></div>`;
-                    });
-                    showToast("Storyboard generated successfully.");
                 }
-            } catch(e) {
-                output.innerHTML = `<div class="col-span-3 text-center text-red-400 text-xs py-4">API Error.</div>`;
-            }
-        }
-
-        // TTS Helpers
-        function base64ToArrayBuffer(b64) {
-            const str = atob(b64); const bytes = new Uint8Array(str.length);
-            for(let i=0; i<str.length; i++) bytes[i] = str.charCodeAt(i);
-            return bytes.buffer;
-        }
-        function writeStr(v, o, s) { for(let i=0; i<s.length; i++) v.setUint8(o+i, s.charCodeAt(i)); }
-        function pcmToWav(pcm16, sr=24000) {
-            const buffer = new ArrayBuffer(44 + pcm16.byteLength); const view = new DataView(buffer);
-            writeStr(view,0,'RIFF'); view.setUint32(4, 36+pcm16.byteLength, true); writeStr(view,8,'WAVE');
-            writeStr(view,12,'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-            view.setUint32(24, sr, true); view.setUint32(28, sr*2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-            writeStr(view,36,'data'); view.setUint32(40, pcm16.byteLength, true);
-            let off=44; for(let i=0; i<pcm16.length; i++) { view.setInt16(off, pcm16[i], true); off+=2; }
-            return new Blob([view], {type:'audio/wav'});
-        }
-
-        async function generateTTS() {
-            const text = document.getElementById('tts-prompt').value;
-            const voice = document.getElementById('tts-voice').value;
-            const output = document.getElementById('tts-output');
-            
-            if(!text) return;
-            output.innerHTML = `<div class="flex items-center gap-2"><div class="w-3 h-3 border-2 border-green-500 border-t-transparent rounded-full animate-spin"></div><span class="text-green-400">Synthesizing...</span></div>`;
-
-            try {
-                const payload = {
-                    contents: [{ parts: [{ text: text }] }],
-                    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
-                    model: "gemini-2.5-flash-preview-tts"
-                };
-                const apiKey = "";
-                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-                const result = await response.json();
-                
-                const b64 = result?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-                if(b64) {
-                    const wav = pcmToWav(new Int16Array(base64ToArrayBuffer(b64)));
-                    const url = URL.createObjectURL(wav);
-                    output.innerHTML = `<audio controls src="${url}" class="h-8 w-full max-w-[200px] outline-none"></audio><button class="btn btn-primary px-2 py-1 text-[9px] h-8 ml-2" onclick="showToast('Added to timeline'); closeModal('modal-tts')">Add</button>`;
-                    showToast("Audio generated.");
-                } else throw new Error("No data");
-            } catch(e) {
-                output.innerHTML = `<span class="text-red-400">Error generating audio.</span>`;
             }
         }
     </script>
 
-    <!-- React mount point — side-by-side with Flask: Vite dev server on 5173, Flask on 5000 -->
-    <div id="react-root"></div>
-    <script>
-      // Load React from Vite dev server if available, fall back to built bundle
-      (async () => {
-        try {
-          const r = await fetch('http://localhost:5173/src/main.tsx');
-          if (r.ok) {
-            const s = document.createElement('script');
-            s.type = 'module';
-            s.src = 'http://localhost:5173/src/main.tsx';
-            document.head.appendChild(s);
-            return;
-          }
-        } catch(e) {}
-        // Fallback: built bundle in vite/ subdirectory
-        const s = document.createElement('script');
-        s.type = 'module';
-        s.src = '/vite/main.js';
-        document.head.appendChild(s);
-      })();
+    <style>
+        body {
+            background-color: #0d0f12;
+            margin: 0;
+            overflow: hidden;
+            color: #f1f5f9;
+            user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        #cosmos-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .phoenix-panel {
+            background: rgba(21, 24, 30, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .phoenix-node {
+            position: absolute;
+            background: rgba(17, 19, 24, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.7);
+            z-index: 10;
+            transition: box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        
+        .node-header { cursor: grab; }
+        .node-header:active { cursor: grabbing; }
+
+        .property-port {
+            position: absolute;
+            width: 10px; height: 10px;
+            background: #0d0f12;
+            border: 2px solid #475569;
+            border-radius: 50%;
+            cursor: crosshair;
+            transform: translateY(-50%);
+            top: 50%;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 20;
+        }
+        .property-port:hover { 
+            transform: translateY(-50%) scale(1.4); 
+            border-color: #38bdf8; 
+            background: #38bdf8; 
+        }
+        .property-port.input { left: -5px; }
+        .property-port.output { right: -5px; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2f3644; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .wire-svg { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: visible; }
+        .wire-line { 
+            fill: none; 
+            stroke-width: 2.5px; 
+            stroke-linecap: round; 
+            filter: drop-shadow(0 0 8px rgba(255,255,255,0.4)); 
+            animation: pulseWire 3s infinite ease-in-out alternate; 
+        }
+
+        @keyframes pulseWire {
+            0% { filter: drop-shadow(0 0 4px rgba(255,255,255,0.2)); stroke-width: 2.5px; }
+            100% { filter: drop-shadow(0 0 12px rgba(255,255,255,0.8)); stroke-width: 3.5px; }
+        }
+
+        .ae-track-row {
+            height: 30px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            display: flex;
+            align-items: center;
+            font-size: 11px;
+            background: rgba(15, 17, 21, 0.5);
+            cursor: pointer;
+        }
+        .ae-track-row:hover { background: rgba(255,255,255,0.02); }
+        .ae-track-row.selected { background: rgba(99, 102, 241, 0.18); border-left: 3px solid #6366f1; }
+
+        .ae-clip-bar {
+            position: absolute;
+            height: 22px;
+            top: 4px;
+            border-radius: 4px;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            cursor: ew-resize;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .ae-clip-bar.video { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.4); color: #bae6fd; }
+        .ae-clip-bar.audio { background: rgba(74, 222, 128, 0.2); border-color: rgba(74, 222, 128, 0.4); color: #bbf7d0; }
+        .ae-clip-bar.adjustment { background: rgba(244, 63, 94, 0.2); border-color: rgba(244, 63, 94, 0.4); color: #fecdd3; }
+        .ae-clip-bar.shape { background: rgba(251, 191, 36, 0.2); border-color: rgba(251, 191, 36, 0.4); color: #fef08a; }
+        .ae-clip-bar.text { background: rgba(167, 139, 250, 0.2); border-color: rgba(167, 139, 250, 0.4); color: #e9d5ff; }
+        .ae-clip-bar.camera { background: rgba(20, 184, 166, 0.2); border-color: rgba(20, 184, 166, 0.4); color: #99f6e4; }
+        .ae-clip-bar.light { background: rgba(250, 204, 21, 0.2); border-color: rgba(250, 204, 21, 0.4); color: #fef08a; }
+        .ae-clip-bar.null { background: rgba(148, 163, 184, 0.2); border-color: rgba(148, 163, 184, 0.4); color: #e2e8f0; }
+
+        .ae-playhead {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #38bdf8;
+            z-index: 30;
+            pointer-events: none;
+        }
+        .ae-playhead::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -5px;
+            width: 12px;
+            height: 8px;
+            background: #38bdf8;
+            clip-path: polygon(0 0, 100% 0, 50% 100%);
+        }
+
+        .resize-handle-h {
+            width: 5px;
+            cursor: col-resize;
+            background: transparent;
+            z-index: 50;
+            transition: background 0.2s;
+        }
+        .resize-handle-h:hover, .resize-handle-h.resizing { background: rgba(99, 102, 241, 0.6); }
+
+        .resize-handle-v {
+            height: 5px;
+            cursor: row-resize;
+            background: transparent;
+            z-index: 50;
+            transition: background 0.2s;
+        }
+        .resize-handle-v:hover, .resize-handle-v.resizing { background: rgba(99, 102, 241, 0.6); }
+
+        .floating-layers-bubble {
+            box-shadow: 0 0 20px rgba(167, 139, 250, 0.3);
+            transition: all 0.3s ease;
+        }
+        .floating-layers-bubble:hover {
+            box-shadow: 0 0 30px rgba(167, 139, 250, 0.7);
+            transform: scale(1.05);
+        }
+
+        /* Astral Starry Space Drawer Styling */
+        .astral-starry-drawer {
+            background: linear-gradient(135deg, rgba(13, 15, 22, 0.96) 0%, rgba(20, 24, 36, 0.94) 50%, rgba(10, 12, 18, 0.98) 100%);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-left: 1px solid rgba(167, 139, 250, 0.25);
+            box-shadow: -15px 0 40px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(99, 102, 241, 0.1);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+        }
+
+        /* Clean & Simple Modern Slider Design */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 4px;
+            background: #242933;
+            border-radius: 9999px;
+            outline: none;
+            transition: background 0.2s ease;
+        }
+        input[type="range"]:hover {
+            background: #333a48;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: ew-resize;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+            background: #a78bfa;
+            box-shadow: 0 0 10px rgba(167, 139, 250, 0.8);
+        }
+
+        @keyframes zSpaceFlyIn { 
+            0% { transform: translateZ(-800px) scale(0); opacity: 0; } 
+            100% { transform: translateZ(0) scale(1); opacity: 1; } 
+        }
+        @keyframes kineticWave3D { 
+            0% { transform: rotateY(0deg) rotateX(0deg); } 
+            50% { transform: rotateY(25deg) rotateX(-15deg); } 
+            100% { transform: rotateY(0deg) rotateX(0deg); } 
+        }
+        @keyframes flipSpin3D { 
+            0% { transform: rotateX(0deg) rotateY(0deg); } 
+            100% { transform: rotateX(360deg) rotateY(180deg); } 
+        }
+        @keyframes matrixDepthDrop { 
+            0% { transform: translateZ(600px) rotateX(80deg); opacity: 0; } 
+            100% { transform: translateZ(0) rotateX(0deg); opacity: 1; } 
+        }
+
+        .anim-3d-z-space { animation: zSpaceFlyIn 2.5s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate; transform-style: preserve-3d; }
+        .anim-3d-kinetic { animation: kineticWave3D 4s ease-in-out infinite; transform-style: preserve-3d; }
+        .anim-3d-flip { animation: flipSpin3D 5s linear infinite; transform-style: preserve-3d; }
+        .anim-3d-matrix { animation: matrixDepthDrop 3s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate; transform-style: preserve-3d; }
+        
+        .cosmos-node {
+            border-top-width: 3px;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+            background: rgba(17, 19, 24, 0.85);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+        }
+        .cosmos-node-media { border-top-color: #38bdf8; }
+        .cosmos-node-text { border-top-color: #a78bfa; }
+        .cosmos-node-shape { border-top-color: #facc15; }
+        .cosmos-node-camera { border-top-color: #2dd4bf; }
+        .cosmos-node-audio { border-top-color: #4ade80; }
+
+        .mini-waveform {
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 16px;
+        }
+        .mini-waveform span {
+            width: 4px;
+            background: #4ade80;
+            border-radius: 2px;
+            animation: eqPlay 0.8s infinite alternate ease-in-out;
+        }
+        @keyframes eqPlay {
+            0% { height: 4px; }
+            100% { height: 16px; }
+        }
+    </style>
+</head>
+<body class="h-full overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const App = () => {
+            const [workspace, setWorkspace] = useState('cosmos');
+            const [isTransitioning, setIsTransitioning] = useState(false);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [currentTime, setCurrentTime] = useState(4.2);
+            const [duration, setDuration] = useState(10.0);
+            const [zoom, setZoom] = useState(1.0);
+            const [showLayersModal, setShowLayersModal] = useState(false);
+            const [selectedLayerId, setSelectedLayerId] = useState(3); 
+            const [showAstralProps, setShowAstralProps] = useState(false);
+            const [activeTabPanel, setActiveTabPanel] = useState('properties'); // 'properties' or 'effects'
+
+            const [layoutState, setLayoutState] = useState({
+                binWidth: 260,
+                propsWidth: 320,
+                timelineHeight: 300
+            });
+            const isDraggingDivider = useRef(null);
+
+            const [layersList, setLayersList] = useState([
+                { id: 1, name: 'Camera Layer 1 (Active 3D)', type: 'camera', active: true, is3D: true },
+                { id: 2, name: 'Point Light 1', type: 'light', active: true, is3D: true },
+                { id: 3, name: 'Text Layer ("DEEP SPACE SUITE")', type: 'text', active: true, is3D: true },
+                { id: 4, name: 'Shape Layer (Nebula Ring)', type: 'shape', active: true, is3D: true },
+                { id: 5, name: 'Adjustment Layer (Grade)', type: 'adjustment', active: true, is3D: true },
+                { id: 6, name: 'Video Footage (1_DeepSpace_Main.mov)', type: 'video', active: true, is3D: true },
+                { id: 7, name: 'Audio Layer (ambient_space.wav)', type: 'audio', active: true, is3D: false },
+                { id: 8, name: 'Null Object 1', type: 'null', active: true, is3D: true }
+            ]);
+
+            const [effectsList, setEffectsList] = useState([
+                { id: 'fx1', name: 'Deep Space Glow', category: 'Stylize', active: true, intensity: 75 },
+                { id: 'fx2', name: 'Nebula Chromatic Aberration', category: 'Distort', active: false, split: 12 },
+                { id: 'fx3', name: 'Cinematic Film Grain', category: 'Noise & Grain', active: true, amount: 24 },
+                { id: 'fx4', name: 'Starfield Lens Blur', category: 'Blur & Sharpen', active: false, radius: 15 },
+                { id: 'fx5', name: 'Phoenix Color Grading LUT', category: 'Color Correction', active: true, contrast: 18 }
+            ]);
+
+            const [layerProperties, setLayerProperties] = useState({
+                camera: { 
+                    focalLength: 50, zoom: 1200, aperture: 2.8, blurLevel: 100, 
+                    focusDistance: 1250, pointOfInterestX: 960, pointOfInterestY: 540, pointOfInterestZ: 0,
+                    irisShape: 'Circular', enableDepthOfField: true
+                },
+                light: {
+                    lightType: 'Point', intensity: 100, color: '#ffffff', coneAngle: 45, falloff: 'Smooth'
+                },
+                text: { 
+                    textContent: 'DEEP SPACE SUITE', 
+                    fontFamily: 'Inter', 
+                    fontSize: 72, 
+                    tracking: 150, 
+                    leading: 84, 
+                    baselineShift: 0, 
+                    strokeWidth: 2, 
+                    extrudeDepth: 45, 
+                    fillColor: '#ffffff', 
+                    strokeColor: '#38bdf8', 
+                    opacity: 100,
+                    positionX: 0, 
+                    positionY: 0, 
+                    scale: 100,
+                    rotation: 0,
+                    skew: 0,
+                    blendMode: 'Normal',
+                    dropShadow: true,
+                    textAnimator: 'None', 
+                    animator3D: 'None'
+                },
+                shape: {
+                    shapeType: 'Star', width: 200, height: 200, size: 150, points: 5,
+                    innerRadius: 60, roundness: 0, fillColor: '#6366f1', strokeColor: '#38bdf8',
+                    strokeWidth: 4, opacity: 100, positionX: 0, positionY: 0, rotation: 0, scale: 100, dropShadow: true
+                },
+                adjustment: {
+                    exposure: 0.2, contrast: 15, saturation: 110, tintColor: '#38bdf8', blur: 0
+                },
+                video: {
+                    speed: 1.0, timeScale: 100, colorGrade: 'Cinematic', brightness: 0, contrast: 10
+                },
+                audio: { 
+                    gain: 85, eqLow: 3.5, eqMid: 0.0, eqHigh: -1.2, pan: 0 
+                },
+                nullObj: {
+                    positionX: 0, positionY: 0, positionZ: 0, scale: 100
+                }
+            });
+
+            const [nodes, setNodes] = useState({
+                media: { x: 60, y: 150 },
+                textNode: { x: 380, y: 100 },
+                shapeNode: { x: 380, y: 300 },
+                cameraNode: { x: 740, y: 150 },
+                audioNode: { x: 60, y: 300 }
+            });
+
+            const [connections, setConnections] = useState([
+                { fromNode: 'media', fromRow: 0, fromPort: 'out_stream', toNode: 'textNode', toRow: 0, toPort: 'text_string' }
+            ]);
+
+            const [isWiring, setIsWiring] = useState(false);
+            const [wiringStart, setWiringStart] = useState(null);
+            const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+            const nodeColors = {
+                media: '#38bdf8', 
+                audioNode: '#4ade80', 
+                textNode: '#a78bfa', 
+                shapeNode: '#facc15', 
+                cameraNode: '#2dd4bf' 
+            };
+
+            const draggingNode = useRef(null);
+            const dragOffset = useRef({ x: 0, y: 0 });
+            const canvasRef = useRef(null);
+
+            const getPortCoords = (nodeId, rowIndex, isOutput) => {
+                const node = nodes[nodeId];
+                if (!node) return { x: 0, y: 0 };
+                const widths = { media: 220, textNode: 240, shapeNode: 240, cameraNode: 230, audioNode: 220 };
+                const width = widths[nodeId] || 230;
+                const headerH = 40; 
+                const rowH = 36;
+                const x = isOutput ? node.x + width : node.x;
+                const y = node.y + headerH + (rowIndex * rowH) + (rowH / 2);
+                return { x, y };
+            };
+
+            const drawElasticWire = (pOut, pIn) => {
+                const dx = Math.abs(pIn.x - pOut.x);
+                const tensionX = Math.max(dx * 0.5, 50);
+                const droop = dx * 0.15;
+                return `M ${pOut.x} ${pOut.y} C ${pOut.x + tensionX} ${pOut.y + droop}, ${pIn.x - tensionX} ${pIn.y + droop}, ${pIn.x} ${pIn.y}`;
+            };
+
+            const isPortConnected = (nodeId, portId, isOutput) => {
+                return connections.some(c => 
+                    (isOutput && c.fromNode === nodeId && c.fromPort === portId) || 
+                    (!isOutput && c.toNode === nodeId && c.toPort === portId)
+                );
+            };
+
+            const isNodeConnected = (nodeId) => {
+                return connections.some(c => c.fromNode === nodeId || c.toNode === nodeId);
+            };
+
+            const getPortStyle = (nodeId, isActive) => {
+                const color = nodeColors[nodeId];
+                return isActive 
+                    ? { borderColor: color, backgroundColor: color, boxShadow: `0 0 10px ${color}` }
+                    : { borderColor: color, backgroundColor: '#0d0f12' };
+            };
+
+            const startWiringFrom = (e, nodeId, rowIndex, isOutput, portId) => {
+                e.stopPropagation();
+                setIsWiring(true);
+                setWiringStart({ node: nodeId, row: rowIndex, isOutput, portId });
+                setMousePos({ x: e.clientX, y: e.clientY });
+            };
+
+            const finishWiringTo = (nodeId, rowIndex, isOutput, portId) => {
+                if (isWiring && wiringStart && wiringStart.node !== nodeId) {
+                    if (wiringStart.isOutput !== isOutput) {
+                        const newConn = wiringStart.isOutput 
+                            ? { fromNode: wiringStart.node, fromRow: wiringStart.row, fromPort: wiringStart.portId, toNode: nodeId, toRow: rowIndex, toPort: portId }
+                            : { fromNode: nodeId, fromRow: rowIndex, fromPort: portId, toNode: wiringStart.node, toRow: wiringStart.row, toPort: wiringStart.portId };
+                        
+                        if (!connections.some(c => c.fromNode === newConn.fromNode && c.fromPort === newConn.fromPort && c.toNode === newConn.toNode && c.toPort === newConn.toPort)) {
+                            setConnections([...connections, newConn]);
+                        }
+                    }
+                }
+                setIsWiring(false);
+                setWiringStart(null);
+            };
+
+            useEffect(() => {
+                const onMouseMove = (e) => {
+                    setMousePos({ x: e.clientX, y: e.clientY });
+                    
+                    if (isDraggingDivider.current) {
+                        const dir = isDraggingDivider.current;
+                        if (dir === 'bin') {
+                            setLayoutState(prev => ({ ...prev, binWidth: Math.max(180, Math.min(500, e.clientX)) }));
+                        } else if (dir === 'props') {
+                            setLayoutState(prev => ({ ...prev, propsWidth: Math.max(220, Math.min(500, window.innerWidth - e.clientX)) }));
+                        } else if (dir === 'timeline') {
+                            setLayoutState(prev => ({ ...prev, timelineHeight: Math.max(150, Math.min(600, window.innerHeight - e.clientY)) }));
+                        }
+                    }
+                };
+
+                const onMouseUp = () => {
+                    if (isDraggingDivider.current) {
+                        isDraggingDivider.current = null;
+                        document.body.style.cursor = 'default';
+                    }
+                    if (isWiring) {
+                        setIsWiring(false);
+                        setWiringStart(null);
+                    }
+                    draggingNode.current = null;
+                };
+
+                window.addEventListener('mousemove', onMouseMove);
+                window.addEventListener('mouseup', onMouseUp);
+                return () => {
+                    window.removeEventListener('mousemove', onMouseMove);
+                    window.removeEventListener('mouseup', onMouseUp);
+                };
+            }, [isWiring]);
+
+            const handleNodeMouseDown = (e, id) => {
+                if (e.target.classList.contains('property-port') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') return;
+                draggingNode.current = id;
+                const nodeRect = e.currentTarget.getBoundingClientRect();
+                dragOffset.current = { x: e.clientX - nodeRect.left, y: e.clientY - nodeRect.top };
+            };
+
+            const handleNodeMouseMove = (e) => {
+                if (!draggingNode.current) return;
+                const id = draggingNode.current;
+                setNodes(prev => ({
+                    ...prev,
+                    [id]: { x: e.clientX - dragOffset.current.x, y: e.clientY - dragOffset.current.y }
+                }));
+            };
+
+            useEffect(() => {
+                if (workspace !== 'cosmos') return;
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+
+                const scene = new THREE.Scene();
+                const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 3000);
+                const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                const getSharpStarTexture = () => {
+                    const c = document.createElement('canvas');
+                    c.width = 32; c.height = 32;
+                    const ctx = c.getContext('2d');
+                    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+                    grad.addColorStop(0, 'rgba(255,255,255,1)');
+                    grad.addColorStop(0.3, 'rgba(210,230,255,0.9)');
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, 32, 32);
+                    return new THREE.CanvasTexture(c);
+                };
+
+                const starCount = 15000;
+                const starGeo = new THREE.BufferGeometry();
+                const starPos = new Float32Array(starCount * 3);
+                const starColors = new Float32Array(starCount * 3);
+
+                for (let i = 0; i < starCount * 3; i += 3) {
+                    starPos[i] = (Math.random() - 0.5) * 2200;
+                    starPos[i+1] = (Math.random() - 0.5) * 2200;
+                    starPos[i+2] = (Math.random() - 0.5) * 2200;
+                    const r = Math.random();
+                    if (r > 0.85) { starColors[i] = 1.0; starColors[i+1] = 0.85; starColors[i+2] = 0.6; }
+                    else if (r > 0.65) { starColors[i] = 0.6; starColors[i+1] = 0.8; starColors[i+2] = 1.0; }
+                    else { starColors[i] = 0.95; starColors[i+1] = 0.95; starColors[i+2] = 1.0; }
+                }
+
+                starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+                starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+
+                const starMat = new THREE.PointsMaterial({
+                    size: 1.6, vertexColors: true, map: getSharpStarTexture(),
+                    transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false
+                });
+
+                const starSystem = new THREE.Points(starGeo, starMat);
+                scene.add(starSystem);
+                camera.position.z = 500;
+
+                let mouseX = 0, mouseY = 0;
+                const onMouseMove = (e) => {
+                    mouseX = (e.clientX - window.innerWidth / 2) * 0.03;
+                    mouseY = (e.clientY - window.innerHeight / 2) * 0.03;
+                };
+                window.addEventListener('mousemove', onMouseMove);
+
+                const onResize = () => {
+                    if (!canvasRef.current) return;
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                };
+                window.addEventListener('resize', onResize);
+
+                let animId;
+                const animate = () => {
+                    animId = requestAnimationFrame(animate);
+                    camera.position.x += (mouseX - camera.position.x) * (layerProperties.camera.focalLength / 1000);
+                    camera.position.y += (-mouseY - camera.position.y) * (layerProperties.camera.focalLength / 1000);
+                    camera.fov = 75 * (50 / layerProperties.camera.focalLength);
+                    camera.updateProjectionMatrix();
+                    camera.lookAt(scene.position);
+                    starSystem.rotation.y += 0.00015;
+                    starSystem.rotation.x += 0.00008;
+                    renderer.render(scene, camera);
+                };
+                animate();
+
+                return () => {
+                    cancelAnimationFrame(animId);
+                    window.removeEventListener('mousemove', onMouseMove);
+                    window.removeEventListener('resize', onResize);
+                    renderer.dispose();
+                };
+            }, [workspace, layerProperties.camera.focalLength]);
+
+            useEffect(() => {
+                let timer;
+                if (isPlaying) {
+                    timer = setInterval(() => {
+                        setCurrentTime(prev => prev >= duration ? 0 : prev + 0.033);
+                    }, 33);
+                }
+                return () => clearInterval(timer);
+            }, [isPlaying, duration]);
+
+            const handleWorkspaceChange = (newTarget) => {
+                if (newTarget === workspace || isTransitioning) return;
+                setIsTransitioning(true);
+                setTimeout(() => {
+                    setWorkspace(newTarget);
+                    setTimeout(() => setIsTransitioning(false), 50);
+                }, 300);
+            };
+
+            const formatTimecode = (sec) => {
+                const totalFrames = Math.floor(sec * 30);
+                const mins = Math.floor((totalFrames % 108000) / 1800);
+                const secs = Math.floor((totalFrames % 1800) / 30);
+                const frames = totalFrames % 30;
+                return `${mins}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+            };
+
+            const selectedLayer = layersList.find(l => l.id === selectedLayerId) || layersList[0];
+
+            const updateProp = (layerType, key, value) => {
+                setLayerProperties(prev => ({
+                    ...prev,
+                    [layerType]: { ...prev[layerType], [key]: value }
+                }));
+            };
+
+            const PropSlider = ({ label, min, max, step = 1, val, layerType, propKey, unit = "" }) => (
+                <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+                    <span className="w-24 truncate">{label}</span>
+                    <div className="flex items-center gap-2 flex-1 justify-end">
+                        <input type="range" min={min} max={max} step={step} value={val} onChange={(e) => updateProp(layerType, propKey, Number(e.target.value))} className="w-full max-w-[120px]" />
+                        <span className="font-mono text-indigo-300 w-10 text-right text-[9px]">{val}{unit}</span>
+                    </div>
+                </div>
+            );
+
+            const PropColor = ({ label, val, layerType, propKey }) => (
+                <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+                    <span className="w-24 truncate">{label}</span>
+                    <input type="color" value={val} onChange={(e) => updateProp(layerType, propKey, e.target.value)} className="w-6 h-6 rounded bg-transparent border border-phoenix-border cursor-pointer outline-none p-0" />
+                </div>
+            );
+
+            const PropSelect = ({ label, val, layerType, propKey, options }) => (
+                <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+                    <span className="w-24 truncate">{label}</span>
+                    <select value={val} onChange={(e) => updateProp(layerType, propKey, e.target.value)} className="bg-black/60 border border-indigo-500/30 text-white text-[9px] rounded px-1.5 py-1 outline-none w-28">
+                        {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                </div>
+            );
+
+            const PropSection = ({ title, children }) => (
+                <div className="mb-4">
+                    <div className="text-indigo-300 text-[9px] mb-2 font-bold border-b border-indigo-500/20 pb-1 uppercase tracking-wider">{title}</div>
+                    <div className="space-y-3 pl-1">
+                        {children}
+                    </div>
+                </div>
+            );
+
+            const renderPropertiesUI = () => {
+                const type = selectedLayer.type;
+                const stateKey = type === 'null' ? 'nullObj' : type;
+                const props = layerProperties[stateKey];
+
+                if (!props) return <div className="text-center py-6 text-phoenix-muted text-xs">No properties mapped for this layer.</div>;
+
+                return (
+                    <div className="space-y-2 mt-3 pb-8">
+                        {type === 'text' && (
+                            <>
+                                <PropSection title="Source & Style">
+                                    <input type="text" value={props.textContent} onChange={(e) => updateProp(stateKey, 'textContent', e.target.value)} className="w-full bg-black/40 border border-indigo-500/30 rounded px-2.5 py-1.5 text-white text-[11px] outline-none focus:border-indigo-400 mb-2" />
+                                    <PropSelect label="Font Family" val={props.fontFamily} layerType={stateKey} propKey="fontFamily" options={['Inter', 'Roboto', 'JetBrains Mono', 'Cinzel']} />
+                                    <PropSelect label="Blend Mode" val={props.blendMode} layerType={stateKey} propKey="blendMode" options={['Normal', 'Multiply', 'Screen', 'Overlay', 'Add']} />
+                                </PropSection>
+                                <PropSection title="Typography">
+                                    <PropSlider label="Font Size" min={10} max={300} val={props.fontSize} layerType={stateKey} propKey="fontSize" unit="px" />
+                                    <PropSlider label="Tracking" min={-100} max={500} val={props.tracking} layerType={stateKey} propKey="tracking" />
+                                    <PropSlider label="Leading" min={0} max={200} val={props.leading} layerType={stateKey} propKey="leading" />
+                                    <PropSlider label="Baseline Shift" min={-100} max={100} val={props.baselineShift} layerType={stateKey} propKey="baselineShift" />
+                                </PropSection>
+                                <PropSection title="Appearance">
+                                    <PropColor label="Fill Color" val={props.fillColor} layerType={stateKey} propKey="fillColor" />
+                                    <PropColor label="Stroke Color" val={props.strokeColor} layerType={stateKey} propKey="strokeColor" />
+                                    <PropSlider label="Stroke Width" min={0} max={20} val={props.strokeWidth} layerType={stateKey} propKey="strokeWidth" unit="px" />
+                                    <PropSlider label="Opacity" min={0} max={100} val={props.opacity} layerType={stateKey} propKey="opacity" unit="%" />
+                                </PropSection>
+                                <PropSection title="Transform & 3D">
+                                    <PropSlider label="Position X" min={-1000} max={1000} val={props.positionX} layerType={stateKey} propKey="positionX" />
+                                    <PropSlider label="Position Y" min={-1000} max={1000} val={props.positionY} layerType={stateKey} propKey="positionY" />
+                                    <PropSlider label="Scale" min={0} max={300} val={props.scale} layerType={stateKey} propKey="scale" unit="%" />
+                                    <PropSlider label="Rotation" min={-360} max={360} val={props.rotation} layerType={stateKey} propKey="rotation" unit="°" />
+                                    <PropSlider label="Skew" min={-90} max={90} val={props.skew} layerType={stateKey} propKey="skew" unit="°" />
+                                    <PropSlider label="Extrude Depth" min={0} max={200} val={props.extrudeDepth} layerType={stateKey} propKey="extrudeDepth" />
+                                    <PropSelect label="3D Animator" val={props.animator3D} layerType={stateKey} propKey="animator3D" options={['None', 'Z-Space Fly-In', '3D Kinetic Wave', 'Flip & Spin 3D', 'Matrix Depth Drop']} />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'camera' && (
+                            <>
+                                <PropSection title="Lens">
+                                    <PropSlider label="Focal Length" min={15} max={200} val={props.focalLength} layerType={stateKey} propKey="focalLength" unit="mm" />
+                                    <PropSlider label="Zoom" min={100} max={5000} val={props.zoom} layerType={stateKey} propKey="zoom" />
+                                    <PropSlider label="Angle of View" min={1} max={179} val={Math.round(2 * Math.atan(36 / (2 * props.focalLength)) * (180 / Math.PI))} layerType={stateKey} propKey="zoom" unit="°" />
+                                </PropSection>
+                                <PropSection title="Depth of Field">
+                                    <PropSelect label="Iris Shape" val={props.irisShape} layerType={stateKey} propKey="irisShape" options={['Circular', 'Fast Rectangle', 'Triangle', 'Hexagon']} />
+                                    <PropSlider label="Aperture" min={1.0} max={22.0} step={0.1} val={props.aperture} layerType={stateKey} propKey="aperture" unit="f" />
+                                    <PropSlider label="Blur Level" min={0} max={200} val={props.blurLevel} layerType={stateKey} propKey="blurLevel" unit="%" />
+                                    <PropSlider label="Focus Distance" min={0} max={10000} val={props.focusDistance} layerType={stateKey} propKey="focusDistance" />
+                                </PropSection>
+                                <PropSection title="Transform">
+                                    <PropSlider label="Point of Interest X" min={-2000} max={2000} val={props.pointOfInterestX} layerType={stateKey} propKey="pointOfInterestX" />
+                                    <PropSlider label="Point of Interest Y" min={-2000} max={2000} val={props.pointOfInterestY} layerType={stateKey} propKey="pointOfInterestY" />
+                                    <PropSlider label="Point of Interest Z" min={-5000} max={5000} val={props.pointOfInterestZ} layerType={stateKey} propKey="pointOfInterestZ" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'shape' && (
+                            <>
+                                <PropSection title="Geometry">
+                                    <PropSelect label="Shape Type" val={props.shapeType} layerType={stateKey} propKey="shapeType" options={['Rectangle', 'Ellipse', 'Star', 'Polygon']} />
+                                    <PropSlider label="Width" min={0} max={1000} val={props.width} layerType={stateKey} propKey="width" unit="px" />
+                                    <PropSlider label="Height" min={0} max={1000} val={props.height} layerType={stateKey} propKey="height" unit="px" />
+                                    <PropSlider label="Size / Radius" min={0} max={500} val={props.size} layerType={stateKey} propKey="size" />
+                                    <PropSlider label="Points" min={3} max={20} val={props.points} layerType={stateKey} propKey="points" />
+                                    <PropSlider label="Inner Radius" min={0} max={250} val={props.innerRadius} layerType={stateKey} propKey="innerRadius" />
+                                    <PropSlider label="Roundness" min={0} max={100} val={props.roundness} layerType={stateKey} propKey="roundness" unit="%" />
+                                </PropSection>
+                                <PropSection title="Appearance">
+                                    <PropColor label="Fill Color" val={props.fillColor} layerType={stateKey} propKey="fillColor" />
+                                    <PropColor label="Stroke Color" val={props.strokeColor} layerType={stateKey} propKey="strokeColor" />
+                                    <PropSlider label="Stroke Width" min={0} max={50} val={props.strokeWidth} layerType={stateKey} propKey="strokeWidth" unit="px" />
+                                </PropSection>
+                                <PropSection title="Transform">
+                                    <PropSlider label="Position X" min={-1000} max={1000} val={props.positionX} layerType={stateKey} propKey="positionX" />
+                                    <PropSlider label="Position Y" min={-1000} max={1000} val={props.positionY} layerType={stateKey} propKey="positionY" />
+                                    <PropSlider label="Scale" min={0} max={300} val={props.scale} layerType={stateKey} propKey="scale" unit="%" />
+                                    <PropSlider label="Rotation" min={-360} max={360} val={props.rotation} layerType={stateKey} propKey="rotation" unit="°" />
+                                    <PropSlider label="Opacity" min={0} max={100} val={props.opacity} layerType={stateKey} propKey="opacity" unit="%" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'light' && (
+                            <>
+                                <PropSection title="Light Settings">
+                                    <PropSelect label="Light Type" val={props.lightType} layerType={stateKey} propKey="lightType" options={['Point', 'Spot', 'Ambient', 'Parallel']} />
+                                    <PropColor label="Color" val={props.color} layerType={stateKey} propKey="color" />
+                                    <PropSlider label="Intensity" min={0} max={500} val={props.intensity} layerType={stateKey} propKey="intensity" unit="%" />
+                                    <PropSlider label="Cone Angle" min={0} max={180} val={props.coneAngle} layerType={stateKey} propKey="coneAngle" unit="°" />
+                                    <PropSelect label="Falloff" val={props.falloff} layerType={stateKey} propKey="falloff" options={['None', 'Smooth', 'Inverse Square']} />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'adjustment' && (
+                            <>
+                                <PropSection title="Color Grading (Lumetri)">
+                                    <PropSlider label="Exposure" min={-5} max={5} step={0.1} val={props.exposure} layerType={stateKey} propKey="exposure" />
+                                    <PropSlider label="Contrast" min={-100} max={100} val={props.contrast} layerType={stateKey} propKey="contrast" />
+                                    <PropSlider label="Saturation" min={0} max={200} val={props.saturation} layerType={stateKey} propKey="saturation" unit="%" />
+                                    <PropColor label="Tint Color" val={props.tintColor} layerType={stateKey} propKey="tintColor" />
+                                </PropSection>
+                                <PropSection title="Filters">
+                                    <PropSlider label="Gaussian Blur" min={0} max={100} val={props.blur} layerType={stateKey} propKey="blur" unit="px" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'video' && (
+                            <>
+                                <PropSection title="Playback">
+                                    <PropSlider label="Speed" min={0} max={5} step={0.1} val={props.speed} layerType={stateKey} propKey="speed" unit="x" />
+                                    <PropSlider label="Time Stretch" min={10} max={500} val={props.timeScale} layerType={stateKey} propKey="timeScale" unit="%" />
+                                </PropSection>
+                                <PropSection title="Basic Correction">
+                                    <PropSelect label="LUT / Grade" val={props.colorGrade} layerType={stateKey} propKey="colorGrade" options={['None', 'Cinematic', 'Blockbuster', 'Vintage', 'Teal & Orange']} />
+                                    <PropSlider label="Brightness" min={-100} max={100} val={props.brightness} layerType={stateKey} propKey="brightness" />
+                                    <PropSlider label="Contrast" min={-100} max={100} val={props.contrast} layerType={stateKey} propKey="contrast" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'audio' && (
+                            <>
+                                <PropSection title="Audio Levels">
+                                    <PropSlider label="Gain" min={-48} max={15} step={0.5} val={props.gain} layerType={stateKey} propKey="gain" unit="dB" />
+                                    <PropSlider label="Pan" min={-100} max={100} val={props.pan} layerType={stateKey} propKey="pan" />
+                                </PropSection>
+                                <PropSection title="Parametric EQ">
+                                    <PropSlider label="Low (Bass)" min={-24} max={24} step={0.1} val={props.eqLow} layerType={stateKey} propKey="eqLow" unit="dB" />
+                                    <PropSlider label="Mid" min={-24} max={24} step={0.1} val={props.eqMid} layerType={stateKey} propKey="eqMid" unit="dB" />
+                                    <PropSlider label="High (Treble)" min={-24} max={24} step={0.1} val={props.eqHigh} layerType={stateKey} propKey="eqHigh" unit="dB" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'null' && (
+                            <>
+                                <PropSection title="Transform (Control)">
+                                    <PropSlider label="Position X" min={-2000} max={2000} val={props.positionX} layerType={stateKey} propKey="positionX" />
+                                    <PropSlider label="Position Y" min={-2000} max={2000} val={props.positionY} layerType={stateKey} propKey="positionY" />
+                                    <PropSlider label="Position Z" min={-5000} max={5000} val={props.positionZ} layerType={stateKey} propKey="positionZ" />
+                                    <PropSlider label="Scale" min={0} max={500} val={props.scale} layerType={stateKey} propKey="scale" unit="%" />
+                                </PropSection>
+                            </>
+                        )}
+                    </div>
+                );
+            };
+
+            return (
+                <div 
+                    className={`relative w-full h-screen overflow-hidden flex flex-col bg-phoenix-bg text-phoenix-text transition-opacity duration-300 ${isTransitioning ? 'opacity-0 scale-[0.99]' : 'opacity-100 scale-100'}`}
+                    onMouseMove={handleNodeMouseMove}
+                >
+                    <header className="h-14 phoenix-panel rounded-none border-x-0 border-t-0 flex items-center justify-between px-6 z-50">
+                        <div className="flex items-center gap-6">
+                            <div className="flex items-center gap-2.5 text-phoenix-highlight font-bold text-sm tracking-wide">
+                                <i className="fa-solid fa-meteor text-indigo-400"></i>
+                                <span>CREATIVE STUDIO <span className="text-xs text-phoenix-muted font-normal">PHOENIX v4.5</span></span>
+                            </div>
+                        </div>
+
+                        <div className="flex bg-phoenix-bg rounded-lg p-1 border border-phoenix-border">
+                            <button onClick={() => handleWorkspaceChange('cosmos')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${workspace === 'cosmos' ? 'bg-phoenix-accent text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-phoenix-muted hover:text-white'}`}>
+                                <i className="fa-solid fa-galaxy"></i> Cosmos
+                            </button>
+                            <button onClick={() => handleWorkspaceChange('crimson')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${workspace === 'crimson' ? 'bg-phoenix-accent text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-phoenix-muted hover:text-white'}`}>
+                                <i className="fa-solid fa-film"></i> Crimson
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-4 text-xs">
+                            <span className="bg-phoenix-panel px-3 py-1.5 rounded-md border border-phoenix-border text-phoenix-muted font-mono">
+                                <i className="fa-solid fa-bolt text-yellow-400 mr-1.5"></i> Layer: <strong className="text-white">{selectedLayer.name}</strong>
+                            </span>
+                            <button className="bg-phoenix-highlight text-black font-semibold px-4 py-1.5 rounded-md hover:bg-sky-400 transition-colors shadow-lg">
+                                <i className="fa-solid fa-play mr-1.5"></i> Render Suite
+                            </button>
+                        </div>
+                    </header>
+
+                    <div className="flex-1 flex flex-col relative overflow-hidden">
+                        {workspace === 'cosmos' ? (
+                            <div className="absolute inset-0 overflow-hidden">
+                                <canvas ref={canvasRef} id="cosmos-canvas" />
+
+                                <div className="absolute top-4 left-6 z-50">
+                                    <button onClick={() => setShowLayersModal(!showLayersModal)} className="floating-layers-bubble bg-phoenix-panel border border-purple-500/40 text-purple-300 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                                        <i className="fa-solid fa-layer-group text-sm"></i>
+                                        <span>Layers Hub ({layersList.length})</span>
+                                        <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></div>
+                                    </button>
+
+                                    {showLayersModal && (
+                                        <div className="absolute top-12 left-0 w-80 phoenix-panel p-4 z-50 shadow-2xl border border-phoenix-border rounded-xl">
+                                            <div className="flex justify-between items-center pb-3 border-b border-phoenix-border mb-3 text-xs font-bold text-white">
+                                                <span className="flex items-center gap-2"><i className="fa-solid fa-layer-group text-purple-400"></i> All Composition Layers</span>
+                                                <button onClick={() => setShowLayersModal(false)} className="text-phoenix-muted hover:text-white"><i className="fa-solid fa-times"></i></button>
+                                            </div>
+                                            <div className="space-y-1.5 max-h-64 overflow-y-auto text-[11px]">
+                                                {layersList.map(layer => (
+                                                    <div key={layer.id} onClick={() => { setSelectedLayerId(layer.id); setShowLayersModal(false); }} className={`flex items-center justify-between px-3 py-2 rounded border cursor-pointer ${selectedLayerId === layer.id ? 'bg-indigo-600/20 border-indigo-500 text-white' : 'bg-phoenix-bg border-phoenix-border text-gray-300 hover:bg-phoenix-hover'}`}>
+                                                        <span>{layer.id}. {layer.name}</span>
+                                                        <span className="text-[9px] font-mono text-phoenix-muted uppercase bg-black/40 px-2 py-0.5 rounded">{layer.type}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Astral Starry Space Properties Handle & Drawer */}
+                                <div className="absolute right-0 top-1/2 -translate-y-1/2 z-50 flex items-center">
+                                    <button 
+                                        onClick={() => setShowAstralProps(!showAstralProps)}
+                                        className="bg-phoenix-panel border-l border-y border-indigo-500/50 text-indigo-300 px-2.5 py-6 rounded-l-xl hover:bg-phoenix-hover transition-all shadow-2xl flex flex-col items-center gap-3 text-xs font-semibold cursor-pointer backdrop-blur"
+                                        title="Toggle Astral Starry Inspector"
+                                    >
+                                        <i className={`fa-solid ${showAstralProps ? 'fa-chevron-right' : 'fa-chevron-left'} text-indigo-400 animate-pulse`}></i>
+                                        <span style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}>Astral Inspector</span>
+                                    </button>
+                                </div>
+
+                                <div className={`absolute top-0 right-0 w-80 h-full astral-starry-drawer z-50 p-5 flex flex-col overflow-y-auto ${showAstralProps ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 pointer-events-none'}`}>
+                                    <div className="flex justify-between items-center pb-3 border-b border-indigo-500/30 mb-4 text-xs font-bold text-white">
+                                        <div className="flex gap-4">
+                                            <button onClick={() => setActiveTabPanel('properties')} className={`pb-1 transition-colors ${activeTabPanel === 'properties' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Properties</button>
+                                            <button onClick={() => setActiveTabPanel('effects')} className={`pb-1 transition-colors ${activeTabPanel === 'effects' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Effects Panel</button>
+                                        </div>
+                                        <button onClick={() => setShowAstralProps(false)} className="text-phoenix-muted hover:text-white"><i className="fa-solid fa-times"></i></button>
+                                    </div>
+
+                                    {activeTabPanel === 'properties' ? (
+                                        <div className="space-y-2">
+                                            <div>
+                                                <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-2 font-mono">Active Target</div>
+                                                <div className="bg-indigo-950/40 border border-indigo-500/30 rounded px-3 py-2 text-[11px] font-mono text-indigo-200 shadow-inner truncate">
+                                                    {selectedLayer.name}
+                                                </div>
+                                            </div>
+                                            {renderPropertiesUI()}
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-3 text-xs">
+                                            <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-2 font-mono">Applied Effects & Filters</div>
+                                            {effectsList.map(fx => (
+                                                <div key={fx.id} className="bg-indigo-950/25 border border-indigo-500/25 rounded-lg p-2.5 space-y-2 shadow-sm">
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="font-bold text-white flex items-center gap-2"><i className="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> {fx.name}</span>
+                                                        <input type="checkbox" checked={fx.active} onChange={() => setEffectsList(effectsList.map(item => item.id === fx.id ? {...item, active: !item.active} : item))} className="cursor-pointer accent-indigo-500" />
+                                                    </div>
+                                                    <div className="text-[10px] text-phoenix-muted flex justify-between items-center">
+                                                        <span>Category: {fx.category}</span>
+                                                        <span className="text-indigo-300 font-mono">{fx.intensity || fx.split || fx.amount || fx.radius || fx.contrast}</span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
+                                                <i className="fa-solid fa-plus mr-1.5"></i> Add New Effect
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="absolute inset-0 z-10 p-8 pt-16 pointer-events-none">
+                                    <svg className="wire-svg">
+                                        <defs>
+                                            {connections.map((conn, idx) => {
+                                                const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+                                                const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+                                                return (
+                                                    <linearGradient key={`grad-${idx}`} id={`wire-grad-${idx}`} x1={pOut.x} y1={pOut.y} x2={pIn.x} y2={pIn.y} gradientUnits="userSpaceOnUse">
+                                                        <stop offset="0%" stopColor={nodeColors[conn.fromNode]} />
+                                                        <stop offset="100%" stopColor={nodeColors[conn.toNode]} />
+                                                    </linearGradient>
+                                                );
+                                            })}
+                                            {isWiring && wiringStart && (
+                                                <linearGradient id="wire-grad-active" x1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).x} y1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).y} x2={mousePos.x} y2={mousePos.y} gradientUnits="userSpaceOnUse">
+                                                    <stop offset="0%" stopColor={wiringStart.isOutput ? nodeColors[wiringStart.node] : "#ffffff"} />
+                                                    <stop offset="100%" stopColor={wiringStart.isOutput ? "#ffffff" : nodeColors[wiringStart.node]} />
+                                                </linearGradient>
+                                            )}
+                                        </defs>
+                                        {connections.map((conn, idx) => {
+                                            const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+                                            const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+                                            return (
+                                                <path key={idx} d={drawElasticWire(pOut, pIn)} className="wire-line" stroke={`url(#wire-grad-${idx})`} />
+                                            );
+                                        })}
+                                        {isWiring && wiringStart && (() => {
+                                            const pStart = getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput);
+                                            const pOut = wiringStart.isOutput ? pStart : mousePos;
+                                            const pIn = wiringStart.isOutput ? mousePos : pStart;
+                                            return (
+                                                <path d={drawElasticWire(pOut, pIn)} stroke="url(#wire-grad-active)" strokeWidth="3" strokeDasharray="6 4" fill="none" />
+                                            );
+                                        })()}
+                                    </svg>
+
+                                    {/* Media Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-media pointer-events-auto ${isNodeConnected('media') ? 'node-connected' : ''}`} style={{ left: `${nodes.media.x}px`, top: `${nodes.media.y}px`, width: '220px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'media')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-film text-sky-400"></i> Video Source</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors">Out Stream</span>
+                                            <span className="font-mono text-sky-300/70">1_DeepSpace</span>
+                                            <div className="property-port output" style={getPortStyle('media', isPortConnected('media', 'out_stream', true))} onMouseDown={(e) => startWiringFrom(e, 'media', 0, true, 'out_stream')} onMouseUp={() => finishWiringTo('media', 0, true, 'out_stream')} />
+                                        </div>
+                                        <div className="p-2 bg-black/20 rounded-b-xl flex justify-center">
+                                            <div style={{ resize: 'both', overflow: 'hidden', minWidth: '150px', minHeight: '85px', width: '100%', height: '110px', maxWidth: '350px', maxHeight: '300px' }} className="border border-sky-500/30 rounded-lg relative flex items-center justify-center bg-[#090b0e] shadow-inner group" onMouseDown={(e) => e.stopPropagation()}>
+                                                <i className="fa-solid fa-play text-sky-400/40 text-3xl group-hover:text-sky-400 transition-colors drop-shadow-lg cursor-pointer"></i>
+                                                <div className="absolute bottom-1.5 right-1.5 bg-black/80 px-1 py-0.5 rounded text-[8px] text-sky-200 font-mono pointer-events-none">1920x1080</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Audio Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-audio pointer-events-auto ${isNodeConnected('audioNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.audioNode.x}px`, top: `${nodes.audioNode.y}px`, width: '220px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'audioNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-volume-high text-green-400"></i> SFX Audio</span>
+                                            <div className="mini-waveform"><span></span><span></span><span></span><span></span></div>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('audioNode', isPortConnected('audioNode', 'audio_gain', false))} onMouseDown={(e) => startWiringFrom(e, 'audioNode', 0, false, 'audio_gain')} onMouseUp={() => finishWiringTo('audioNode', 0, false, 'audio_gain')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Gain</span>
+                                            <input type="range" min="0" max="100" value={layerProperties.audio.gain} onChange={(e) => setLayerProperties({...layerProperties, audio: {...layerProperties.audio, gain: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.gain}</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('audioNode', isPortConnected('audioNode', 'audio_eq', false))} onMouseDown={(e) => startWiringFrom(e, 'audioNode', 1, false, 'audio_eq')} onMouseUp={() => finishWiringTo('audioNode', 1, false, 'audio_eq')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">EQ Low</span>
+                                            <input type="range" min="0" max="10" step="0.1" value={layerProperties.audio.eqLow} onChange={(e) => setLayerProperties({...layerProperties, audio: {...layerProperties.audio, eqLow: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.eqLow}</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Text Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-text pointer-events-auto ${isNodeConnected('textNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.textNode.x}px`, top: `${nodes.textNode.y}px`, width: '240px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'textNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-font text-purple-400"></i> Typography Layer</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_string', false))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 0, false, 'text_string')} onMouseUp={() => finishWiringTo('textNode', 0, false, 'text_string')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">String</span>
+                                            <input type="text" value={layerProperties.text.textContent} onChange={(e) => setLayerProperties({...layerProperties, text: {...layerProperties.text, textContent: e.target.value}})} className="w-28 bg-black/40 border border-phoenix-border rounded px-1.5 py-1 text-white pointer-events-auto outline-none focus:border-purple-500 shadow-inner" />
+                                            <div className="property-port output" style={getPortStyle('textNode', isPortConnected('textNode', 'text_string', true))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 0, true, 'text_string')} onMouseUp={() => finishWiringTo('textNode', 0, true, 'text_string')} />
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_size', false))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 1, false, 'text_size')} onMouseUp={() => finishWiringTo('textNode', 1, false, 'text_size')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Size</span>
+                                            <input type="range" min="12" max="180" value={layerProperties.text.fontSize} onChange={(e) => setLayerProperties({...layerProperties, text: {...layerProperties.text, fontSize: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.fontSize}</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_tracking', false))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 2, false, 'text_tracking')} onMouseUp={() => finishWiringTo('textNode', 2, false, 'text_tracking')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Tracking</span>
+                                            <input type="range" min="0" max="500" value={layerProperties.text.tracking} onChange={(e) => setLayerProperties({...layerProperties, text: {...layerProperties.text, tracking: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.tracking}</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Shape Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-shape pointer-events-auto ${isNodeConnected('shapeNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.shapeNode.x}px`, top: `${nodes.shapeNode.y}px`, width: '240px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'shapeNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-shapes text-yellow-400"></i> Shape Generator</span>
+                                            <i className="fa-solid fa-draw-polygon text-yellow-500/50"></i>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group bg-yellow-500/5">
+                                            <div className="property-port input" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_type', false))} onMouseDown={(e) => startWiringFrom(e, 'shapeNode', 0, false, 'shape_type')} onMouseUp={() => finishWiringTo('shapeNode', 0, false, 'shape_type')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Type</span>
+                                            <div className="flex gap-1 items-center pointer-events-auto">
+                                                {['Rectangle', 'Ellipse', 'Star'].map(type => (
+                                                    <button key={type} onClick={() => setLayerProperties({...layerProperties, shape: {...layerProperties.shape, shapeType: type}})} 
+                                                        className={`px-2 py-0.5 rounded text-[9px] border transition-colors ${layerProperties.shape.shapeType === type ? 'bg-yellow-500/20 border-yellow-500 text-yellow-300' : 'bg-black/40 border-phoenix-border text-phoenix-muted hover:text-white'}`}>
+                                                        {type.substring(0, 4)}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <div className="property-port output" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_type', true))} onMouseDown={(e) => startWiringFrom(e, 'shapeNode', 0, true, 'shape_type')} onMouseUp={() => finishWiringTo('shapeNode', 0, true, 'shape_type')} />
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_scale', false))} onMouseDown={(e) => startWiringFrom(e, 'shapeNode', 1, false, 'shape_scale')} onMouseUp={() => finishWiringTo('shapeNode', 1, false, 'shape_scale')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Scale</span>
+                                            <input type="range" min="0" max="300" value={layerProperties.shape.scale} onChange={(e) => setLayerProperties({...layerProperties, shape: {...layerProperties.shape, scale: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-yellow-300 font-mono w-8 text-right">{layerProperties.shape.scale}%</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Camera Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-camera pointer-events-auto ${isNodeConnected('cameraNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.cameraNode.x}px`, top: `${nodes.cameraNode.y}px`, width: '230px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'cameraNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-camera-retro text-teal-400"></i> 3D Camera</span>
+                                            <i className="fa-solid fa-bullseye text-teal-500/50"></i>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('cameraNode', isPortConnected('cameraNode', 'cam_focal', false))} onMouseDown={(e) => startWiringFrom(e, 'cameraNode', 0, false, 'cam_focal')} onMouseUp={() => finishWiringTo('cameraNode', 0, false, 'cam_focal')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-14">Focal Len</span>
+                                            <input type="range" min="15" max="200" value={layerProperties.camera.focalLength} onChange={(e) => setLayerProperties({...layerProperties, camera: {...layerProperties.camera, focalLength: Number(e.target.value)}})} className="w-16 pointer-events-auto" />
+                                            <span className="text-teal-300 font-mono w-8 text-right">{layerProperties.camera.focalLength}mm</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('cameraNode', isPortConnected('cameraNode', 'cam_aperture', false))} onMouseDown={(e) => startWiringFrom(e, 'cameraNode', 1, false, 'cam_aperture')} onMouseUp={() => finishWiringTo('cameraNode', 1, false, 'cam_aperture')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-14">Aperture</span>
+                                            <input type="range" min="1.0" max="22.0" step="0.1" value={layerProperties.camera.aperture} onChange={(e) => setLayerProperties({...layerProperties, camera: {...layerProperties.camera, aperture: Number(e.target.value)}})} className="w-16 pointer-events-auto" />
+                                            <span className="text-teal-300 font-mono w-8 text-right">f/{layerProperties.camera.aperture}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="absolute inset-0 flex flex-col p-2 gap-2 overflow-hidden bg-phoenix-bg">
+                                <div className="flex-1 flex gap-2 min-h-0">
+                                    <div className="phoenix-panel flex flex-col" style={{ width: `${layoutState.binWidth}px` }}>
+                                        <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold flex justify-between items-center bg-phoenix-bg">
+                                            <span><i className="fa-solid fa-folder-tree mr-2 text-indigo-400"></i> Project Bin</span>
+                                        </div>
+                                        <div className="p-2 space-y-1 text-xs overflow-y-auto flex-1">
+                                            <div className="p-2 bg-phoenix-hover rounded text-white flex items-center gap-2"><i className="fa-solid fa-film text-purple-400"></i> Deep_Space_Sequence</div>
+                                            <div className="p-2 hover:bg-phoenix-hover rounded text-phoenix-muted flex items-center gap-2"><i className="fa-solid fa-video text-sky-400"></i> 1_DeepSpace_Main.mov</div>
+                                            <div className="p-2 hover:bg-phoenix-hover rounded text-phoenix-muted flex items-center gap-2"><i className="fa-solid fa-music text-green-400"></i> ambient_space.wav</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="resize-handle-h" onMouseDown={() => { isDraggingDivider.current = 'bin'; document.body.style.cursor = 'col-resize'; }}></div>
+
+                                    <div className="phoenix-panel flex-1 flex flex-col min-w-0">
+                                        <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold flex justify-between items-center bg-phoenix-bg">
+                                            <span><i className="fa-solid fa-display mr-2 text-sky-400"></i> Program Monitor</span>
+                                            <span className="text-[10px] text-phoenix-muted font-mono">1920x1080 • 30fps</span>
+                                        </div>
+                                        <div className="flex-1 bg-black flex items-center justify-center relative overflow-hidden min-h-0">
+                                            <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950 via-purple-950 to-black opacity-70"></div>
+                                            <div className="w-72 h-72 bg-purple-600 rounded-full blur-3xl opacity-30 animate-pulse"></div>
+                                            <div className="z-10 text-center px-4" style={{ perspective: '1200px' }}>
+                                                {selectedLayer.type === 'text' ? (
+                                                    <div style={{ transform: `translate(${layerProperties.text.positionX}px, ${layerProperties.text.positionY + layerProperties.text.baselineShift}px)`, transformStyle: 'preserve-3d' }}>
+                                                        <div 
+                                                            className={`font-black tracking-widest text-white drop-shadow-lg transition-all duration-150 ${layerProperties.text.animator3D === 'Z-Space Fly-In' ? 'anim-3d-z-space' : layerProperties.text.animator3D === '3D Kinetic Wave' ? 'anim-3d-kinetic' : layerProperties.text.animator3D === 'Flip & Spin 3D' ? 'anim-3d-flip' : layerProperties.text.animator3D === 'Matrix Depth Drop' ? 'anim-3d-matrix' : ''}`}
+                                                            style={{ 
+                                                                fontFamily: layerProperties.text.fontFamily,
+                                                                fontSize: `${layerProperties.text.fontSize * 0.45}px`, 
+                                                                letterSpacing: `${layerProperties.text.tracking / 20}em`,
+                                                                color: layerProperties.text.fillColor,
+                                                                WebkitTextStroke: `${layerProperties.text.strokeWidth}px ${layerProperties.text.strokeColor}`,
+                                                                opacity: layerProperties.text.opacity / 100
+                                                            }}
+                                                        >
+                                                            {layerProperties.text.textContent}
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <div className="text-teal-300 font-mono text-sm border border-teal-500/40 px-6 py-3 rounded-xl bg-black/50 backdrop-blur">
+                                                        <i className="fa-solid fa-cube mr-2"></i> {selectedLayer.name} Active View
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="h-10 bg-phoenix-bg border-t border-phoenix-border flex items-center justify-between px-4 text-xs">
+                                            <span className="font-mono text-sky-400">{formatTimecode(currentTime)}</span>
+                                            <div className="flex gap-4 items-center text-phoenix-muted">
+                                                <button onClick={() => setCurrentTime(Math.max(0, currentTime - 0.033))} className="hover:text-white"><i className="fa-solid fa-step-backward"></i></button>
+                                                <button onClick={() => setIsPlaying(!isPlaying)} className="w-8 h-8 rounded-full bg-phoenix-panel border border-phoenix-border text-white flex items-center justify-center hover:bg-phoenix-accent transition-colors">
+                                                    <i className={`fa-solid ${isPlaying ? 'fa-pause' : 'fa-play ml-0.5'}`}></i>
+                                                </button>
+                                                <button onClick={() => setCurrentTime(Math.min(duration, currentTime + 0.033))} className="hover:text-white"><i className="fa-solid fa-step-forward"></i></button>
+                                            </div>
+                                            <span className="text-[10px] text-phoenix-muted">RAM Ready</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="resize-handle-h" onMouseDown={() => { isDraggingDivider.current = 'props'; document.body.style.cursor = 'col-resize'; }}></div>
+
+                                    <div className="phoenix-panel flex flex-col" style={{ width: `${layoutState.propsWidth}px` }}>
+                                        <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold bg-phoenix-bg flex items-center justify-between">
+                                            <div className="flex gap-4">
+                                                <button onClick={() => setActiveTabPanel('properties')} className={`pb-1 transition-colors ${activeTabPanel === 'properties' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Properties</button>
+                                                <button onClick={() => setActiveTabPanel('effects')} className={`pb-1 transition-colors ${activeTabPanel === 'effects' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Effects</button>
+                                            </div>
+                                            <span className="text-[9px] text-indigo-300 font-mono uppercase">{selectedLayer.type}</span>
+                                        </div>
+                                        <div className="p-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar">
+                                            {activeTabPanel === 'properties' ? (
+                                                <div className="space-y-2">
+                                                    {renderPropertiesUI()}
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-3">
+                                                    <div className="text-[10px] text-phoenix-muted uppercase tracking-wider mb-2">Applied Effects & Filters</div>
+                                                    {effectsList.map(fx => (
+                                                        <div key={fx.id} className="bg-black/30 border border-phoenix-border rounded-lg p-2.5 space-y-2">
+                                                            <div className="flex items-center justify-between">
+                                                                <span className="font-bold text-white flex items-center gap-2"><i className="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> {fx.name}</span>
+                                                                <input type="checkbox" checked={fx.active} onChange={() => setEffectsList(effectsList.map(item => item.id === fx.id ? {...item, active: !item.active} : item))} className="cursor-pointer" />
+                                                            </div>
+                                                            <div className="text-[10px] text-phoenix-muted flex justify-between items-center">
+                                                                <span>Category: {fx.category}</span>
+                                                                <span className="text-indigo-300 font-mono">{fx.intensity || fx.split || fx.amount || fx.radius || fx.contrast}</span>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                    <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
+                                                        <i className="fa-solid fa-plus mr-1.5"></i> Add New Effect
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="resize-handle-v" onMouseDown={() => { isDraggingDivider.current = 'timeline'; document.body.style.cursor = 'row-resize'; }}></div>
+
+                                <div className="phoenix-panel flex flex-col" style={{ height: `${layoutState.timelineHeight}px` }}>
+                                    <div className="h-8 bg-phoenix-bg border-b border-phoenix-border flex items-center px-4 justify-between text-xs">
+                                        <div className="flex items-center gap-4">
+                                            <span className="font-bold text-white flex items-center gap-2"><i className="fa-solid fa-layer-group text-sky-400"></i> Timeline: Deep_Space_Sequence</span>
+                                            <span className="font-mono text-sky-400 bg-black/40 px-2 py-0.5 rounded border border-phoenix-border">{formatTimecode(currentTime)}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-1 overflow-hidden">
+                                        <div className="w-[360px] bg-phoenix-bg border-r border-phoenix-border flex flex-col text-xs text-phoenix-muted select-none overflow-y-auto">
+                                            <div className="h-7 border-b border-phoenix-border px-3 flex items-center justify-between font-bold text-white text-[10px]">
+                                                <span>Layer Name & Type</span>
+                                            </div>
+                                            {layersList.map(layer => (
+                                                <div key={layer.id} onClick={() => setSelectedLayerId(layer.id)} className={`ae-track-row px-3 justify-between font-medium text-white ${selectedLayerId === layer.id ? 'selected' : ''}`}>
+                                                    <span className="flex items-center gap-2">
+                                                        <span className={`w-2 h-2 rounded-full ${layer.type === 'text' ? 'bg-purple-400' : layer.type === 'camera' ? 'bg-teal-400' : layer.type === 'shape' ? 'bg-yellow-400' : layer.type === 'audio' ? 'bg-green-400' : 'bg-indigo-400'}`}></span> 
+                                                        <span>{layer.id}. {layer.name}</span>
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className="flex-1 relative bg-phoenix-bg overflow-x-auto">
+                                            <div className="h-7 border-b border-phoenix-border relative flex text-[10px] text-phoenix-muted font-mono select-none bg-[#0e1116]">
+                                                <div className="absolute left-[5%]">0:00:00</div>
+                                                <div className="absolute left-[25%]">0:00:02</div>
+                                                <div className="absolute left-[45%]">0:00:04</div>
+                                            </div>
+
+                                            <div className="relative" style={{ width: `${100 * zoom}%` }}>
+                                                {layersList.map((layer, idx) => (
+                                                    <div key={layer.id} className="ae-track-row relative" onClick={() => setSelectedLayerId(layer.id)}>
+                                                        <div className={`ae-clip-bar ${layer.type}`} style={{ left: `${5 + (idx * 1.5)}%`, width: '75%' }}>{layer.name}</div>
+                                                    </div>
+                                                ))}
+                                                <div className="ae-playhead" style={{ left: `${(currentTime / duration) * 100}%` }}></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
     </script>
 </body>
 </html>

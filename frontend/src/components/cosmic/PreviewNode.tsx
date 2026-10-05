@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useWorkspaceStore, frameToTimecode } from '@/stores/workspaceStore';
-import { Icon } from '@/components/Icon';
+import { useWorkspaceStore, frameToTimecode } from '@/stores/workspaceStore.ts';
+import { Icon } from '@/components/Icon.tsx';
 
 /* ── Preview Node ───────────────────────────────────────────────────
    The final output node in the Cosmic workspace.

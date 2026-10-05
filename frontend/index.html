@@ -2539,6 +2539,14 @@ body>.flex-1.flex.overflow-hidden.relative{min-height:0;min-width:0}
                 document.getElementById('export-pct').textContent = Math.floor(Math.min(100, val));
             }, 100);
         }
+
+        // --- VIDEO LIBRARY INITIALIZATION ---
+        // Initialize video library after DOM is ready
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof VideoLibrary !== 'undefined') {
+                VideoLibrary.init();
+            }
+        });
     </script>
 
     <script>

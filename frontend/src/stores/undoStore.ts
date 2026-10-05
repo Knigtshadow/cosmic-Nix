@@ -10,7 +10,7 @@
  */
 
 import { create } from 'zustand';
-import { useAppStore } from '../stores/appStore';
+import { useAppStore } from '../stores/appStore.ts';
 
 export type ActionCategory =
   | 'clipMove'
@@ -292,7 +292,7 @@ export const createMarkerAction = (
 // ── Keyboard Shortcut Hook ────────────────────────────────────────
 
 import { useEffect, useCallback } from 'react';
-import { showToast } from '../utils/toast';
+import { showToast } from '../utils/toast.ts';
 
 /**
  * React hook to set up undo/redo keyboard shortcuts (Ctrl+Z / Ctrl+Y)

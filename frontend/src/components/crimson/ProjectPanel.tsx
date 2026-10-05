@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { Icon } from '@/components/Icon';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { Icon } from '@/components/Icon.tsx';
 
 /* ── Project Panel ─────────────────────────────────────────────────────
    Left sidebar in Crimson workspace.
@@ -98,7 +98,7 @@ export const ProjectPanel: React.FC = () => {
                   </div>
                 ))}
               </div>
-            ))}
+            )}
           </div>
         ))}
       </div>

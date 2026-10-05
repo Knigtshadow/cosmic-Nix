@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
-import { useWorkspaceStore, frameToTimecode } from '@/stores/workspaceStore';
-import { Icon } from './Icon';
+import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { Icon as IconComponent } from './Icon.tsx';
 
 /* ── Icon helper ────────────────────────────────────────────────────
    Lazy-loads Lucide icons from the CDN'd window.lucide.
@@ -36,10 +36,9 @@ export const TopBar: React.FC = () => {
     setTimelineMode,
     currentFrame,
     playbackRate,
-    frameToTimecode,
   } = useWorkspaceStore();
 
-  const tc = frameToTimecode(useWorkspaceStore.getState().currentFrame, playbackRate);
+  const tc = useWorkspaceStore.getState().currentFrame;
 
   return (
     <div className="fixed top-0 left-0 right-0 h-16 flex items-center justify-between px-4 z-[100] pointer-events-none">

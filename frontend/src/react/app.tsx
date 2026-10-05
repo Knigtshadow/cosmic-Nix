@@ -3,7 +3,7 @@
 // Vanilla app.ts continues to handle engine logic (WebGL, Three.js, media, state)
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { createIcon } from '../ui/shadcn-primitives';
+import { createIcon } from '../ui/shadcn-primitives.ts';
 
 // ── Icon helper ──────────────────────────────────────────────────
 interface IconProps {
