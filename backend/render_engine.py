@@ -23,7 +23,7 @@ AE_AFTERFX = AE_INSTALL_PATH / "Support Files" / "AfterFX.exe"
 FFMPEG_PATH = "ffmpeg"  # Uses system PATH
 
 
-class RenderEngine:
+class AERenderEngine:
     """
     Render engine supporting:
     1. After Effects aerender.exe for headless project rendering
@@ -440,12 +440,12 @@ class RenderEngine:
 
 
 # Global render engine instance
-render_engine: Optional[RenderEngine] = None
+render_engine: Optional[AERenderEngine] = None
 
 
-def get_render_engine() -> RenderEngine:
+def get_render_engine() -> AERenderEngine:
     """Get or create render engine instance"""
     global render_engine
     if render_engine is None:
-        render_engine = RenderEngine()
+        render_engine = AERenderEngine()
     return render_engine

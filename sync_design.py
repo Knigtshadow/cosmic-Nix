@@ -13,7 +13,8 @@ ROOT = Path(__file__).parent  # D:/AI projects/Applications/Cosmic_Nix
 SOURCE = ROOT / "Cosmic Nix.html"
 
 # Every location the app serves the design from:
-#   /                 -> backend/static/index.html
+#   /                 -> backend/static/index.html   (server.py route '/')
+#   /index.html       -> backend/static/index.html   (Flask static handler)
 #   /vite/index.html  -> backend/static/vite/index.html
 TARGETS = [
     ROOT / "backend" / "static" / "index.html",

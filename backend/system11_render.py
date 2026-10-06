@@ -216,7 +216,7 @@ class RenderJob:
 # Render engine
 # ===========================================================================
 
-class RenderEngine:
+class System11RenderEngine:
     """
     Render & Export engine — FFmpeg-based rendering with optional
     After Effects/Premiere/Resolve backends.
@@ -718,13 +718,13 @@ class RenderEngine:
 # Global instance
 # ===========================================================================
 
-_render_engine: Optional[RenderEngine] = None
+_render_engine: Optional[System11RenderEngine] = None
 
 
-def get_render_engine() -> RenderEngine:
+def get_system11_render_engine() -> System11RenderEngine:
     global _render_engine
     if _render_engine is None:
-        _render_engine = RenderEngine()
+        _render_engine = System11RenderEngine()
     return _render_engine
 
 
@@ -733,7 +733,7 @@ def get_render_engine() -> RenderEngine:
 # ===========================================================================
 
 def run_tests():
-    engine = RenderEngine()
+    engine = System11RenderEngine()
     print("Render Engine tests")
 
     status = engine.get_status()

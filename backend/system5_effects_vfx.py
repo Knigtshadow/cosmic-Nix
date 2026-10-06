@@ -1382,7 +1382,7 @@ class System5EffectsEngine:
 
 _effects_engine: Optional[System5EffectsEngine] = None
 
-def get_effects_engine() -> System5EffectsEngine:
+def get_system5_effects_engine() -> System5EffectsEngine:
     global _effects_engine
     if _effects_engine is None:
         _effects_engine = System5EffectsEngine()

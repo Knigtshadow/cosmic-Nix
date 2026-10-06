@@ -33,6 +33,12 @@ MODELS_DIR = BACKEND_DIR / 'models'
 # Thumbnails cache
 THUMBNAILS_DIR = BACKEND_DIR / 'thumbnails'
 
+# AIO cache directories (used by routes/cache.py)
+CACHE_DIR_AIO = BASE_DIR / 'cache'
+THUMBNAIL_CACHE_DIR = CACHE_DIR_AIO / 'thumbnails'
+PROXY_CACHE_DIR = CACHE_DIR_AIO / 'proxies'
+FRAME_CACHE_DIR = CACHE_DIR_AIO / 'frames'
+
 # Render output directory
 RENDER_OUTPUT_DIR = BASE_DIR / 'renders'
 

@@ -27,13 +27,15 @@ ROOT = Path(__file__).resolve().parent
 ARCHIVE = ROOT / "Project Design" / "Rollback"
 
 # Every frontend root that must hold the same design.
+#
+# Canonical source:  Cosmic Nix.html  (edited by hand; read by sync_design.py)
+# Served copies:     backend/static/index.html      -> served at /  and /index.html
+#                    backend/static/vite/index.html -> served at /vite/index.html
+# These three are the complete set. sync_design.py pushes source -> both served copies.
 ROOTS = [
     ROOT / "Cosmic Nix.html",
-    ROOT / "backend" / "Cosmic Nix.html",
     ROOT / "backend" / "static" / "index.html",
     ROOT / "backend" / "static" / "vite" / "index.html",
-    ROOT / ".worktrees" / "bug-fixes" / "Cosmic Nix.html",
-    ROOT / ".worktrees" / "frontend-update" / "Cosmic Nix.html",
 ]
 
 # local vendor -> public CDN (reverse of the deploy transform)

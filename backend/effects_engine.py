@@ -490,7 +490,7 @@ EFFECT_DEFINITIONS = {
 }
 
 
-class EffectsEngine:
+class LegacyEffectsEngine:
     """Effects engine for applying and managing effects on clips"""
     
     def __init__(self):
@@ -757,12 +757,12 @@ class EffectsEngine:
 
 
 # Global effects engine instance
-effects_engine: Optional[EffectsEngine] = None
+effects_engine: Optional[LegacyEffectsEngine] = None
 
 
-def get_effects_engine() -> EffectsEngine:
+def get_legacy_effects_engine() -> LegacyEffectsEngine:
     """Get or create effects engine instance"""
     global effects_engine
     if effects_engine is None:
-        effects_engine = EffectsEngine()
+        effects_engine = LegacyEffectsEngine()
     return effects_engine
