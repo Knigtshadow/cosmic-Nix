@@ -71,17 +71,17 @@ const CosmicApp: React.FC = () => {
       <header className="h-14 phoenix-panel rounded-none border-x-0 border-t-0 flex items-center justify-between px-6 z-50">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2.5 text-[#38bdf8] font-bold text-sm tracking-wide">
-            <span className="text-indigo-400">☄</span>
+            <i className="fa-solid fa-meteor text-indigo-400"></i>
             <span>CREATIVE STUDIO <span className="text-xs text-[#94a3b8] font-normal">PHOENIX v4.5</span></span>
           </div>
         </div>
 
         <div className="flex bg-[#0d0f12] rounded-lg p-1 border border-[#242933]">
           <button onClick={() => handleWorkspaceChange('cosmic')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${activeWorkspace === 'cosmic' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-[#94a3b8] hover:text-white'}`}>
-            <span>🌌</span> Cosmos
+            <i className="fa-solid fa-galaxy"></i> Cosmos
           </button>
           <button onClick={() => handleWorkspaceChange('crimson')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${activeWorkspace === 'crimson' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-[#94a3b8] hover:text-white'}`}>
-            <span>🎬</span> Crimson
+            <i className="fa-solid fa-film"></i> Crimson
           </button>
         </div>
 
@@ -93,10 +93,10 @@ const CosmicApp: React.FC = () => {
             </span>
           )}
           <span className="bg-[#15181e] px-3 py-1.5 rounded-md border border-[#242933] text-[#94a3b8] font-mono">
-            <span className="text-yellow-400 mr-1.5">⚡</span> Layer: <strong className="text-white">{selectedLayer?.name ?? 'None'}</strong>
+            <i className="fa-solid fa-bolt text-yellow-400 mr-1.5"></i> Layer: <strong className="text-white">{selectedLayer?.name ?? 'None'}</strong>
           </span>
           <button className="bg-[#38bdf8] text-black font-semibold px-4 py-1.5 rounded-md hover:bg-sky-400 transition-colors shadow-lg">
-            <span className="mr-1.5">▶</span> Render Suite
+            <i className="fa-solid fa-play mr-1.5"></i> Render Suite
           </button>
         </div>
       </header>

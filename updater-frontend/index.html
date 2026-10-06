@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UI Update Engine</title>
+<style>
+:root {
+  --bg: #0f1117;
+  --bg2: #161822;
+  --bg3: #1e2030;
+  --fg: #e4e4ef;
+  --fg2: #a0a0b8;
+  --fg3: #6a6a80;
+  --accent: #6c5ce7;
+  --accent2: #a29bfe;
+  --green: #00cec9;
+  --yellow: #fdcb6e;
+  --red: #ff7675;
+  --orange: #e17055;
+  --border: #2a2c3a;
+  --radius: 8px;
+  --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --mono: 'Cascadia Code', 'JetBrains Mono', 'Fira Code', monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+a { color: var(--accent2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Layout */
+.app { display: flex; min-height: 100vh; }
+.sidebar { width: 220px; background: var(--bg2); border-right: 1px solid var(--border); padding: 16px 0; flex-shrink: 0; }
+.sidebar h1 { font-size: 16px; font-weight: 600; padding: 0 16px 12px; color: var(--accent2); }
+.sidebar h1 span { color: var(--fg3); font-weight: 400; font-size: 11px; display: block; margin-top: 2px; }
+.nav-item { display: flex; align-items: center; gap: 8px; padding: 8px 16px; cursor: pointer; color: var(--fg2); font-size: 13px; border-left: 3px solid transparent; transition: all 0.15s; }
+.nav-item:hover { background: var(--bg3); color: var(--fg); }
+.nav-item.active { background: var(--bg3); color: var(--fg); border-left-color: var(--accent); }
+.nav-item .icon { width: 16px; text-align: center; font-size: 14px; }
+.main { flex: 1; padding: 24px; overflow-y: auto; }
+
+/* Cards */
+.card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+.card h2 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--fg); }
+.card h3 { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Stats */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; }
+.stat .num { font-size: 28px; font-weight: 700; color: var(--accent2); }
+.stat .label { font-size: 11px; color: var(--fg3); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 8px 12px; color: var(--fg3); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+tr:hover td { background: var(--bg3); }
+
+/* Badges */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+.badge-green { background: rgba(0,206,201,0.15); color: var(--green); }
+.badge-yellow { background: rgba(253,203,110,0.15); color: var(--yellow); }
+.badge-red { background: rgba(255,118,117,0.15); color: var(--red); }
+.badge-orange { background: rgba(225,112,85,0.15); color: var(--orange); }
+.badge-purple { background: rgba(108,92,231,0.15); color: var(--accent2); }
+.badge-gray { background: rgba(106,106,128,0.15); color: var(--fg3); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg3); color: var(--fg); font-size: 13px; cursor: pointer; transition: all 0.15s; font-family: var(--font); }
+.btn:hover { background: var(--border); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-danger { background: transparent; border-color: var(--red); color: var(--red); }
+.btn-danger:hover { background: rgba(255,118,117,0.1); }
+.btn-sm { padding: 3px 10px; font-size: 12px; }
+
+/* Forms */
+input, select, textarea { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; color: var(--fg); padding: 6px 10px; font-size: 13px; font-family: var(--font); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+label { display: block; font-size: 12px; color: var(--fg2); margin-bottom: 4px; font-weight: 600; }
+.form-group { margin-bottom: 12px; }
+
+/* Progress */
+.progress { height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; margin: 8px 0; }
+.progress-bar { height: 100%; background: var(--accent); transition: width 0.3s; }
+
+/* Log */
+.log { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; font-family: var(--mono); font-size: 12px; max-height: 400px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+.log .step { color: var(--accent2); font-weight: 600; }
+.log .pass { color: var(--green); }
+.log .fail { color: var(--red); }
+.log .warn { color: var(--yellow); }
+
+/* Hidden */
+.hidden { display: none !important; }
+
+/* Drop zone */
+.drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 40px; text-align: center; cursor: pointer; transition: all 0.2s; }
+.drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: rgba(108,92,231,0.05); }
+.drop-zone .icon { font-size: 32px; margin-bottom: 8px; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+.tab { padding: 8px 16px; cursor: pointer; color: var(--fg2); font-size: 13px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tab:hover { color: var(--fg); }
+.tab.active { color: var(--fg); border-bottom-color: var(--accent); }
+
+/* Diff */
+.diff { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; overflow-x: auto; max-height: 300px; overflow-y: auto; }
+.diff .add { color: var(--green); }
+.diff .del { color: var(--red); }
+.diff .ctx { color: var(--fg3); }
+
+/* Toast */
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; font-size: 13px; z-index: 1000; animation: slideIn 0.3s; }
+.toast.success { border-color: var(--green); }
+.toast.error { border-color: var(--red); }
+@keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .sidebar { width: 60px; }
+  .sidebar h1 { font-size: 0; padding: 8px; }
+  .sidebar h1::after { content: "UI"; font-size: 14px; }
+  .nav-item { justify-content: center; padding: 10px; }
+  .nav-item .label { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <h1>UI Update Engine <span>v0.1.0</span></h1>
+    <div class="nav-item active" data-page="dashboard"><span class="icon">📊</span><span class="label">Dashboard</span></div>
+    <div class="nav-item" data-page="projects"><span class="icon">📁</span><span class="label">Projects</span></div>
+    <div class="nav-item" data-page="import"><span class="icon">📥</span><span class="label">Import</span></div>
+    <div class="nav-item" data-page="updates"><span class="icon">📋</span><span class="label">Updates</span></div>
+    <div class="nav-item" data-page="planner"><span class="icon">🗺️</span><span class="label">Planner</span></div>
+    <div class="nav-item" data-page="history"><span class="icon">📜</span><span class="label">History</span></div>
+    <div class="nav-item" data-page="backups"><span class="icon">💾</span><span class="label">Backups</span></div>
+    <div class="nav-item" data-page="settings"><span class="icon">⚙️</span><span class="label">Settings</span></div>
+  </nav>
+  <main class="main">
+
+    <!-- Dashboard -->
+    <div id="page-dashboard" class="page">
+      <div class="stats" id="dashboard-stats"></div>
+      <div class="card">
+        <h2>Recent Activity</h2>
+        <div id="dashboard-activity"></div>
+      </div>
+    </div>
+
+    <!-- Projects -->
+    <div id="page-projects" class="page hidden">
+      <div class="card">
+        <h2>Registered Projects</h2>
+        <div id="projects-list"></div>
+      </div>
+      <div class="card">
+        <h2>Register New Project</h2>
+        <div class="form-group">
+          <label>Project Root Directory</label>
+          <input type="text" id="new-project-root" placeholder="D:\path\to\project" style="width: 100%">
+        </div>
+        <div class="form-group">
+          <label>Project Name (optional)</label>
+          <input type="text" id="new-project-name" placeholder="My Project" style="width: 100%">
+        </div>
+        <button class="btn btn-primary" onclick="registerProject()">Analyse & Register</button>
+      </div>
+    </div>
+
+    <!-- Import -->
+    <div id="page-import" class="page hidden">
+      <div class="card">
+        <h2>Import Design Update</h2>
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+          <div class="icon">📁</div>
+          <div>Drop files here or click to browse</div>
+          <div style="color: var(--fg3); font-size: 12px; margin-top: 8px">HTML, CSS, JS, TSX, Vue, JSON, SVG, images, fonts, ZIP</div>
+        </div>
+        <input type="file" id="file-input" class="hidden" multiple onchange="handleFiles(this.files)">
+      </div>
+      <div class="card">
+        <h2>Import from Path</h2>
+        <div class="form-group">
+          <label>File or Directory Path</label>
+          <input type="text" id="import-path" placeholder="D:\path\to\design.html" style="width: 100%">
+        </div>
+        <button class="btn btn-primary" onclick="importFromPath()">Import</button>
+      </div>
+      <div class="card">
+        <h2>Workspace Scan</h2>
+        <p style="color: var(--fg2); margin-bottom: 12px">Scan the UI Update workspace for incoming files.</p>
+        <button class="btn" onclick="scanWorkspace()">Scan Workspace</button>
+        <div id="scan-results" style="margin-top: 12px"></div>
+      </div>
+    </div>
+
+    <!-- Updates -->
+    <div id="page-updates" class="page hidden">
+      <div class="card">
+        <h2>All Updates</h2>
+        <div id="updates-list"></div>
+      </div>
+    </div>
+
+    <!-- Planner -->
+    <div id="page-planner" class="page hidden">
+      <div class="card">
+        <h2>Integration Planner</h2>
+        <div class="form-group">
+          <label>Select Update</label>
+          <select id="plan-update" style="width: 100%"></select>
+        </div>
+        <div class="form-group">
+          <label>Select Project</label>
+          <select id="plan-project" style="width: 100%"></select>
+        </div>
+        <button class="btn btn-primary" onclick="createPlan()">Generate Plan</button>
+        <button class="btn" onclick="runPipeline()" style="margin-left: 8px">Run Full Pipeline</button>
+      </div>
+      <div id="plan-result"></div>
+    </div>
+
+    <!-- History -->
+    <div id="page-history" class="page hidden">
+      <div class="card">
+        <h2>Update History</h2>
+        <div id="history-list"></div>
+      </div>
+    </div>
+
+    <!-- Backups -->
+    <div id="page-backups" class="page hidden">
+      <div class="card">
+        <h2>Backups & Recovery</h2>
+        <div id="backups-list"></div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="page-settings" class="page hidden">
+      <div class="card">
+        <h2>Settings</h2>
+        <div class="form-group">
+          <label>API Server</label>
+          <div style="display: flex; gap: 8px; align-items: center">
+            <input type="text" id="api-host" value="127.0.0.1" style="width: 120px">
+            <input type="number" id="api-port" value="8765" style="width: 80px">
+            <button class="btn btn-sm" onclick="testConnection()">Test</button>
+            <button class="btn btn-sm btn-primary" onclick="saveSettings()">Save</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Auto-apply LOW risk changes</label>
+          <input type="checkbox" id="auto-apply-low" checked>
+        </div>
+        <div class="form-group">
+          <label>Auto-apply MEDIUM risk changes</label>
+          <input type="checkbox" id="auto-apply-medium">
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+const API = {
+  host: '127.0.0.1',
+  port: 8765,
+  async get(path) {
+    const res = await fetch(`http://${this.host}:${this.port}${path}`);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  },
+  async post(path, data) {
+    const res = await fetch(`http://${this.host}:${this.port}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data || {}),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+};
+
+// Navigation
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+    document.getElementById('page-' + item.dataset.page).classList.remove('hidden');
+    loadPage(item.dataset.page);
+  });
+});
+
+function loadPage(page) {
+  if (page === 'dashboard') loadDashboard();
+  else if (page === 'projects') loadProjects();
+  else if (page === 'updates') loadUpdates();
+  else if (page === 'planner') loadPlanner();
+  else if (page === 'history') loadHistory();
+  else if (page === 'backups') loadBackups();
+}
+
+// Dashboard
+async function loadDashboard() {
+  try {
+    const stats = await API.get('/dashboard');
+    const el = document.getElementById('dashboard-stats');
+    el.innerHTML = `
+      <div class="stat"><div class="num">${stats.total_projects}</div><div class="label">Projects</div></div>
+      <div class="stat"><div class="num">${stats.total_updates}</div><div class="label">Updates</div></div>
+      <div class="stat"><div class="num">${stats.by_status.APPLIED || 0}</div><div class="label">Applied</div></div>
+      <div class="stat"><div class="num">${stats.by_status.FAILED || 0}</div><div class="label">Failed</div></div>
+      <div class="stat"><div class="num">${stats.by_status.AWAITING_APPROVAL || 0}</div><div class="label">Pending</div></div>
+    `;
+    const act = document.getElementById('dashboard-activity');
+    if (stats.recent_updates && stats.recent_updates.length) {
+      act.innerHTML = '<table><tr><th>Name</th><th>Status</th></tr>' +
+        stats.recent_updates.map(u => `<tr><td>${u.name}</td><td><span class="badge badge-${statusColor(u.status)}">${u.status}</span></td></tr>`).join('') +
+        '</table>';
+    } else {
+      act.innerHTML = '<p style="color: var(--fg3)">No recent activity</p>';
+    }
+  } catch (e) {
+    document.getElementById('dashboard-stats').innerHTML = '<p style="color: var(--red)">API not reachable. Start the server with: python -m updater serve</p>';
+  }
+}
+
+function statusColor(s) {
+  if (s === 'APPLIED') return 'green';
+  if (s === 'FAILED' || s === 'ROLLED_BACK') return 'red';
+  if (s === 'AWAITING_APPROVAL') return 'yellow';
+  return 'gray';
+}
+
+function riskColor(r) {
+  if (r === 'LOW') return 'green';
+  if (r === 'MEDIUM') return 'yellow';
+  if (r === 'HIGH') return 'orange';
+  if (r === 'CRITICAL') return 'red';
+  return 'gray';
+}
+
+// Projects
+async function loadProjects() {
+  try {
+    const projects = await API.get('/projects');
+    const el = document.getElementById('projects-list');
+    if (!projects.length) {
+      el.innerHTML = '<p style="color: var(--fg3)">No projects registered</p>';
+      return;
+    }
+    el.innerHTML = '<table><tr><th>Name</th><th>Adapter</th><th>Framework</th><th>Design Surfaces</th><th>Artifacts</th></tr>' +
+      projects.map(p => `<tr>
+        <td><strong>${p.name}</strong><br><span style="color:var(--fg3);font-size:11px">${p.root}</span></td>
+        <td><span class="badge badge-purple">${p.adapter}</span></td>
+        <td>${p.framework}</td>
+        <td>${p.design_surfaces.length}</td>
+        <td>${p.artifact_paths.length}</td>
+      </tr>`).join('') + '</table>';
+  } catch (e) {
+    document.getElementById('projects-list').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+  }
+}
+
+async function registerProject() {
+  const root = document.getElementById('new-project-root').value.trim();
+  const name = document.getElementById('new-project-name').value.trim();
+  if (!root) return toast('Project root is required', 'error');
+  try {
+    toast('Analysing project...', 'success');
+    const project = await API.post('/analyse', { root, name });
+    toast(`Project "${project.name}" registered`, 'success');
+    loadProjects();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// Import
+async function handleFiles(files) {
+  for (const file of files) {
+    await importFile(file);
+  }
+}
+
+async function importFile(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  try {
+    const res = await fetch(`http://${API.host}:${API.port}/import`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const update = await res.json();
+    toast(`Imported: ${update.name}`, 'success');
+  } catch (e) {
+    // Fallback: copy to workspace and import from path
+    toast(`Direct upload not supported, use path import: ${e.message}`, 'error');
+  }
+}
+
+async function importFromPath() {
+  const path = document.getElementById('import-path').value.trim();
+  if (!path) return toast('Path is required', 'error');
+  try {
+    const update = await API.post('/import', { source: path });
+    toast(`Imported: ${update.name} (${update.files.length} files)`, 'success');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function scanWorkspace() {
+  try {
+    const res = await fetch(`http://${API.host}:${API.port}/scan`);
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    document.getElementById('scan-results').innerHTML = `
+      <p><strong>${data.total_files}</strong> files found</p>
+      <p style="color:var(--fg3);font-size:12px">${JSON.stringify(data.by_kind)}</p>
+    `;
+  } catch (e) {
+    document.getElementById('scan-results').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+  }
+}
+
+// Updates
+async function loadUpdates() {
+  try {
+    const updates = await API.get('/updates');
+    const el = document.getElementById('updates-list');
+    if (!updates.length) {
+      el.innerHTML = '<p style="color: var(--fg3)">No updates</p>';
+      return;
+    }
+    el.innerHTML = '<table><tr><th>Name</th><th>Category</th><th>Status</th><th>Files</th><th>Actions</th></tr>' +
+      updates.map(u => `<tr>
+        <td>${u.name}</td>
+        <td><span class="badge badge-gray">${u.category}</span></td>
+        <td><span class="badge badge-${statusColor(u.status)}">${u.status}</span></td>
+        <td>${u.files.length}</td>
+        <td>
+          <button class="btn btn-sm" onclick="showUpdate('${u.update_id}')">View</button>
+          <button class="btn btn-sm btn-primary" onclick="quickApply('${u.update_id}')">Apply</button>
+        </td>
+      </tr>`).join('') + '</table>';
+  } catch (e) {
+    document.getElementById('updates-list').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+  }
+}
+
+async function showUpdate(id) {
+  try {
+    const u = await API.get('/updates/' + id);
+    toast(`Update: ${u.name} | Status: ${u.status} | Files: ${u.files.length}`, 'success');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function quickApply(id) {
+  try {
+    const result = await API.post('/apply', { update_id: id });
+    if (result.success) {
+      toast('Applied successfully', 'success');
+    } else {
+      toast('Apply failed: ' + result.messages.join(', '), 'error');
+    }
+    loadUpdates();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// Planner
+async function loadPlanner() {
+  try {
+    const [updates, projects] = await Promise.all([
+      API.get('/updates'),
+      API.get('/projects'),
+    ]);
+    document.getElementById('plan-update').innerHTML =
+      '<option value="">Select update...</option>' +
+      updates.map(u => `<option value="${u.update_id}">${u.name}</option>`).join('');
+    document.getElementById('plan-project').innerHTML =
+      '<option value="">Select project...</option>' +
+      projects.map(p => `<option value="${p.project_id}">${p.name}</option>`).join('');
+  } catch (e) {
+    document.getElementById('plan-result').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+  }
+}
+
+async function createPlan() {
+  const update_id = document.getElementById('plan-update').value;
+  const project_id = document.getElementById('plan-project').value;
+  if (!update_id || !project_id) return toast('Select update and project', 'error');
+  try {
+    const plan = await API.post('/plan', { update_id, project_id });
+    renderPlan(plan);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+function renderPlan(plan) {
+  const el = document.getElementById('plan-result');
+  let html = '<div class="card"><h2>Integration Plan</h2>';
+  html += `<p><strong>Decision:</strong> <span class="badge badge-${plan.decision === 'safe_to_apply' ? 'green' : plan.decision === 'requires_approval' ? 'yellow' : 'red'}">${plan.decision}</span>`;
+  html += ` <strong>Risk:</strong> <span class="badge badge-${riskColor(plan.risk)}">${plan.risk}</span>`;
+  html += ` <strong>Strategy:</strong> ${plan.strategy}</p>`;
+  if (plan.warnings && plan.warnings.length) {
+    html += '<div style="background:rgba(253,203,110,0.1);border:1px solid var(--yellow);border-radius:6px;padding:12px;margin:12px 0"><strong style="color:var(--yellow)">Warnings</strong><ul style="margin:8px 0 0 20px">' +
+      plan.warnings.map(w => `<li style="color:var(--yellow)">${w}</li>`).join('') + '</ul></div>';
+  }
+  html += '<h3>Changes</h3><table><tr><th>Action</th><th>Target</th><th>Surface</th><th>Risk</th><th>Reason</th></tr>' +
+    plan.changes.map(c => `<tr>
+      <td><span class="badge badge-gray">${c.action}</span></td>
+      <td><code>${c.target || '(new)'}</code></td>
+      <td><span class="badge badge-${c.surface === 'DESIGN' ? 'green' : c.surface === 'ARTIFACT' ? 'red' : 'orange'}">${c.surface}</span></td>
+      <td><span class="badge badge-${riskColor(c.risk)}">${c.risk}</span></td>
+      <td style="font-size:12px;color:var(--fg2)">${c.reason}</td>
+    </tr>`).join('') + '</table></div>';
+  el.innerHTML = html;
+}
+
+async function runPipeline() {
+  const update_id = document.getElementById('plan-update').value;
+  const project_id = document.getElementById('plan-project').value;
+  if (!update_id || !project_id) return toast('Select update and project', 'error');
+  try {
+    toast('Running pipeline...', 'success');
+    const result = await API.post('/pipeline', {
+      update_id,
+      project_id,
+      dry_run: false,
+    });
+    const log = document.getElementById('plan-result');
+    log.innerHTML = '<div class="card"><h2>Pipeline Result</h2><div class="log">' +
+      result.messages.map(m => `<div>${m}</div>`).join('') + '</div></div>';
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// History
+async function loadHistory() {
+  try {
+    const updates = await API.get('/updates');
+    const el = document.getElementById('history-list');
+    if (!updates.length) {
+      el.innerHTML = '<p style="color: var(--fg3)">No history</p>';
+      return;
+    }
+    el.innerHTML = '<table><tr><th>Name</th><th>Status</th><th>Category</th><th>Imported</th></tr>' +
+      updates.map(u => `<tr>
+        <td>${u.name}</td>
+        <td><span class="badge badge-${statusColor(u.status)}">${u.status}</span></td>
+        <td>${u.category}</td>
+        <td style="font-size:12px;color:var(--fg3)">${u.imported_at}</td>
+      </tr>`).join('') + '</table>';
+  } catch (e) {
+    document.getElementById('history-list').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+  }
+}
+
+// Backups
+async function loadBackups() {
+  try {
+    const backups = await API.get('/backups');
+    const el = document.getElementById('backups-list');
+    if (!backups.length) {
+      el.innerHTML = '<p style="color: var(--fg3)">No backups</p>';
+      return;
+    }
+    el.innerHTML = '<table><tr><th>Plan ID</th><th>Created</th><th>Files</th><th>Verified</th></tr>' +
+      backups.map(b => `<tr>
+        <td>${b.plan_id}</td>
+        <td style="font-size:12px;color:var(--fg3)">${b.created_at}</td>
+        <td>${b.file_count}</td>
+        <td>${b.verified ? '<span class="badge badge-green">Yes</span>' : '<span class="badge badge-red">No</span>'}</td>
+      </tr>`).join('') + '</table>';
+  } catch (e) {
+    document.getElementById('backups-list').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
+  }
+}
+
+// Settings
+function testConnection() {
+  API.host = document.getElementById('api-host').value;
+  API.port = parseInt(document.getElementById('api-port').value);
+  API.get('/health').then(h => toast(`Connected: ${h.version}`, 'success')).catch(e => toast(e.message, 'error'));
+}
+
+function saveSettings() {
+  API.host = document.getElementById('api-host').value;
+  API.port = parseInt(document.getElementById('api-port').value;
+  toast('Settings saved', 'success');
+}
+
+// Toast
+function toast(msg, type) {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || '');
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// Drag and drop
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+
+// Init
+loadDashboard();
+</script>
+</body>
+</html>

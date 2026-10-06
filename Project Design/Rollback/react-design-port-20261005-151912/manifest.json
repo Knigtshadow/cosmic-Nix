@@ -1,0 +1,414 @@
+[
+  {
+    "Path": "Cosmic Nix.html",
+    "SHA256": "FFF623C186B980895334C2CD790A17EECDA43A8B767C523F311C55185BB28E60"
+  },
+  {
+    "Path": "cosmic_nix_updater.py",
+    "SHA256": "721D0AFBAB96EBF86CE71FF9BF2AFC78ED8C3C76DD3B39EE2344941487BA7970"
+  },
+  {
+    "Path": "Cosmic-nix-update1.html",
+    "SHA256": "8C81F152B62FE5B6008AEF541658F15555B894826536B215A6C9BD3BFCD3D5C1"
+  },
+  {
+    "Path": "restore_design.py",
+    "SHA256": "DF676AEA760DF3FB48D485D4B3570B0E3F05B3527834E28E011EACA3535B4817"
+  },
+  {
+    "Path": "sync_design.py",
+    "SHA256": "B77B43082A3113A146397DC9B8119582EE5DCA99D54ED23B6570FED53A7E8175"
+  },
+  {
+    "Path": "update_frontend_design.py",
+    "SHA256": "CC37C53B03729907B50C1724D93DFC18E931D99F35EC942B339DC9884B5E4F0D"
+  },
+  {
+    "Path": "backend\\server.py",
+    "SHA256": "0BFCA967A8C47DE0A336B8FA7C5D852F6689DC3533881089BF4FFD9DAA263858"
+  },
+  {
+    "Path": "frontend\\index.html",
+    "SHA256": "BF8E470AE83A8C4F529371C70216BC7BA2C0F6F9A56471D2C47E4001253414A3"
+  },
+  {
+    "Path": "frontend\\package.json",
+    "SHA256": "B475D172DD7331AE28F0890DF4346A3B5912DBCAB59C2632DF82B704ECAF0734"
+  },
+  {
+    "Path": "frontend\\styles.css",
+    "SHA256": "AC0B0013BBDD00A1FD2D9A9CE425E9F16CBC0DBBF4C3CC7D8A05E429291F492C"
+  },
+  {
+    "Path": "frontend\\vite.config.ts",
+    "SHA256": "E393522AB700FDCE47882A9A8D3AC327274FC172F529DC821392E3922B09C11B"
+  },
+  {
+    "Path": "frontend\\src\\app.tsx",
+    "SHA256": "9C7EFF774DCB05ACC86FC3C87A75798CDAA2D0CAD35C201DB41669FA881436E2"
+  },
+  {
+    "Path": "frontend\\src\\main.tsx",
+    "SHA256": "89B626A783BB33C7459F79645214D7693927338CB519D9A1C25E34043F350030"
+  },
+  {
+    "Path": "frontend\\src\\styles.css",
+    "SHA256": "8C90B543D191397F7E197F0290E30DDD18F5A673F9FA9AA9C49978572AF49344"
+  },
+  {
+    "Path": "frontend\\src\\ai\\ai-client.ts",
+    "SHA256": "25B7EE131D75B82268B56635D3F90463E9254D66C2EC67BEC674C9062FEBB8CD"
+  },
+  {
+    "Path": "frontend\\src\\ai\\ai-panel.ts",
+    "SHA256": "B74DF3AC44EF921296463C3F1FBB3C68EAC28145F1FA04AA7E29A81A74AFCB15"
+  },
+  {
+    "Path": "frontend\\src\\api\\api-client.ts",
+    "SHA256": "45292A0C2E943B2390F5333ADEB5BE84CC3F5851BFFFCEB8D7BEDE506838430E"
+  },
+  {
+    "Path": "frontend\\src\\api\\client.ts",
+    "SHA256": "544E2F4A52144CD0FE0D6A759580812FA57354B6FABC3467A400A4B703554FFB"
+  },
+  {
+    "Path": "frontend\\src\\arch\\cosmicSystems.ts",
+    "SHA256": "8C9D221BCC8B6BE9590E8DF77724401642F02AF9CF5231E6FF82178C49FDF45C"
+  },
+  {
+    "Path": "frontend\\src\\components\\AIPanel.tsx",
+    "SHA256": "03E02E3973052633A051074FFC97EA1852510EFD2BC22FD1ABAD17F7F3DF25AF"
+  },
+  {
+    "Path": "frontend\\src\\components\\AppShell.css",
+    "SHA256": "69598A88AB5D521EA718FE86725E7652884590E1EC0377236CD9225169EE2CA4"
+  },
+  {
+    "Path": "frontend\\src\\components\\AppShell.tsx",
+    "SHA256": "ED17F5874BF358626D5F370FFF86C582B4AC76F8C7219F2CDAE692DADCBCDF83"
+  },
+  {
+    "Path": "frontend\\src\\components\\CosmicApp.tsx",
+    "SHA256": "35510FFD978760F943031EB076926BE7219C4BFCDFE1C1588ED92B710DF3C7AF"
+  },
+  {
+    "Path": "frontend\\src\\components\\CrimsonWorkspace.tsx",
+    "SHA256": "B4F36CCF14B49B5FDE803A1959F94A02F3690E559A28D509049E3575123FFE9A"
+  },
+  {
+    "Path": "frontend\\src\\components\\EffectControls.tsx",
+    "SHA256": "2E1F0C7C359E97950BC33E451DAF58BD00C0EEAAF43E111E2A6EB7F9FBF4A310"
+  },
+  {
+    "Path": "frontend\\src\\components\\ExportModal.tsx",
+    "SHA256": "662D0708C271D9790EF3F572D0DB935FB1A6A856B9734297DB55D2B797D62D6F"
+  },
+  {
+    "Path": "frontend\\src\\components\\Icon.tsx",
+    "SHA256": "93CC0B05D5CC03DD8D0B14B50F4A331ACD8C669AE244698D30D4F91B4A526990"
+  },
+  {
+    "Path": "frontend\\src\\components\\Inspector.tsx",
+    "SHA256": "1FFC94094CA1007354AEC6B0D839A7002712CB8329DC615D90C72D786CE03AED"
+  },
+  {
+    "Path": "frontend\\src\\components\\ProjectPanel.tsx",
+    "SHA256": "24B4F5FE631DD2B40122752EE5399A9B8836A854966353CAC4D5D2EDD2BA8B74"
+  },
+  {
+    "Path": "frontend\\src\\components\\RecoveryPrompt.tsx",
+    "SHA256": "2988F4F80523EE4C4E5BD37FB23E995EBB73D86F367EAE91447926E39499509F"
+  },
+  {
+    "Path": "frontend\\src\\components\\Stabilize.tsx",
+    "SHA256": "2A0E5F03C337F6EA45158F51C6D8C7ABBEE84CE737A4F56A8FA3DF2F1D9368B3"
+  },
+  {
+    "Path": "frontend\\src\\components\\TabSelector.tsx",
+    "SHA256": "E8A2D6F5F380C62B207716E05D77B9B35BD0383740A3D97E17883B8F72ED751A"
+  },
+  {
+    "Path": "frontend\\src\\components\\Timeline.tsx",
+    "SHA256": "9179FDCC7B4A5FE168EE31B75527156264EF4A7D73C15B43DFDDE813ADB2E1E2"
+  },
+  {
+    "Path": "frontend\\src\\components\\TopBar.tsx",
+    "SHA256": "F4CA0567E4205F1D94495E37F8F04FC9B2ACC7E78183C3BDF2E608D0018198AE"
+  },
+  {
+    "Path": "frontend\\src\\components\\TransformPreview.tsx",
+    "SHA256": "BA87EE1B61C383F0BE1F2F9E05D13EDD3B6AF545434A93CB2703F0D062DC8C2C"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\CompNode.tsx",
+    "SHA256": "63DE747996F6D453A9D4DEFD79E2494389AA9FDC17C09C82769B94F2169704A0"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\CosmicNode.tsx",
+    "SHA256": "A381F06F6C0B47F9D8FE39677AB95684CE8BDD9CC5F26755114D21EA8A02B374"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\CosmicWorkspace.tsx",
+    "SHA256": "FBC679F3E9706B21C364F08AE1531420724AE291BD8D1EB4FC88A16AA16855FE"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\FloatingAIPrompt.tsx",
+    "SHA256": "ED71BD9E54EA75D9D2A252AA774B9723B90EA55CEED1A457046263C8F45179C4"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\LumetriNode.tsx",
+    "SHA256": "53EEA62A9C334537FA1C714E62956A5371BBF8C4F306443F00E4D5686CCCD610"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\MediaNode.tsx",
+    "SHA256": "8C2AA2F0383140E7D2F59DFE225A2431EC5AA1FBF47048C518CC18D0F48F98E2"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\NodeGraphCanvas.tsx",
+    "SHA256": "C9DFB9E8DBD2E59BD5D9F182919EA711D3725231975F58D9339681C7625687C1"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\PreviewNode.tsx",
+    "SHA256": "4D94900670D06F32434CD3C255708E9FFF8C1532D307084190A6179595304D53"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\StarfieldCanvas.tsx",
+    "SHA256": "A18FD18183DA12D0E9A9A5CCBDA2D31467CB35273B68261C677CA317648AB153"
+  },
+  {
+    "Path": "frontend\\src\\components\\cosmic\\TransformNode.tsx",
+    "SHA256": "BC5BC798FF3193BC65733332EFEE6760ED63B1A1C51667D641C9BF35F4077857"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\AudioMixer.tsx",
+    "SHA256": "F24E01D17F9B9D211F3B7461D301B7DB191024726796855A25E84B6BC13E4EEC"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\CompositionPanel.tsx",
+    "SHA256": "4C4B072104B0FB1AB85D6502CD9CBC9022C970F79BCD793486865E0369222F4C"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\ContextualInspector.tsx",
+    "SHA256": "24873568E1CC5D2FD96819F853CD074EC65B15B71E54275C0A9E80126FC52B2C"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\CrimsonWorkspace.tsx",
+    "SHA256": "0FD84940A73E15EA189EC65ACEF8B208EC0532E17A5D4B4C803C8CF68C07CADC"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\EffectsPanel.tsx",
+    "SHA256": "CCF6544126C0FFB07CE93C448B3352F4A5218201E14A28CDD63F9587AD6955CC"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\InspectorPanel.tsx",
+    "SHA256": "E045AB868912B7811EE39531C687F9E2B4FC14DFEA6C422878FDDE56545A6CA2"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\LayerPanel.tsx",
+    "SHA256": "029D76EFB95E4EFE87229BBBF885F94317A29DFE29E84BFCC3C0AF0C95EC3177"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\MediaLibrary.tsx",
+    "SHA256": "B507E9EF109828B8EDA2F85A32FCFC4BCC87FB7DAD3DC3A911E11082D324F980"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\PreviewPanel.tsx",
+    "SHA256": "E42E22AD9C28D080B692F3FADF05AFD160729243022FF1D91B94FB30505DC5EC"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\ProjectManager.tsx",
+    "SHA256": "1C9C43C63668DEE3005E267F428069FD48206810EE0FDAA1373C297BDD9E916C"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\ProjectPanel.tsx",
+    "SHA256": "D8E2A4170670C1D9B22F108D206059F9144B94E5ADD05C273A4E1AF2022D20BC"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\RenderQueue.tsx",
+    "SHA256": "F51E880DC050D1DCD67995CC8A2B0354692A1D966A5AFD95F721183DF77512E5"
+  },
+  {
+    "Path": "frontend\\src\\components\\crimson\\TimelineShell.tsx",
+    "SHA256": "ED41C921674100A4E56A0CABE6A6F419367BC251C59CC9EB9EDB924343150327"
+  },
+  {
+    "Path": "frontend\\src\\engines\\compEngine.ts",
+    "SHA256": "38B1AB533DC95EDEDA3B7A0B6FEC20623630AB3EF137222445D6B8FF9D7A6415"
+  },
+  {
+    "Path": "frontend\\src\\engines\\folderEngine.ts",
+    "SHA256": "8441CBDD400CC55561E57D3206CAA3E789025D46B0EAE313F7F086414C18AA95"
+  },
+  {
+    "Path": "frontend\\src\\engines\\keyframeEngine.ts",
+    "SHA256": "AA02CE011903E8AF6A4C4D3C5215F12EBB967F4FACFA5516E33D50CF48F82112"
+  },
+  {
+    "Path": "frontend\\src\\engines\\mediaEngine.ts",
+    "SHA256": "264BEEF362429E89B6FCD4ABC03463F5FF07B40925923C61FEB0DE0F353C2626"
+  },
+  {
+    "Path": "frontend\\src\\engines\\projectEngine.ts",
+    "SHA256": "7DDFD2D846005AC9C362FF9668D2DA5265310B11640862FF8A25C96C6B7812E0"
+  },
+  {
+    "Path": "frontend\\src\\engines\\waveformEngine.ts",
+    "SHA256": "7DAF197564B8D2D78B800082681A29454D27A4FB4268E3308828B5A1F3356EE2"
+  },
+  {
+    "Path": "frontend\\src\\interaction\\dnd-timeline.ts",
+    "SHA256": "DEC8CC6B1BB98C2B1C9F6861EFE74EDC17C2CFC95A6F9BED417E4939FC8950DC"
+  },
+  {
+    "Path": "frontend\\src\\interaction\\gsap-helpers.ts",
+    "SHA256": "AB438371504E49C171923E6BFF0AB32AEBB481307EE9AFB212C2BB559E5B56FE"
+  },
+  {
+    "Path": "frontend\\src\\interaction\\interact-manager.ts",
+    "SHA256": "9E9A4F60859BC5613FC9C3B3554BCBBF39F0CB930E3FEACA3DE2CF8BC31B140B"
+  },
+  {
+    "Path": "frontend\\src\\interaction\\panel-resize.ts",
+    "SHA256": "D489286005EF2784BFA67A2B719557262C76BC8FD21A34965BF6C1649C67B0D8"
+  },
+  {
+    "Path": "frontend\\src\\media\\media-engine.ts",
+    "SHA256": "52D71419AABD57D8E087A1F6884DD2DA4089A54225E441A0FEA279C9CCEA7F3C"
+  },
+  {
+    "Path": "frontend\\src\\panels\\conform.tsx",
+    "SHA256": "D5764C2D5538D78EF3A5B10BA65D0AF02D9DE2CF8693146DB92A32DE124FD1D2"
+  },
+  {
+    "Path": "frontend\\src\\panels\\keyframes.tsx",
+    "SHA256": "6B71B1816793992258AAA3D8A31CBC4963315EAB0BFCCC9F6D3E1D8FBF4E5F14"
+  },
+  {
+    "Path": "frontend\\src\\panels\\stabilize.tsx",
+    "SHA256": "3F6E737F4ADF29924D1D3CF9DE3E032559104865AA7B48365FE74700AB12A599"
+  },
+  {
+    "Path": "frontend\\src\\panels\\storyboard.tsx",
+    "SHA256": "33B42FDBA5D5867DEC34F54F1DEA5F6AB1D6ACD97AB44E8323C2932D54CA6B82"
+  },
+  {
+    "Path": "frontend\\src\\react\\react-entry.tsx",
+    "SHA256": "94C752C75054F54AFD0DFC6C4E0D62649F939DF1BFCC798AC8C90C22FDB80EC9"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\3d-viewport.ts",
+    "SHA256": "37DB7777005FB8F44517D0E708895447E10078C7A5B044D2BAD80FE0CB7684B7"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\compositor.ts",
+    "SHA256": "D75A708C036E0A75F75DBED71C499E5747700006A5AB6465952C7CC4B448B6A1"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\layer-quad.ts",
+    "SHA256": "A7B7FD9E8388D7A76C077D85BD6A9E364A500ECD57B891BC4612CC6C92B88EB1"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\proxy-cache.ts",
+    "SHA256": "BF8E95716ACA0FE1E4B64DE7E490F96FA429849AB77F45B98D8CFF1CD3CCF229"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\shader-pipeline.ts",
+    "SHA256": "E29701EC64853146CFC67248BBC68F2228E581F5AD7120FFC521134379EEF701"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\three-3d.ts",
+    "SHA256": "A0E93F7E7A9C0C3A4F54761396296983A8184849BADB41C893DA441D75EF93CE"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\types.ts",
+    "SHA256": "BA8636B860B870C911D7C3061DB69B6BE8136C9A1BF1C32839D4240644DC28F2"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\virtualized-timeline.ts",
+    "SHA256": "9EDF8468EFE0FE57758919370073DA1DE42DD0BF3178D8F7FE5E8D3C69C7EAC7"
+  },
+  {
+    "Path": "frontend\\src\\rendering\\effects\\effect-chain.ts",
+    "SHA256": "CFD30C575CA29ECAD8F0994388C1ADC41E0F3F51CFCC479CECE8197B32CD1A53"
+  },
+  {
+    "Path": "frontend\\src\\stores\\appStore.ts",
+    "SHA256": "6BB783DAF4C7AC38BDAC742617417BD461DC97BD6D7C9CB0F0969548D7D79897"
+  },
+  {
+    "Path": "frontend\\src\\stores\\editor-machine.ts",
+    "SHA256": "0F52B985E08F715B843F8E7D0B099AAF42461720011744A93B0C8B8793E7AB5B"
+  },
+  {
+    "Path": "frontend\\src\\stores\\editor-store.ts",
+    "SHA256": "BF57DBF0B9656DB2D75F44745D2F352697831496CD22CCB9E2381F9579360D73"
+  },
+  {
+    "Path": "frontend\\src\\stores\\index.ts",
+    "SHA256": "37ACC870DCA9F3EA13C80D81661D3DF9CE0F7C16F922E3EC3A401A2B05FC1BA5"
+  },
+  {
+    "Path": "frontend\\src\\stores\\layerPropertyStore.ts",
+    "SHA256": "FE4DBA4367B3009789440530A88E676F8FB60388923A566F16CD23971902B29F"
+  },
+  {
+    "Path": "frontend\\src\\stores\\preferencesStore.ts",
+    "SHA256": "D4F64C1EEA374BEDC074C220A8719BE349A6EAB2A3FB090730A5337440FE51E6"
+  },
+  {
+    "Path": "frontend\\src\\stores\\propertyStore.ts",
+    "SHA256": "1ED3BC06798A466ADC4CEB4AE08C7141A614D74F6E6981142B5718D720695811"
+  },
+  {
+    "Path": "frontend\\src\\stores\\selectionStore.ts",
+    "SHA256": "A55D8E2877863117AFFC1414F0B3F52A79A0706CC1F3C3BAC551FCA13378979C"
+  },
+  {
+    "Path": "frontend\\src\\stores\\timelineStore.ts",
+    "SHA256": "43EEC8DA3A8AA52495040C5C735B235051DB5F7299D3FFE7A665037BFA6A277E"
+  },
+  {
+    "Path": "frontend\\src\\stores\\undoStore.ts",
+    "SHA256": "BFE7074B15AC4DF61F4E48214D5D17FC4E0DFBE8E54B07ECAAD56DA5970C7B57"
+  },
+  {
+    "Path": "frontend\\src\\stores\\workspaceStore.ts",
+    "SHA256": "119179AE268958CEE77A8074A29564CE17B86D33B09D0D9D2FD0773F68966A39"
+  },
+  {
+    "Path": "frontend\\src\\styles\\variables.css",
+    "SHA256": "C33B1D29D677D8C95381BE0CD6EE1F0643F7FA420DFF164069A2B8E3F8A002FC"
+  },
+  {
+    "Path": "frontend\\src\\test\\api-client.test.ts",
+    "SHA256": "38480DD9F295C2470AAB280BAB95F4803A0F74371CD991CB05ACB30A3A2538F1"
+  },
+  {
+    "Path": "frontend\\src\\test\\app-mount.test.tsx",
+    "SHA256": "BA61F80B6746FACA98C4CE4F544F124E28824D2C12BB6D017A82C36C7045A629"
+  },
+  {
+    "Path": "frontend\\src\\test\\setup.ts",
+    "SHA256": "A46D66851AF2C056E805FDD574BF5EC3ADB1181C43C5E41F0A1C592E338AFE64"
+  },
+  {
+    "Path": "frontend\\src\\test\\undoStore.test.ts",
+    "SHA256": "523C400DDC18946DD56FB2F41A2B535D3C3ADD41A0DE9C35C8BA5C97E755EFEB"
+  },
+  {
+    "Path": "frontend\\src\\types\\global.d.ts",
+    "SHA256": "96E9588F5AF14F72D2320AF0A320330888B2E74639DAD9BEABB2D2457A2E6CE8"
+  },
+  {
+    "Path": "frontend\\src\\ui\\react-ui.ts",
+    "SHA256": "443A80DF7E65126502245701E29729029CE45F5645248C5A6BF1CBDB1CE519B5"
+  },
+  {
+    "Path": "frontend\\src\\ui\\shadcn-primitives.ts",
+    "SHA256": "21F84C003DFFA4F26B3A5F6D3B107ED4A64C66A35AE5FF1E0392F6F71FBDDDDD"
+  },
+  {
+    "Path": "frontend\\src\\utils\\toast.ts",
+    "SHA256": "50C1FE4A798F80535FEAB50107A656A2A4A8BE6B8ECBB3FF3D23CEB5CA2B5154"
+  }
+]

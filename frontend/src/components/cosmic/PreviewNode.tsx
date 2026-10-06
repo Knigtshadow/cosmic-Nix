@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon.tsx';
    Shows a video/image preview with transport overlay.
    ────────────────────────────────────────────────────────────────── */
 
-const PREVIEW_IMAGE = 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=1000&auto=format&fit=crop';
+const PREVIEW_IMAGE = '/vite/vendor/placeholder.svg';
 
 export const PreviewNode: React.FC = () => {
   const { currentFrame, isPlaying, playbackRate, setIsPlaying } = useWorkspaceStore();

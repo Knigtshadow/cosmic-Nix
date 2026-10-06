@@ -7,7 +7,13 @@ import * as THREE from 'three';
    Matches the design file's cosmic background.
    ────────────────────────────────────────────────────────────────── */
 
-export const StarfieldCanvas: React.FC = () => {
+interface StarfieldCanvasProps {
+  focalLength?: number;
+  isPlaying?: boolean;
+  currentTime?: number;
+}
+
+export const StarfieldCanvas: React.FC<StarfieldCanvasProps> = ({ focalLength = 50, isPlaying = false, currentTime = 0 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -15,6 +21,13 @@ export const StarfieldCanvas: React.FC = () => {
   const starsRef = useRef<THREE.Points | null>(null);
   const frameRef = useRef<number>(0);
   const mouseRef = useRef({ x: 0, y: 0 });
+
+  // Convert focal length to FOV (35mm equivalent standard)
+  const focalToFov = (focal: number): number => {
+    // Standard full-frame sensor diagonal = 43.3mm
+    // FOV = 2 * atan(sensor_diagonal / (2 * focal_length))
+    return 2 * Math.atan(43.3 / (2 * focal)) * (180 / Math.PI);
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -35,9 +48,9 @@ export const StarfieldCanvas: React.FC = () => {
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    // Camera
+    // Camera (initial FOV from focal length)
     const camera = new THREE.PerspectiveCamera(
-      60,
+      focalToFov(focalLength),
       window.innerWidth / window.innerHeight,
       1,
       20000
@@ -110,9 +123,13 @@ export const StarfieldCanvas: React.FC = () => {
 
     // Resize
     const handleResize = () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (cameraRef.current) {
+        cameraRef.current.aspect = window.innerWidth / window.innerHeight;
+        cameraRef.current.updateProjectionMatrix();
+      }
+      if (rendererRef.current) {
+        rendererRef.current.setSize(window.innerWidth, window.innerHeight);
+      }
     };
     window.addEventListener('resize', handleResize);
 
@@ -120,20 +137,28 @@ export const StarfieldCanvas: React.FC = () => {
     const animate = () => {
       frameRef.current = requestAnimationFrame(animate);
 
-      // Subtle camera parallax
+      // Update FOV based on focal length (camera zoom effect)
       if (cameraRef.current) {
+        const targetFov = focalToFov(focalLength);
+        cameraRef.current.fov += (targetFov - cameraRef.current.fov) * 0.05;
+        cameraRef.current.updateProjectionMatrix();
+
+        // Subtle camera parallax
         cameraRef.current.position.x += (mouseRef.current.x * 50 - cameraRef.current.position.x) * 0.02;
         cameraRef.current.position.y += (-mouseRef.current.y * 50 - cameraRef.current.position.y) * 0.02;
         cameraRef.current.lookAt(0, 0, 0);
       }
 
-      // Slow star rotation
+      // Slow star rotation (faster when playing)
       if (starsRef.current) {
-        starsRef.current.rotation.y += 0.0001;
-        starsRef.current.rotation.x += 0.00005;
+        const speed = isPlaying ? 0.0003 : 0.0001;
+        starsRef.current.rotation.y += speed;
+        starsRef.current.rotation.x += speed * 0.5;
       }
 
-      renderer.render(scene, camera);
+      if (rendererRef.current && sceneRef.current && cameraRef.current) {
+        rendererRef.current.render(sceneRef.current, cameraRef.current);
+      }
     };
     animate();
 
@@ -145,7 +170,7 @@ export const StarfieldCanvas: React.FC = () => {
       geometry.dispose();
       material.dispose();
     };
-  }, []);
+  }, [focalLength, isPlaying, currentTime]);
 
   return (
     <canvas

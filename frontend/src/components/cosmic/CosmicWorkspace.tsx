@@ -72,7 +72,7 @@ export const CosmicWorkspace: React.FC = () => {
   const [wiringStart, setWiringStart] = useState<{ node: string; row: number; isOutput: boolean; portId: string } | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [connections, setConnections] = useState<Array<{ fromNode: string; fromRow: number; fromPort: string; toNode: string; toRow: number; toPort: string }>>([
-    { fromNode: 'media', fromRow: 0, fromPort: 'out_stream', toNode: 'text', toRow: 0, toPort: 'text_string' }
+    { fromNode: 'media', fromRow: 0, fromPort: 'out_stream', toNode: 'textNode', toRow: 0, toPort: 'text_string' }
   ]);
 
   const [effectsList] = useState<EffectInfo[]>([
@@ -96,10 +96,10 @@ export const CosmicWorkspace: React.FC = () => {
 
   const [nodes, setNodes] = useState({
     media: { x: 60, y: 150 },
-    text: { x: 380, y: 100 },
-    shape: { x: 380, y: 300 },
-    camera: { x: 740, y: 150 },
-    audio: { x: 60, y: 300 },
+    textNode: { x: 380, y: 100 },
+    shapeNode: { x: 380, y: 300 },
+    cameraNode: { x: 740, y: 150 },
+    audioNode: { x: 60, y: 300 },
   });
 
   const draggingNode = useRef<string | null>(null);
@@ -146,7 +146,8 @@ export const CosmicWorkspace: React.FC = () => {
     setMousePos({ x: e.clientX, y: e.clientY });
   }, []);
 
-  const finishWiringTo = useCallback((nodeId: string, rowIndex: number, isOutput: boolean, portId: string) => {
+  const finishWiringTo = useCallback((e: React.PointerEvent, nodeId: string, rowIndex: number, isOutput: boolean, portId: string) => {
+    e.stopPropagation();
     if (isWiring && wiringStart && wiringStart.node !== nodeId) {
       if (wiringStart.isOutput !== isOutput) {
         const newConn = wiringStart.isOutput
@@ -242,9 +243,202 @@ export const CosmicWorkspace: React.FC = () => {
     { id: 'cam_aperture', label: 'Aperture', type: 'input', row: 1, color: '#2dd4bf' },
   ];
 
+  const updateProp = (layerType: string, key: string, value: unknown) => {
+    setLayerProperties(prev => ({
+      ...prev,
+      [layerType]: { ...(prev as unknown as Record<string, Record<string, unknown>>)[layerType], [key]: value }
+    }));
+  };
+
+  const PropSlider = ({ label, min, max, step = 1, val, layerType, propKey, unit = '' }: { label: string; min: number; max: number; step?: number; val: number; layerType: string; propKey: string; unit?: string }) => (
+    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
+      <span className="w-24 truncate">{label}</span>
+      <div className="flex items-center gap-2 flex-1 justify-end">
+        <input type="range" min={min} max={max} step={step} value={val} onChange={(e) => updateProp(layerType, propKey, Number(e.target.value))} className="w-full max-w-[120px]" />
+        <span className="font-mono text-indigo-300 w-10 text-right text-[9px]">{val}{unit}</span>
+      </div>
+    </div>
+  );
+
+  const PropColor = ({ label, val, layerType, propKey }: { label: string; val: string; layerType: string; propKey: string }) => (
+    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
+      <span className="w-24 truncate">{label}</span>
+      <input type="color" value={val} onChange={(e) => updateProp(layerType, propKey, e.target.value)} className="w-6 h-6 rounded bg-transparent border border-[#242933] cursor-pointer outline-none p-0" />
+    </div>
+  );
+
+  const PropSelect = ({ label, val, layerType, propKey, options }: { label: string; val: string; layerType: string; propKey: string; options: string[] }) => (
+    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
+      <span className="w-24 truncate">{label}</span>
+      <select value={val} onChange={(e) => updateProp(layerType, propKey, e.target.value)} className="bg-black/60 border border-indigo-500/30 text-white text-[9px] rounded px-1.5 py-1 outline-none w-28">
+        {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+      </select>
+    </div>
+  );
+
+  const PropSection = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <div className="mb-4">
+      <div className="text-indigo-300 text-[9px] mb-2 font-bold border-b border-indigo-500/20 pb-1 uppercase tracking-wider">{title}</div>
+      <div className="space-y-3 pl-1">
+        {children}
+      </div>
+    </div>
+  );
+
+  const renderPropertiesUI = () => {
+    const type = selectedLayer.type;
+    const stateKey = type === 'null' ? 'nullObj' : type;
+    const props = (layerProperties as unknown as Record<string, Record<string, unknown>>)[stateKey];
+    if (!props) return <div className="text-center py-6 text-[#94a3b8] text-xs">No properties mapped for this layer.</div>;
+
+    return (
+      <div className="space-y-2 mt-3 pb-8">
+        {type === 'text' && (
+          <>
+            <PropSection title="Source & Style">
+              <input type="text" value={props.textContent as string} onChange={(e) => updateProp(stateKey, 'textContent', e.target.value)} className="w-full bg-black/40 border border-indigo-500/30 rounded px-2.5 py-1.5 text-white text-[11px] outline-none focus:border-indigo-400 mb-2" />
+              <PropSelect label="Font Family" val={props.fontFamily as string} layerType={stateKey} propKey="fontFamily" options={['Inter', 'Roboto', 'JetBrains Mono', 'Cinzel']} />
+              <PropSelect label="Blend Mode" val={props.blendMode as string} layerType={stateKey} propKey="blendMode" options={['Normal', 'Multiply', 'Screen', 'Overlay', 'Add']} />
+            </PropSection>
+            <PropSection title="Typography">
+              <PropSlider label="Font Size" min={10} max={300} val={props.fontSize as number} layerType={stateKey} propKey="fontSize" unit="px" />
+              <PropSlider label="Tracking" min={-100} max={500} val={props.tracking as number} layerType={stateKey} propKey="tracking" />
+              <PropSlider label="Leading" min={0} max={200} val={props.leading as number} layerType={stateKey} propKey="leading" />
+              <PropSlider label="Baseline Shift" min={-100} max={100} val={props.baselineShift as number} layerType={stateKey} propKey="baselineShift" />
+            </PropSection>
+            <PropSection title="Appearance">
+              <PropColor label="Fill Color" val={props.fillColor as string} layerType={stateKey} propKey="fillColor" />
+              <PropColor label="Stroke Color" val={props.strokeColor as string} layerType={stateKey} propKey="strokeColor" />
+              <PropSlider label="Stroke Width" min={0} max={20} val={props.strokeWidth as number} layerType={stateKey} propKey="strokeWidth" unit="px" />
+              <PropSlider label="Opacity" min={0} max={100} val={props.opacity as number} layerType={stateKey} propKey="opacity" unit="%" />
+            </PropSection>
+            <PropSection title="Transform & 3D">
+              <PropSlider label="Position X" min={-1000} max={1000} val={props.positionX as number} layerType={stateKey} propKey="positionX" />
+              <PropSlider label="Position Y" min={-1000} max={1000} val={props.positionY as number} layerType={stateKey} propKey="positionY" />
+              <PropSlider label="Scale" min={0} max={300} val={props.scale as number} layerType={stateKey} propKey="scale" unit="%" />
+              <PropSlider label="Rotation" min={-360} max={360} val={props.rotation as number} layerType={stateKey} propKey="rotation" unit="°" />
+              <PropSlider label="Skew" min={-90} max={90} val={props.skew as number} layerType={stateKey} propKey="skew" unit="°" />
+              <PropSlider label="Extrude Depth" min={0} max={200} val={props.extrudeDepth as number} layerType={stateKey} propKey="extrudeDepth" />
+              <PropSelect label="3D Animator" val={props.animator3D as string} layerType={stateKey} propKey="animator3D" options={['None', 'Z-Space Fly-In', '3D Kinetic Wave', 'Flip & Spin 3D', 'Matrix Depth Drop']} />
+            </PropSection>
+          </>
+        )}
+        {type === 'camera' && (
+          <>
+            <PropSection title="Lens">
+              <PropSlider label="Focal Length" min={15} max={200} val={props.focalLength as number} layerType={stateKey} propKey="focalLength" unit="mm" />
+              <PropSlider label="Zoom" min={100} max={5000} val={props.zoom as number} layerType={stateKey} propKey="zoom" />
+              <PropSlider label="Angle of View" min={1} max={179} val={Math.round(2 * Math.atan(36 / (2 * (props.focalLength as number))) * (180 / Math.PI))} layerType={stateKey} propKey="zoom" unit="°" />
+            </PropSection>
+            <PropSection title="Depth of Field">
+              <PropSelect label="Iris Shape" val={props.irisShape as string} layerType={stateKey} propKey="irisShape" options={['Circular', 'Fast Rectangle', 'Triangle', 'Hexagon']} />
+              <PropSlider label="Aperture" min={1.0} max={22.0} step={0.1} val={props.aperture as number} layerType={stateKey} propKey="aperture" unit="f" />
+              <PropSlider label="Blur Level" min={0} max={200} val={props.blurLevel as number} layerType={stateKey} propKey="blurLevel" unit="%" />
+              <PropSlider label="Focus Distance" min={0} max={10000} val={props.focusDistance as number} layerType={stateKey} propKey="focusDistance" />
+            </PropSection>
+            <PropSection title="Transform">
+              <PropSlider label="Point of Interest X" min={-2000} max={2000} val={props.pointOfInterestX as number} layerType={stateKey} propKey="pointOfInterestX" />
+              <PropSlider label="Point of Interest Y" min={-2000} max={2000} val={props.pointOfInterestY as number} layerType={stateKey} propKey="pointOfInterestY" />
+              <PropSlider label="Point of Interest Z" min={-5000} max={5000} val={props.pointOfInterestZ as number} layerType={stateKey} propKey="pointOfInterestZ" />
+            </PropSection>
+          </>
+        )}
+        {type === 'shape' && (
+          <>
+            <PropSection title="Geometry">
+              <PropSelect label="Shape Type" val={props.shapeType as string} layerType={stateKey} propKey="shapeType" options={['Rectangle', 'Ellipse', 'Star', 'Polygon']} />
+              <PropSlider label="Width" min={0} max={1000} val={props.width as number} layerType={stateKey} propKey="width" unit="px" />
+              <PropSlider label="Height" min={0} max={1000} val={props.height as number} layerType={stateKey} propKey="height" unit="px" />
+              <PropSlider label="Size / Radius" min={0} max={500} val={props.size as number} layerType={stateKey} propKey="size" />
+              <PropSlider label="Points" min={3} max={20} val={props.points as number} layerType={stateKey} propKey="points" />
+              <PropSlider label="Inner Radius" min={0} max={250} val={props.innerRadius as number} layerType={stateKey} propKey="innerRadius" />
+              <PropSlider label="Roundness" min={0} max={100} val={props.roundness as number} layerType={stateKey} propKey="roundness" unit="%" />
+            </PropSection>
+            <PropSection title="Appearance">
+              <PropColor label="Fill Color" val={props.fillColor as string} layerType={stateKey} propKey="fillColor" />
+              <PropColor label="Stroke Color" val={props.strokeColor as string} layerType={stateKey} propKey="strokeColor" />
+              <PropSlider label="Stroke Width" min={0} max={50} val={props.strokeWidth as number} layerType={stateKey} propKey="strokeWidth" unit="px" />
+            </PropSection>
+            <PropSection title="Transform">
+              <PropSlider label="Position X" min={-1000} max={1000} val={props.positionX as number} layerType={stateKey} propKey="positionX" />
+              <PropSlider label="Position Y" min={-1000} max={1000} val={props.positionY as number} layerType={stateKey} propKey="positionY" />
+              <PropSlider label="Scale" min={0} max={300} val={props.scale as number} layerType={stateKey} propKey="scale" unit="%" />
+              <PropSlider label="Rotation" min={-360} max={360} val={props.rotation as number} layerType={stateKey} propKey="rotation" unit="°" />
+              <PropSlider label="Opacity" min={0} max={100} val={props.opacity as number} layerType={stateKey} propKey="opacity" unit="%" />
+            </PropSection>
+          </>
+        )}
+        {type === 'light' && (
+          <>
+            <PropSection title="Light Settings">
+              <PropSelect label="Light Type" val={props.lightType as string} layerType={stateKey} propKey="lightType" options={['Point', 'Spot', 'Ambient', 'Parallel']} />
+              <PropColor label="Color" val={props.color as string} layerType={stateKey} propKey="color" />
+              <PropSlider label="Intensity" min={0} max={500} val={props.intensity as number} layerType={stateKey} propKey="intensity" unit="%" />
+              <PropSlider label="Cone Angle" min={0} max={180} val={props.coneAngle as number} layerType={stateKey} propKey="coneAngle" unit="°" />
+              <PropSelect label="Falloff" val={props.falloff as string} layerType={stateKey} propKey="falloff" options={['None', 'Smooth', 'Inverse Square']} />
+            </PropSection>
+          </>
+        )}
+        {type === 'adjustment' && (
+          <>
+            <PropSection title="Color Grading (Lumetri)">
+              <PropSlider label="Exposure" min={-5} max={5} step={0.1} val={props.exposure as number} layerType={stateKey} propKey="exposure" />
+              <PropSlider label="Contrast" min={-100} max={100} val={props.contrast as number} layerType={stateKey} propKey="contrast" />
+              <PropSlider label="Saturation" min={0} max={200} val={props.saturation as number} layerType={stateKey} propKey="saturation" unit="%" />
+              <PropColor label="Tint Color" val={props.tintColor as string} layerType={stateKey} propKey="tintColor" />
+            </PropSection>
+            <PropSection title="Filters">
+              <PropSlider label="Gaussian Blur" min={0} max={100} val={props.blur as number} layerType={stateKey} propKey="blur" unit="px" />
+            </PropSection>
+          </>
+        )}
+        {type === 'video' && (
+          <>
+            <PropSection title="Playback">
+              <PropSlider label="Speed" min={0} max={5} step={0.1} val={props.speed as number} layerType={stateKey} propKey="speed" unit="x" />
+              <PropSlider label="Time Stretch" min={10} max={500} val={props.timeScale as number} layerType={stateKey} propKey="timeScale" unit="%" />
+            </PropSection>
+            <PropSection title="Basic Correction">
+              <PropSelect label="LUT / Grade" val={props.colorGrade as string} layerType={stateKey} propKey="colorGrade" options={['None', 'Cinematic', 'Blockbuster', 'Vintage', 'Teal & Orange']} />
+              <PropSlider label="Brightness" min={-100} max={100} val={props.brightness as number} layerType={stateKey} propKey="brightness" />
+              <PropSlider label="Contrast" min={-100} max={100} val={props.contrast as number} layerType={stateKey} propKey="contrast" />
+            </PropSection>
+          </>
+        )}
+        {type === 'audio' && (
+          <>
+            <PropSection title="Audio Levels">
+              <PropSlider label="Gain" min={-48} max={15} step={0.5} val={props.gain as number} layerType={stateKey} propKey="gain" unit="dB" />
+              <PropSlider label="Pan" min={-100} max={100} val={props.pan as number} layerType={stateKey} propKey="pan" />
+            </PropSection>
+            <PropSection title="Parametric EQ">
+              <PropSlider label="Low (Bass)" min={-24} max={24} step={0.1} val={props.eqLow as number} layerType={stateKey} propKey="eqLow" unit="dB" />
+              <PropSlider label="Mid" min={-24} max={24} step={0.1} val={props.eqMid as number} layerType={stateKey} propKey="eqMid" unit="dB" />
+              <PropSlider label="High (Treble)" min={-24} max={24} step={0.1} val={props.eqHigh as number} layerType={stateKey} propKey="eqHigh" unit="dB" />
+            </PropSection>
+          </>
+        )}
+        {type === 'null' && (
+          <>
+            <PropSection title="Transform (Control)">
+              <PropSlider label="Position X" min={-2000} max={2000} val={props.positionX as number} layerType={stateKey} propKey="positionX" />
+              <PropSlider label="Position Y" min={-2000} max={2000} val={props.positionY as number} layerType={stateKey} propKey="positionY" />
+              <PropSlider label="Position Z" min={-5000} max={5000} val={props.positionZ as number} layerType={stateKey} propKey="positionZ" />
+              <PropSlider label="Scale" min={0} max={500} val={props.scale as number} layerType={stateKey} propKey="scale" unit="%" />
+            </PropSection>
+          </>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="absolute inset-0 overflow-hidden">
-      <StarfieldCanvas />
+      <StarfieldCanvas
+        focalLength={layerProperties.camera.focalLength}
+        isPlaying={isPlaying}
+        currentTime={currentTime}
+      />
 
       {/* Layers Hub Floating Bubble */}
       <div className="absolute top-4 left-6 z-50">
@@ -295,61 +489,14 @@ export const CosmicWorkspace: React.FC = () => {
         </div>
 
         {activeTabPanel === 'properties' ? (
-          <div className="space-y-4">
+          <div className="space-y-2">
             <div>
               <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-2 font-mono">Active Target</div>
-              <div className="bg-indigo-950/40 border border-indigo-500/30 rounded px-3 py-2 text-[11px] font-mono text-indigo-200 shadow-inner">
+              <div className="bg-indigo-950/40 border border-indigo-500/30 rounded px-3 py-2 text-[11px] font-mono text-indigo-200 shadow-inner truncate">
                 {selectedLayer.name}
               </div>
             </div>
-
-            {selectedLayer.type === 'text' ? (
-              <div className="space-y-4 text-xs">
-                <div>
-                  <div className="text-indigo-300 text-[10px] mb-2 font-bold border-b border-indigo-500/20 pb-1">Source Text</div>
-                  <input type="text" value={layerProperties.text.textContent} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, textContent: e.target.value } })} className="w-full bg-black/40 border border-indigo-500/30 rounded px-2.5 py-1.5 text-white outline-none focus:border-indigo-400" />
-                </div>
-                <div>
-                  <div className="text-indigo-300 text-[10px] mb-2 font-bold border-b border-indigo-500/20 pb-1">Character & Layout</div>
-                  <div className="space-y-2.5">
-                    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
-                      <span>Font Size</span>
-                      <div className="flex items-center gap-2">
-                        <input type="range" min="12" max="200" value={layerProperties.text.fontSize} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, fontSize: Number(e.target.value) } })} className="w-24" />
-                        <span className="font-mono text-purple-300 w-8 text-right">{layerProperties.text.fontSize}px</span>
-                      </div>
-                    </div>
-                    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
-                      <span>Tracking</span>
-                      <div className="flex items-center gap-2">
-                        <input type="range" min="0" max="500" value={layerProperties.text.tracking} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, tracking: Number(e.target.value) } })} className="w-24" />
-                        <span className="font-mono text-purple-300 w-8 text-right">{layerProperties.text.tracking}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <div className="text-indigo-300 text-[10px] mb-2 font-bold border-b border-indigo-500/20 pb-1">3D Cinematic Animators</div>
-                  <div className="space-y-2.5">
-                    <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
-                      <span>Preset 3D</span>
-                      <select value={layerProperties.text.animator3D} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, animator3D: e.target.value } })} className="bg-black/60 border border-indigo-500/30 text-white text-[10px] rounded px-2 py-1 outline-none">
-                        <option value="None">None</option>
-                        <option value="Z-Space Fly-In">Z-Space Fly-In</option>
-                        <option value="3D Kinetic Wave">3D Kinetic Wave</option>
-                        <option value="Flip & Spin 3D">Flip & Spin 3D</option>
-                        <option value="Matrix Depth Drop">Matrix Depth Drop</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-8 text-[#94a3b8]">
-                <div className="text-2xl text-indigo-400 mb-2">◆</div>
-                <p>Astral Properties Synchronized</p>
-              </div>
-            )}
+            {renderPropertiesUI()}
           </div>
         ) : (
           <div className="space-y-3 text-xs">
@@ -415,12 +562,14 @@ export const CosmicWorkspace: React.FC = () => {
         <CosmicNode
           id="media"
           title="Video Source"
-          titleIcon="film"
+          titleIcon="fa-solid fa-film"
           nodeType="media"
           left={nodes.media.x}
           top={nodes.media.y}
           width={220}
           ports={mediaPorts}
+          onPortPointerDown={startWiringFrom}
+          onPortPointerUp={finishWiringTo}
         >
           <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
             <span className="text-[#94a3b8] group-hover:text-white transition-colors">Out Stream</span>
@@ -437,14 +586,16 @@ export const CosmicWorkspace: React.FC = () => {
 
         {/* Audio Node */}
         <CosmicNode
-          id="audio"
+          id="audioNode"
           title="SFX Audio"
-          titleIcon="volume-high"
+          titleIcon="fa-solid fa-volume-high"
           nodeType="audio"
-          left={nodes.audio.x}
-          top={nodes.audio.y}
+          left={nodes.audioNode.x}
+          top={nodes.audioNode.y}
           width={220}
           ports={audioPorts}
+          onPortPointerDown={startWiringFrom}
+          onPortPointerUp={finishWiringTo}
           headerExtra={
             <div className="mini-waveform">
               <span></span><span></span><span></span><span></span>
@@ -452,13 +603,13 @@ export const CosmicWorkspace: React.FC = () => {
           }
         >
           <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('audio', isPortConnected('audio', 'audio_gain', false))} onPointerDown={(e) => startWiringFrom(e, 'audio', 0, false, 'audio_gain')} />
+            <div className="property-port input" style={getPortStyle('audioNode', isPortConnected('audioNode', 'audio_gain', false))} onPointerDown={(e) => startWiringFrom(e, 'audioNode', 0, false, 'audio_gain')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Gain</span>
             <input type="range" min="0" max="100" value={layerProperties.audio.gain} onChange={(e) => setLayerProperties({ ...layerProperties, audio: { ...layerProperties.audio, gain: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
             <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.gain}</span>
           </div>
           <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('audio', isPortConnected('audio', 'audio_eq', false))} onPointerDown={(e) => startWiringFrom(e, 'audio', 1, false, 'audio_eq')} />
+            <div className="property-port input" style={getPortStyle('audioNode', isPortConnected('audioNode', 'audio_eq', false))} onPointerDown={(e) => startWiringFrom(e, 'audioNode', 1, false, 'audio_eq')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">EQ Low</span>
             <input type="range" min="0" max="10" step="0.1" value={layerProperties.audio.eqLow} onChange={(e) => setLayerProperties({ ...layerProperties, audio: { ...layerProperties.audio, eqLow: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
             <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.eqLow}</span>
@@ -467,29 +618,31 @@ export const CosmicWorkspace: React.FC = () => {
 
         {/* Text Node */}
         <CosmicNode
-          id="text"
+          id="textNode"
           title="Typography Layer"
-          titleIcon="font"
+          titleIcon="fa-solid fa-font"
           nodeType="text"
-          left={nodes.text.x}
-          top={nodes.text.y}
+          left={nodes.textNode.x}
+          top={nodes.textNode.y}
           width={240}
           ports={textPorts}
+          onPortPointerDown={startWiringFrom}
+          onPortPointerUp={finishWiringTo}
         >
           <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('text', isPortConnected('text', 'text_string', false))} onPointerDown={(e) => startWiringFrom(e, 'text', 0, false, 'text_string')} />
+            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_string', false))} onPointerDown={(e) => startWiringFrom(e, 'textNode', 0, false, 'text_string')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">String</span>
             <input type="text" value={layerProperties.text.textContent} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, textContent: e.target.value } })} className="w-28 bg-black/40 border border-[#242933] rounded px-1.5 py-1 text-white pointer-events-auto outline-none focus:border-purple-500 shadow-inner" />
-            <div className="property-port output" style={getPortStyle('text', isPortConnected('text', 'text_string', true))} onPointerDown={(e) => startWiringFrom(e, 'text', 0, true, 'text_string')} />
+            <div className="property-port output" style={getPortStyle('textNode', isPortConnected('textNode', 'text_string', true))} onPointerDown={(e) => startWiringFrom(e, 'textNode', 0, true, 'text_string')} />
           </div>
           <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('text', isPortConnected('text', 'text_size', false))} onPointerDown={(e) => startWiringFrom(e, 'text', 1, false, 'text_size')} />
+            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_size', false))} onPointerDown={(e) => startWiringFrom(e, 'textNode', 1, false, 'text_size')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Size</span>
             <input type="range" min="12" max="180" value={layerProperties.text.fontSize} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, fontSize: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
             <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.fontSize}</span>
           </div>
           <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('text', isPortConnected('text', 'text_tracking', false))} onPointerDown={(e) => startWiringFrom(e, 'text', 2, false, 'text_tracking')} />
+            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_tracking', false))} onPointerDown={(e) => startWiringFrom(e, 'textNode', 2, false, 'text_tracking')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Tracking</span>
             <input type="range" min="0" max="500" value={layerProperties.text.tracking} onChange={(e) => setLayerProperties({ ...layerProperties, text: { ...layerProperties.text, tracking: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
             <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.tracking}</span>
@@ -498,18 +651,20 @@ export const CosmicWorkspace: React.FC = () => {
 
         {/* Shape Node */}
         <CosmicNode
-          id="shape"
+          id="shapeNode"
           title="Shape Generator"
-          titleIcon="shapes"
+          titleIcon="fa-solid fa-shapes"
           nodeType="shape"
-          left={nodes.shape.x}
-          top={nodes.shape.y}
+          left={nodes.shapeNode.x}
+          top={nodes.shapeNode.y}
           width={240}
           ports={shapePorts}
-          headerExtra={<span className="text-yellow-500/50">◇</span>}
+          onPortPointerDown={startWiringFrom}
+          onPortPointerUp={finishWiringTo}
+          headerExtra={<i className="fa-solid fa-draw-polygon text-yellow-500/50"></i>}
         >
           <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group bg-yellow-500/5">
-            <div className="property-port input" style={getPortStyle('shape', isPortConnected('shape', 'shape_type', false))} onPointerDown={(e) => startWiringFrom(e, 'shape', 0, false, 'shape_type')} />
+            <div className="property-port input" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_type', false))} onPointerDown={(e) => startWiringFrom(e, 'shapeNode', 0, false, 'shape_type')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Type</span>
             <div className="flex gap-1 items-center pointer-events-auto">
               {['Rectangle', 'Ellipse', 'Star'].map(type => (
@@ -519,10 +674,10 @@ export const CosmicWorkspace: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="property-port output" style={getPortStyle('shape', isPortConnected('shape', 'shape_type', true))} onPointerDown={(e) => startWiringFrom(e, 'shape', 0, true, 'shape_type')} />
+            <div className="property-port output" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_type', true))} onPointerDown={(e) => startWiringFrom(e, 'shapeNode', 0, true, 'shape_type')} />
           </div>
           <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('shape', isPortConnected('shape', 'shape_scale', false))} onPointerDown={(e) => startWiringFrom(e, 'shape', 1, false, 'shape_scale')} />
+            <div className="property-port input" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_scale', false))} onPointerDown={(e) => startWiringFrom(e, 'shapeNode', 1, false, 'shape_scale')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-12">Scale</span>
             <input type="range" min="0" max="300" value={layerProperties.shape.scale} onChange={(e) => setLayerProperties({ ...layerProperties, shape: { ...layerProperties.shape, scale: Number(e.target.value) } })} className="w-20 pointer-events-auto" />
             <span className="text-yellow-300 font-mono w-8 text-right">{layerProperties.shape.scale}%</span>
@@ -531,24 +686,26 @@ export const CosmicWorkspace: React.FC = () => {
 
         {/* Camera Node */}
         <CosmicNode
-          id="camera"
+          id="cameraNode"
           title="3D Camera"
-          titleIcon="camera"
+          titleIcon="fa-solid fa-camera-retro"
           nodeType="camera"
-          left={nodes.camera.x}
-          top={nodes.camera.y}
+          left={nodes.cameraNode.x}
+          top={nodes.cameraNode.y}
           width={230}
           ports={cameraPorts}
-          headerExtra={<span className="text-teal-500/50">◎</span>}
+          onPortPointerDown={startWiringFrom}
+          onPortPointerUp={finishWiringTo}
+          headerExtra={<i className="fa-solid fa-bullseye text-teal-500/50"></i>}
         >
           <div className="relative h-9 px-3 border-b border-white/10 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('camera', isPortConnected('camera', 'cam_focal', false))} onPointerDown={(e) => startWiringFrom(e, 'camera', 0, false, 'cam_focal')} />
+            <div className="property-port input" style={getPortStyle('cameraNode', isPortConnected('cameraNode', 'cam_focal', false))} onPointerDown={(e) => startWiringFrom(e, 'cameraNode', 0, false, 'cam_focal')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-14">Focal Len</span>
             <input type="range" min="15" max="200" value={layerProperties.camera.focalLength} onChange={(e) => setLayerProperties({ ...layerProperties, camera: { ...layerProperties.camera, focalLength: Number(e.target.value) } })} className="w-16 pointer-events-auto" />
             <span className="text-teal-300 font-mono w-8 text-right">{layerProperties.camera.focalLength}mm</span>
           </div>
           <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
-            <div className="property-port input" style={getPortStyle('camera', isPortConnected('camera', 'cam_aperture', false))} onPointerDown={(e) => startWiringFrom(e, 'camera', 1, false, 'cam_aperture')} />
+            <div className="property-port input" style={getPortStyle('cameraNode', isPortConnected('cameraNode', 'cam_aperture', false))} onPointerDown={(e) => startWiringFrom(e, 'cameraNode', 1, false, 'cam_aperture')} />
             <span className="text-[#94a3b8] group-hover:text-white transition-colors w-14">Aperture</span>
             <input type="range" min="1.0" max="22.0" step="0.1" value={layerProperties.camera.aperture} onChange={(e) => setLayerProperties({ ...layerProperties, camera: { ...layerProperties.camera, aperture: Number(e.target.value) } })} className="w-16 pointer-events-auto" />
             <span className="text-teal-300 font-mono w-8 text-right">f/{layerProperties.camera.aperture}</span>

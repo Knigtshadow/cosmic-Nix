@@ -9,15 +9,6 @@ import { useTimelineStore } from '@/stores/timelineStore.ts';
    Four tabs: Timeline | Graph Editor | Property Keys | Markers
    ────────────────────────────────────────────────────────────────── */
 
-export type TimelineTab = 'timeline' | 'graph' | 'keys' | 'markers';
-
-const TIMELINE_TABS: { id: TimelineTab; label: string }[] = [
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'graph', label: 'Graph Editor' },
-  { id: 'keys', label: 'Property Keys' },
-  { id: 'markers', label: 'Markers' },
-];
-
 const LAYER_TYPE_COLORS: Record<string, string> = {
   video: 'bg-blue-400',
   audio: 'bg-green-400',
@@ -30,7 +21,7 @@ const LAYER_TYPE_COLORS: Record<string, string> = {
 };
 
 export const TimelineShell: React.FC = () => {
-  const { activeTimelineTab, setActiveTimelineTab, layersList, selectedLayerId, setSelectedLayerId } = useWorkspaceStore();
+  const { layersList, selectedLayerId, setSelectedLayerId } = useWorkspaceStore();
   const { setSelection } = useSelectionStore();
   const {
     tracks, markers, currentFrame, durationFrames, isPlaying, playbackRate,
@@ -123,22 +114,9 @@ export const TimelineShell: React.FC = () => {
   }
 
   return (
-    <div className="timeline-shell" style={{ height: '280px' }}>
-      {/* Tab header */}
-      <div className="timeline-header" style={{ height: '28px' }}>
-        {TIMELINE_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            className={`tl-tab ${activeTimelineTab === tab.id ? 'active' : ''}`}
-            onClick={() => setActiveTimelineTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Body — split row */}
-      <div className="tl-body flex h-[calc(280px-28px)]">
+    <div className="timeline-shell h-full flex flex-col">
+      {/* The Crimson workspace owns the shared timeline tabs. */}
+      <div className="tl-body flex flex-1 min-h-0">
         {/* Layer List (left) — matches UI reference */}
         <div className="layer-tree" style={{ width: '240px' }}>
           <div className="layer-tree-header flex items-center gap-2">

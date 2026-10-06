@@ -1,0 +1,21 @@
+{
+  "plan_id": "plan-20261005-001800-Cosmic-nix-update1.html",
+  "update_id": "upd-20261005-001800-Cosmic-nix-update1.html",
+  "project_id": "proj-20261005-001759-Cosmic_Nix",
+  "created_at": "2026-10-05T00:18:02",
+  "strategy": "plan_only_requires_code_change",
+  "changes": [
+    {
+      "action": "modify",
+      "target": "Cosmic Nix.html",
+      "surface": "DESIGN",
+      "risk": "LOW",
+      "reason": "design surface — class=1.00 id=1.00 tag=1.00",
+      "source": "Cosmic-nix-update1.html"
+    }
+  ],
+  "decision": "safe_to_apply",
+  "warnings": [],
+  "blocked_reason": "",
+  "risk": "LOW"
+}

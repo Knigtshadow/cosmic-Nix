@@ -26,6 +26,8 @@ interface NodeProps {
   children?: React.ReactNode;
   ports?: PortDef[];
   headerExtra?: React.ReactNode;
+  onPortPointerDown?: (e: React.PointerEvent, nodeId: string, row: number, isOutput: boolean, portId: string) => void;
+  onPortPointerUp?: (e: React.PointerEvent, nodeId: string, row: number, isOutput: boolean, portId: string) => void;
 }
 
 const NODE_COLORS: Record<string, string> = {
@@ -41,6 +43,7 @@ const ROW_H = 36;
 
 export const CosmicNode: React.FC<NodeProps> = ({
   id, title, titleIcon, nodeType, left, top, width, children, ports = [], headerExtra,
+  onPortPointerDown, onPortPointerUp,
 }) => {
   const nodeRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -152,8 +155,11 @@ export const CosmicNode: React.FC<NodeProps> = ({
             }}
             onPointerDown={(e) => {
               e.stopPropagation();
-              const event = new CustomEvent('port-drag-start', { detail: { portId: port.id, nodeId: id } });
-              window.dispatchEvent(event);
+              onPortPointerDown?.(e, id, port.row, isOutput, port.id);
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              onPortPointerUp?.(e, id, port.row, isOutput, port.id);
             }}
           />
         );
@@ -164,10 +170,5 @@ export const CosmicNode: React.FC<NodeProps> = ({
 
 /* ── Icon Helper ──────────────────────────────────────────────────── */
 function Icon({ name, size = 14 }: { name: string; size?: number }) {
-  const [Cmp, setCmp] = React.useState<React.ComponentType<{ size?: number }> | null>(null);
-  React.useEffect(() => {
-    const lucide = (window as any)?.lucide;
-    if (lucide?.icons[name]) setCmp(() => lucide.icons[name]);
-  }, [name]);
-  return Cmp ? <Cmp size={size} /> : null;
+  return <i className={name} style={{ fontSize: `${size}px` }} />;
 }

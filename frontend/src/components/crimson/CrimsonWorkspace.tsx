@@ -10,6 +10,7 @@ import { RenderQueue } from './RenderQueue.tsx';
 import { MediaLibrary } from './MediaLibrary.tsx';
 import { CompositionPanel } from './CompositionPanel.tsx';
 import { LayerPanel } from './LayerPanel.tsx';
+import './CrimsonWorkspace.css';
 
 /* ── Crimson Workspace ────────────────────────────────────────────────
    The panel-layout workspace.
@@ -23,109 +24,43 @@ export const CrimsonWorkspace: React.FC = () => {
   const [leftPanelTab, setLeftPanelTab] = React.useState<'projects' | 'render' | 'media' | 'comps' | 'layers'>('projects');
 
   return (
-    <div id="crimson-workspace" className="crimson-workspace-grid h-full flex flex-col overflow-hidden">
-      {/* ── Main 3-column grid ─────────────────────────────── */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Left: Project Panel / Render Queue */}
-        <aside className="crimson-panel border-r border-[var(--border-panel)] flex flex-col shrink-0 z-30 relative" style={{ width: '280px' }}>
-          <div className="resize-handle-right absolute right-0 top-0 bottom-0 w-1.5 z-50 cursor-col-resize hover:bg-white/20 active:bg-white/30" />
-          {/* Left panel tabs */}
-          <div className="flex border-b border-[var(--border-tab)] shrink-0 bg-[var(--bg-toolbar)]">
-            <button
-              onClick={() => setLeftPanelTab('projects')}
-              className={`flex-1 text-[10px] py-1.5 border-b-2 transition px-2 ${
-                leftPanelTab === 'projects'
-                  ? 'text-white border-[var(--accent-blue)] bg-[var(--accent-blue)]/5'
-                  : 'text-[var(--text-muted)] border-transparent hover:text-white'
-              }`}
-            >
-              Projects
-            </button>
-            <button
-              onClick={() => setLeftPanelTab('render')}
-              className={`flex-1 text-[10px] py-1.5 border-b-2 transition px-2 ${
-                leftPanelTab === 'render'
-                  ? 'text-white border-[var(--accent-blue)] bg-[var(--accent-blue)]/5'
-                  : 'text-[var(--text-muted)] border-transparent hover:text-white'
-              }`}
-            >
-              Render
-            </button>
-            <button
-              onClick={() => setLeftPanelTab('media')}
-              className={`flex-1 text-[10px] py-1.5 border-b-2 transition px-2 ${
-                leftPanelTab === 'media'
-                  ? 'text-white border-[var(--accent-blue)] bg-[var(--accent-blue)]/5'
-                  : 'text-[var(--text-muted)] border-transparent hover:text-white'
-              }`}
-            >
-              Media
-            </button>
-            <button
-              onClick={() => setLeftPanelTab('comps')}
-              className={`flex-1 text-[10px] py-1.5 border-b-2 transition px-2 ${
-                leftPanelTab === 'comps'
-                  ? 'text-white border-[var(--accent-blue)] bg-[var(--accent-blue)]/5'
-                  : 'text-[var(--text-muted)] border-transparent hover:text-white'
-              }`}
-            >
-              Comps
-            </button>
-            <button
-              onClick={() => setLeftPanelTab('layers')}
-              className={`flex-1 text-[10px] py-1.5 border-b-2 transition px-2 ${
-                leftPanelTab === 'layers'
-                  ? 'text-white border-[var(--accent-blue)] bg-[var(--accent-blue)]/5'
-                  : 'text-[var(--text-muted)] border-transparent hover:text-white'
-              }`}
-            >
-              Layers
-            </button>
+    <div id="crimson-workspace" className="crimson-workspace-grid">
+      {/* ── Left: Project Bin ─────────────────────────────────── */}
+      <aside className="crimson-panel" style={{ gridArea: 'left' }}>
+        <div className="px-4 py-2.5 border-b border-[var(--border-panel)] text-xs font-bold flex items-center gap-2 bg-[var(--bg-toolbar)]">
+          <i className="fa-solid fa-folder-tree text-indigo-400"></i>
+          <span>Project Bin</span>
+        </div>
+        <div className="p-2 space-y-1 text-xs overflow-y-auto flex-1">
+          <div className="p-2 bg-[var(--bg-toolbar)] rounded text-white flex items-center gap-2">
+            <i className="fa-solid fa-film text-purple-400"></i>
+            Deep_Space_Sequence
           </div>
-          {leftPanelTab === 'projects' ? <ProjectManager /> : leftPanelTab === 'render' ? <RenderQueue /> : leftPanelTab === 'media' ? <MediaLibrary /> : leftPanelTab === 'comps' ? <CompositionPanel /> : <LayerPanel compId={selectedCompId || 0} selectedLayerId={selectedLayerId} onSelectLayer={setSelectedLayerId} />}
-        </aside>
-
-        {/* Center: Preview */}
-        <main className="flex-1 flex flex-col overflow-hidden">
-          <PreviewPanel />
-        </main>
-
-        {/* Right: Inspector */}
-        <aside className="crimson-panel border-l border-[var(--border-panel)] flex flex-col shrink-0 z-30 relative" style={{ width: '320px' }}>
-          <div className="resize-handle-left absolute left-0 top-0 bottom-0 w-1.5 z-50 cursor-col-resize hover:bg-white/20 active:bg-white/30" />
-          <InspectorPanel />
-        </aside>
-      </div>
-
-      {/* ── Timeline (bottom, 280px) ───────────────────────── */}
-      <div className="timeline-shell-container border-t border-[var(--border-panel)] shrink-0 z-30 relative" style={{ height: '280px' }}>
-        <div className="resize-handle-top absolute top-0 left-0 right-0 h-1.5 z-50 cursor-row-resize hover:bg-white/20 active:bg-white/30" />
-
-        {/* Timeline tab bar */}
-        <div className="flex border-b border-[var(--border-tab)] shrink-0 bg-[var(--bg-toolbar)]">
-          {TIMELINE_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTimelineTab(tab.id)}
-              className={`flex-1 text-[10px] py-1.5 border-b-2 transition px-2 ${
-                activeTimelineTab === tab.id
-                  ? 'text-white border-[var(--accent-blue)] bg-[var(--accent-blue)]/5'
-                  : 'text-[var(--text-muted)] border-transparent hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          <div className="p-2 hover:bg-[var(--bg-toolbar)] rounded text-[var(--text-muted)] flex items-center gap-2 cursor-pointer">
+            <i className="fa-solid fa-video text-sky-400"></i>
+            1_DeepSpace_Main.mov
+          </div>
+          <div className="p-2 hover:bg-[var(--bg-toolbar)] rounded text-[var(--text-muted)] flex items-center gap-2 cursor-pointer">
+            <i className="fa-solid fa-music text-green-400"></i>
+            ambient_space.wav
+          </div>
         </div>
+      </aside>
 
-        {/* Timeline content */}
-        <div className="flex-1 overflow-hidden">
-          <TimelineShell />
-        </div>
+      {/* ── Center: Program Monitor ───────────────────────────── */}
+      <main className="crimson-panel" style={{ gridArea: 'preview' }}>
+        <PreviewPanel />
+      </main>
+
+      {/* ── Right: Inspector ─────────────────────────────────── */}
+      <aside className="crimson-panel" style={{ gridArea: 'right' }}>
+        <InspectorPanel />
+      </aside>
+
+      {/* ── Bottom: Timeline ─────────────────────────────────── */}
+      <div className="crimson-panel" style={{ gridArea: 'timeline' }}>
+        <TimelineShell />
       </div>
-
-      {/* ── Audio Mixer (Phase 11 — Audio System) ─────────── */}
-      <AudioMixer />
     </div>
   );
 };

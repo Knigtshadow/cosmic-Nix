@@ -36,6 +36,14 @@ ROOTS = [
     ROOT / ".worktrees" / "frontend-update" / "Cosmic Nix.html",
 ]
 
+# Files that must NEVER be overwritten by restore operations.
+# backend/static/vite/index.html is the Vite build artifact (React app).
+# Overwriting it with static design HTML would destroy the production frontend.
+# This matches the protection pattern in sync_design.py and cosmic_nix_updater.py.
+SKIP = [
+    ROOT / "backend" / "static" / "vite" / "index.html",
+]
+
 # local vendor -> public CDN (reverse of the deploy transform)
 #
 # SRI note: the local /vite/vendor/* files are served from our own Flask
@@ -137,6 +145,9 @@ def cmd_restore(src_arg: str, use_cdn: bool) -> int:
 
     restored = []
     for dst in ROOTS:
+        if dst in SKIP:
+            print(f"  SKIP (protected): {dst.relative_to(ROOT)}")
+            continue
         if not dst.exists():
             print(f"  SKIP (absent): {dst.relative_to(ROOT)}")
             continue

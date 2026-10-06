@@ -12,7 +12,7 @@ import time
 import subprocess
 import sqlite3
 from pathlib import Path
-from flask import Flask, request, jsonify, send_from_directory, render_template
+from flask import Flask, request, jsonify, send_from_directory, send_file, render_template
 from werkzeug.utils import secure_filename
 from datetime import datetime
 from typing import Dict, List, Optional, Any
@@ -198,8 +198,26 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 
 @app.route('/')
 def index():
-    """Serve the Phoenix design (Cosmic-nix-update1-12.html)."""
-    return send_from_directory(str(DESIGN_FILE_DIR), 'Cosmic-nix-update1-12.html')
+    """Serve the Cosmic Nix React application.
+
+    The production app is built by Vite into ``static/vite/`` (see
+    ``frontend/vite.config.*``). Its asset URLs are absolute (``/vite/...``),
+    so serving the built ``index.html`` at the site root works as-is.
+    """
+    app_dir = DESIGN_FILE_DIR / 'vite'
+    return send_from_directory(str(app_dir), 'index.html')
+
+
+@app.route('/design')
+def design_reference():
+    """Phoenix v4.5 design reference.
+
+    The live React/Vite app is served from backend/static/vite/index.html at
+    '/'. The Phoenix design copy lives at backend/Cosmic Nix.html and is
+    served here so the design loads live in the internal browser alongside
+    the app.
+    """
+    return send_file(BACKEND_DIR / 'Cosmic Nix.html', mimetype='text/html')
 
 
 @app.route('/uploads/<path:filename>')
@@ -3504,8 +3522,8 @@ def init_audio_mixer():
     data = request.get_json() or {}
     project_id = data.get('project_id')
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = AudioMixer(project_id=project_id)
+        from system7_audio_mixer import get_or_create_mixer
+        mixer = get_or_create_mixer(project_id=project_id)
         return jsonify({
             'success': True,
             'mixer_id': mixer.mixer_id,
@@ -3523,12 +3541,13 @@ def add_audio_track():
     project_id = data.get('project_id')
     name = data.get('name', 'Audio Track')
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = AudioMixer(project_id=project_id)
+        from system7_audio_mixer import get_or_create_mixer
+        mixer = get_or_create_mixer(mixer_id=data.get('mixer_id'), project_id=project_id)
         track_id = mixer.add_track(name=name)
         return jsonify({
             'success': True,
             'track_id': track_id,
+            'mixer_id': mixer.mixer_id,
             'message': f'Track "{name}" added'
         })
     except Exception as e:
@@ -3540,9 +3559,10 @@ def update_audio_track(track_id):
     """Update audio track settings (mute, solo, volume, pan)."""
     data = request.get_json() or {}
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = System7AudioEngine()
-        mixer.update_track(track_id, **data)
+        from system7_audio_mixer import get_or_create_mixer
+        mixer = get_or_create_mixer(mixer_id=data.get('mixer_id'))
+        if not mixer.update_track(track_id, **data):
+            return jsonify({'error': f'Track {track_id} not found'}), 404
         return jsonify({'success': True, 'message': 'Track updated'})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -3551,11 +3571,10 @@ def update_audio_track(track_id):
 @app.route('/api/audio/mixer/meters', methods=['GET'])
 def get_audio_meters():
     """Get audio meter levels."""
-    data = request.get_json() or {}
-    mixer_id = data.get('mixer_id')
+    mixer_id = request.args.get('mixer_id')
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = AudioMixer(mixer_id=mixer_id) if mixer_id else System7AudioEngine()
+        from system7_audio_mixer import get_or_create_mixer
+        mixer = get_or_create_mixer(mixer_id)
         meters = mixer.get_meters()
         return jsonify({
             'success': True,
