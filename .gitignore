@@ -60,3 +60,6 @@ backend/remove_duplicates.py
 # Test artifacts
 frontend/test-results/
 frontend/playwright-report/
+
+# Cleanup from bug_fixes (obsolete rollback designs, sfx, etc.)
+# Removed on 2026-10-08
