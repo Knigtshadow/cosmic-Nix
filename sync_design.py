@@ -13,11 +13,9 @@ ROOT = Path(__file__).parent  # D:/AI projects/Applications/Cosmic_Nix
 SOURCE = ROOT / "Cosmic Nix.html"
 
 # Every location the app serves the design from:
-#   /                 -> backend/static/index.html
-#   /vite/index.html  -> backend/static/vite/index.html
+#   /                 -> backend/static/Cosmic Nix.html
 TARGETS = [
-    ROOT / "backend" / "static" / "index.html",
-    ROOT / "backend" / "static" / "vite" / "index.html",
+    ROOT / "backend" / "static" / "Cosmic Nix.html",
 ]
 
 

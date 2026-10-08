@@ -198,8 +198,8 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 
 @app.route('/')
 def index():
-    """Serve the Phoenix design (Cosmic-nix-update1-12.html)."""
-    return send_from_directory(str(DESIGN_FILE_DIR), 'Cosmic-nix-update1-12.html')
+    """Serve the canonical design (Cosmic Nix.html)."""
+    return send_from_directory(str(DESIGN_FILE_DIR), 'Cosmic Nix.html')
 
 
 @app.route('/uploads/<path:filename>')

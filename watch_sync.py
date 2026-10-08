@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 # Canonical design. sync_design.py pushes this to every location Flask serves.
 SRC = ROOT / "Cosmic Nix.html"
-DST = ROOT / "backend" / "static" / "index.html"
+DST = ROOT / "backend" / "static" / "Cosmic Nix.html"
 
 AGENT_TASK = """You are the Cosmic Nix Frontend Expert Agent. Your job: review and improve the HTML at
 `Cosmic Nix.html` (the canonical design), then sync it to the server.
