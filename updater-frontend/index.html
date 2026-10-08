@@ -218,8 +218,7 @@ label { display: block; font-size: 12px; color: var(--fg2); margin-bottom: 4px; 
           <label>Select Project</label>
           <select id="plan-project" style="width: 100%"></select>
         </div>
-        <button class="btn btn-primary" onclick="createPlan()">Generate Plan</button>
-        <button class="btn" onclick="runPipeline()" style="margin-left: 8px">Run Full Pipeline</button>
+        <button class="btn btn-primary" onclick="createPlan()">Generate Protected Plan</button>
       </div>
       <div id="plan-result"></div>
     </div>
@@ -271,8 +270,8 @@ label { display: block; font-size: 12px; color: var(--fg2); margin-bottom: 4px; 
 
 <script>
 const API = {
-  host: '127.0.0.1',
-  port: 8765,
+  host: window.location.hostname || '127.0.0.1',
+  port: Number(window.location.port || 8765),
   async get(path) {
     const res = await fetch(`http://${this.host}:${this.port}${path}`);
     if (!res.ok) throw new Error(await res.text());
@@ -288,6 +287,12 @@ const API = {
     return res.json();
   }
 };
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>'"]/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+  })[char]);
+}
 
 // Navigation
 document.querySelectorAll('.nav-item').forEach(item => {
@@ -324,7 +329,7 @@ async function loadDashboard() {
     const act = document.getElementById('dashboard-activity');
     if (stats.recent_updates && stats.recent_updates.length) {
       act.innerHTML = '<table><tr><th>Name</th><th>Status</th></tr>' +
-        stats.recent_updates.map(u => `<tr><td>${u.name}</td><td><span class="badge badge-${statusColor(u.status)}">${u.status}</span></td></tr>`).join('') +
+        stats.recent_updates.map(u => `<tr><td>${escapeHtml(u.name)}</td><td><span class="badge badge-${statusColor(u.status)}">${escapeHtml(u.status)}</span></td></tr>`).join('') +
         '</table>';
     } else {
       act.innerHTML = '<p style="color: var(--fg3)">No recent activity</p>';
@@ -360,9 +365,9 @@ async function loadProjects() {
     }
     el.innerHTML = '<table><tr><th>Name</th><th>Adapter</th><th>Framework</th><th>Design Surfaces</th><th>Artifacts</th></tr>' +
       projects.map(p => `<tr>
-        <td><strong>${p.name}</strong><br><span style="color:var(--fg3);font-size:11px">${p.root}</span></td>
-        <td><span class="badge badge-purple">${p.adapter}</span></td>
-        <td>${p.framework}</td>
+        <td><strong>${escapeHtml(p.name)}</strong><br><span style="color:var(--fg3);font-size:11px">${escapeHtml(p.root)}</span></td>
+        <td><span class="badge badge-purple">${escapeHtml(p.adapter)}</span></td>
+        <td>${escapeHtml(p.framework)}</td>
         <td>${p.design_surfaces.length}</td>
         <td>${p.artifact_paths.length}</td>
       </tr>`).join('') + '</table>';
@@ -445,13 +450,12 @@ async function loadUpdates() {
     }
     el.innerHTML = '<table><tr><th>Name</th><th>Category</th><th>Status</th><th>Files</th><th>Actions</th></tr>' +
       updates.map(u => `<tr>
-        <td>${u.name}</td>
-        <td><span class="badge badge-gray">${u.category}</span></td>
-        <td><span class="badge badge-${statusColor(u.status)}">${u.status}</span></td>
+        <td>${escapeHtml(u.name)}</td>
+        <td><span class="badge badge-gray">${escapeHtml(u.category)}</span></td>
+        <td><span class="badge badge-${statusColor(u.status)}">${escapeHtml(u.status)}</span></td>
         <td>${u.files.length}</td>
         <td>
           <button class="btn btn-sm" onclick="showUpdate('${u.update_id}')">View</button>
-          <button class="btn btn-sm btn-primary" onclick="quickApply('${u.update_id}')">Apply</button>
         </td>
       </tr>`).join('') + '</table>';
   } catch (e) {
@@ -491,10 +495,10 @@ async function loadPlanner() {
     ]);
     document.getElementById('plan-update').innerHTML =
       '<option value="">Select update...</option>' +
-      updates.map(u => `<option value="${u.update_id}">${u.name}</option>`).join('');
+      updates.map(u => `<option value="${escapeHtml(u.update_id)}">${escapeHtml(u.name)}</option>`).join('');
     document.getElementById('plan-project').innerHTML =
       '<option value="">Select project...</option>' +
-      projects.map(p => `<option value="${p.project_id}">${p.name}</option>`).join('');
+      projects.map(p => `<option value="${escapeHtml(p.project_id)}">${escapeHtml(p.name)}</option>`).join('');
   } catch (e) {
     document.getElementById('plan-result').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
   }
@@ -533,25 +537,6 @@ function renderPlan(plan) {
   el.innerHTML = html;
 }
 
-async function runPipeline() {
-  const update_id = document.getElementById('plan-update').value;
-  const project_id = document.getElementById('plan-project').value;
-  if (!update_id || !project_id) return toast('Select update and project', 'error');
-  try {
-    toast('Running pipeline...', 'success');
-    const result = await API.post('/pipeline', {
-      update_id,
-      project_id,
-      dry_run: false,
-    });
-    const log = document.getElementById('plan-result');
-    log.innerHTML = '<div class="card"><h2>Pipeline Result</h2><div class="log">' +
-      result.messages.map(m => `<div>${m}</div>`).join('') + '</div></div>';
-  } catch (e) {
-    toast(e.message, 'error');
-  }
-}
-
 // History
 async function loadHistory() {
   try {
@@ -563,10 +548,10 @@ async function loadHistory() {
     }
     el.innerHTML = '<table><tr><th>Name</th><th>Status</th><th>Category</th><th>Imported</th></tr>' +
       updates.map(u => `<tr>
-        <td>${u.name}</td>
-        <td><span class="badge badge-${statusColor(u.status)}">${u.status}</span></td>
-        <td>${u.category}</td>
-        <td style="font-size:12px;color:var(--fg3)">${u.imported_at}</td>
+        <td>${escapeHtml(u.name)}</td>
+        <td><span class="badge badge-${statusColor(u.status)}">${escapeHtml(u.status)}</span></td>
+        <td>${escapeHtml(u.category)}</td>
+        <td style="font-size:12px;color:var(--fg3)">${escapeHtml(u.imported_at)}</td>
       </tr>`).join('') + '</table>';
   } catch (e) {
     document.getElementById('history-list').innerHTML = `<p style="color:var(--red)">${e.message}</p>`;
@@ -603,7 +588,7 @@ function testConnection() {
 
 function saveSettings() {
   API.host = document.getElementById('api-host').value;
-  API.port = parseInt(document.getElementById('api-port').value;
+  API.port = parseInt(document.getElementById('api-port').value, 10);
   toast('Settings saved', 'success');
 }
 

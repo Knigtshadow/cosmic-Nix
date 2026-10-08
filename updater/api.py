@@ -5,6 +5,7 @@ No cloud dependency. No external network calls.
 """
 import json
 import sys
+import tempfile
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Dict, Optional
@@ -41,17 +42,32 @@ class APIHandler(BaseHTTPRequestHandler):
     def _send_error(self, message, status=400):
         self._send_json({"error": message}, status)
 
+    def _send_html(self, content, status=200):
+        body = content.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         qs = parse_qs(parsed.query)
 
-        if path == "/":
+        if path == "/app":
+            app = config.WORKSPACE / "updater-frontend" / "index.html"
+            if not app.is_file():
+                self._send_error("updater dashboard is unavailable", 404)
+                return
+            self._send_html(app.read_text(encoding="utf-8"))
+        elif path == "/":
             self._send_json({
                 "name": "UI Update Engine",
                 "version": __version__,
                 "endpoints": [
                     "GET  /health",
+                    "GET  /app",
                     "GET  /dashboard",
                     "GET  /updates",
                     "GET  /updates/<id>",
@@ -102,42 +118,52 @@ class APIHandler(BaseHTTPRequestHandler):
 
     def _handle_file_upload(self):
         """Handle multipart file upload for the import endpoint."""
-        import tempfile
-        import cgi
-        import io
-
         content_type = self.headers.get("Content-Type", "")
-        length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(length) if length else b""
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self._send_error("invalid Content-Length", 400)
+            return
+        if not length or length > config.MAX_ARCHIVE_BYTES:
+            self._send_error("invalid or oversized upload", 413)
+            return
 
-        # Parse multipart form data.
-        environ = {
-            "REQUEST_METHOD": "POST",
-            "CONTENT_TYPE": content_type,
-            "CONTENT_LENGTH": str(length),
-        }
-        form = cgi.FieldStorage(
-            fp=io.BytesIO(body),
-            headers=self.headers,
-            environ=environ,
-        )
-
-        if "file" not in form:
+        # Python 3.14 removed cgi.  Parse the multipart payload using the
+        # supported email parser and only retain the file field.
+        from email.parser import BytesParser
+        from email.policy import default
+        body = self.rfile.read(length)
+        try:
+            message = BytesParser(policy=default).parsebytes(
+                f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode()
+                + body
+            )
+            file_item = next(
+                (part for part in message.iter_parts()
+                 if part.get_param("name", header="content-disposition") == "file"),
+                None,
+            )
+        except (TypeError, ValueError):
+            self._send_error("invalid multipart upload", 400)
+            return
+        if file_item is None:
             self._send_error("no file in upload")
             return
 
-        file_item = form["file"]
-        if not file_item.filename:
+        filename = Path(file_item.get_filename() or "").name
+        if not filename:
             self._send_error("no filename")
             return
 
-        # Save to temp file.
-        suffix = Path(file_item.filename).suffix
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(file_item.file.read())
-            tmp_path = Path(tmp.name)
+        payload = file_item.get_payload(decode=True) or b""
+        if len(payload) > config.MAX_FILE_BYTES:
+            self._send_error("uploaded file is too large", 413)
+            return
 
-        try:
+        suffix = Path(filename).suffix.lower()
+        with tempfile.TemporaryDirectory(prefix="updater-upload-") as tmp_dir:
+            tmp_path = Path(tmp_dir) / filename
+            tmp_path.write_bytes(payload)
             # Import the file.
             if suffix.lower() == ".zip":
                 files, rejected = import_archive(tmp_path)
@@ -149,10 +175,8 @@ class APIHandler(BaseHTTPRequestHandler):
                 self._send_error("no supported files in upload")
                 return
 
-            update = create_update(file_item.filename, files, str(tmp_path))
+            update = create_update(filename, files, filename)
             self._send_json(update.to_dict())
-        finally:
-            tmp_path.unlink(missing_ok=True)
 
     def do_POST(self):
         parsed = urlparse(self.path)

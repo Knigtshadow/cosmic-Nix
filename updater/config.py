@@ -2,9 +2,12 @@
 from pathlib import Path
 
 # --- Roots -----------------------------------------------------------------
-# UpdaterApp/updater/config.py -> UpdaterApp/ -> UI Update/
+# Cosmic_Nix/updater/config.py -> Cosmic_Nix/
 APP_ROOT = Path(__file__).resolve().parent.parent
-WORKSPACE = APP_ROOT.parent
+# Keep update intake, plans, backups, and reports inside the checked-out
+# project.  The old parent-directory location mixed this app's data with
+# unrelated sibling projects and made a project-local install unusable.
+WORKSPACE = APP_ROOT
 
 # Never treat the updater's own source as an incoming update.
 SELF_DIR = APP_ROOT

@@ -386,34 +386,6 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     store.ensure_dirs()
 
-def cmd_backups(args):
-    """List available backups."""
-    backups = list_backups()
-    if not backups:
-        print("No backups found")
-        return 0
-    print(f"{'Plan ID':<45} {'Created':<22} {'Files':<8} {'Verified':<10}")
-    print("-" * 85)
-    for b in backups:
-        print(f"{b['plan_id']:<45} {b['created_at']:<22} {b['file_count']:<8} {'Yes' if b['verified'] else 'No':<10}")
-    return 0
-
-
-def cmd_history_detail(args):
-    """Show detailed history for an update."""
-    upd = store.load_update(args.id)
-    if not upd:
-        print(f"Update not found: {args.id}")
-        return 1
-    print(f"Update: {upd.name}")
-    print(f"Status: {upd.status.value}")
-    print(f"Category: {upd.category.value}")
-    print(f"\nTimeline:")
-    for n in upd.notes:
-        print(f"  {n}")
-    return 0
-
-
     cmds = {
         "scan": cmd_scan,
         "import": cmd_import,
@@ -444,6 +416,33 @@ def cmd_history_detail(args):
     except Exception as e:
         print(f"ERROR: {e}")
         return 1
+
+def cmd_backups(args):
+    """List available backups."""
+    backups = list_backups()
+    if not backups:
+        print("No backups found")
+        return 0
+    print(f"{'Plan ID':<45} {'Created':<22} {'Files':<8} {'Verified':<10}")
+    print("-" * 85)
+    for b in backups:
+        print(f"{b['plan_id']:<45} {b['created_at']:<22} {b['file_count']:<8} {'Yes' if b['verified'] else 'No':<10}")
+    return 0
+
+
+def cmd_history_detail(args):
+    """Show detailed history for an update."""
+    upd = store.load_update(args.id)
+    if not upd:
+        print(f"Update not found: {args.id}")
+        return 1
+    print(f"Update: {upd.name}")
+    print(f"Status: {upd.status.value}")
+    print(f"Category: {upd.category.value}")
+    print(f"\nTimeline:")
+    for n in upd.notes:
+        print(f"  {n}")
+    return 0
 
 
 if __name__ == "__main__":

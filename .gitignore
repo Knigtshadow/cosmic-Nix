@@ -60,3 +60,13 @@ backend/remove_duplicates.py
 # Test artifacts
 frontend/test-results/
 frontend/playwright-report/
+
+# Project-local updater runtime state
+Incoming/
+Processing/
+Applied/
+Rejected/
+Backups/
+Reports/
+ProjectProfiles/
+UpdateHistory/
