@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#0d0f12]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creative Studio - Dark Phoenix Motion Suite & Cosmos</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="/vite/vendor/react.production.min.js"></script>
+    <script crossorigin src="/vite/vendor/react-dom.production.min.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script crossorigin src="/vite/vendor/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="/vite/vendor/tailwind.min.js"></script>
+    
+    <!-- Three.js for 3D Cosmos Background & 3D Camera Orbit Simulation -->
+    <script src="/vite/vendor/three.min.js"></script>
+
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="/vite/vendor/fontawesome/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        phoenix: {
+                            bg: '#0d0f12',
+                            panel: '#15181e',
+                            border: '#242933',
+                            hover: '#1e232d',
+                            accent: '#6366f1',
+                            highlight: '#38bdf8',
+                            text: '#f1f5f9',
+                            muted: '#94a3b8'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Menlo', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #0d0f12;
+            margin: 0;
+            overflow: hidden;
+            color: #f1f5f9;
+            user-select: none;
+            font-family: 'Inter', sans-serif;
+        }
+
+        #cosmos-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .phoenix-panel {
+            background: rgba(21, 24, 30, 0.92);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .phoenix-node {
+            position: absolute;
+            background: rgba(17, 19, 24, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.7);
+            z-index: 10;
+            transition: box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        
+        .node-header { cursor: grab; }
+        .node-header:active { cursor: grabbing; }
+
+        .property-port {
+            position: absolute;
+            width: 10px; height: 10px;
+            background: #0d0f12;
+            border: 2px solid #475569;
+            border-radius: 50%;
+            cursor: crosshair;
+            transform: translateY(-50%);
+            top: 50%;
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 20;
+        }
+        .property-port:hover { 
+            transform: translateY(-50%) scale(1.4); 
+            border-color: #38bdf8; 
+            background: #38bdf8; 
+        }
+        .property-port.input { left: -5px; }
+        .property-port.output { right: -5px; }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2f3644; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .wire-svg { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: visible; }
+        .wire-line { 
+            fill: none; 
+            stroke-width: 2.5px; 
+            stroke-linecap: round; 
+            filter: drop-shadow(0 0 8px rgba(255,255,255,0.4)); 
+            animation: pulseWire 3s infinite ease-in-out alternate; 
+        }
+
+        @keyframes pulseWire {
+            0% { filter: drop-shadow(0 0 4px rgba(255,255,255,0.2)); stroke-width: 2.5px; }
+            100% { filter: drop-shadow(0 0 12px rgba(255,255,255,0.8)); stroke-width: 3.5px; }
+        }
+
+        .ae-track-row {
+            height: 30px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+            display: flex;
+            align-items: center;
+            font-size: 11px;
+            background: rgba(15, 17, 21, 0.5);
+            cursor: pointer;
+        }
+        .ae-track-row:hover { background: rgba(255,255,255,0.02); }
+        .ae-track-row.selected { background: rgba(99, 102, 241, 0.18); border-left: 3px solid #6366f1; }
+
+        .ae-clip-bar {
+            position: absolute;
+            height: 22px;
+            top: 4px;
+            border-radius: 4px;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            cursor: ew-resize;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+        .ae-clip-bar.video { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.4); color: #bae6fd; }
+        .ae-clip-bar.audio { background: rgba(74, 222, 128, 0.2); border-color: rgba(74, 222, 128, 0.4); color: #bbf7d0; }
+        .ae-clip-bar.adjustment { background: rgba(244, 63, 94, 0.2); border-color: rgba(244, 63, 94, 0.4); color: #fecdd3; }
+        .ae-clip-bar.shape { background: rgba(251, 191, 36, 0.2); border-color: rgba(251, 191, 36, 0.4); color: #fef08a; }
+        .ae-clip-bar.text { background: rgba(167, 139, 250, 0.2); border-color: rgba(167, 139, 250, 0.4); color: #e9d5ff; }
+        .ae-clip-bar.camera { background: rgba(20, 184, 166, 0.2); border-color: rgba(20, 184, 166, 0.4); color: #99f6e4; }
+        .ae-clip-bar.light { background: rgba(250, 204, 21, 0.2); border-color: rgba(250, 204, 21, 0.4); color: #fef08a; }
+        .ae-clip-bar.null { background: rgba(148, 163, 184, 0.2); border-color: rgba(148, 163, 184, 0.4); color: #e2e8f0; }
+
+        .ae-playhead {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #38bdf8;
+            z-index: 30;
+            pointer-events: none;
+        }
+        .ae-playhead::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -5px;
+            width: 12px;
+            height: 8px;
+            background: #38bdf8;
+            clip-path: polygon(0 0, 100% 0, 50% 100%);
+        }
+
+        .resize-handle-h {
+            width: 5px;
+            cursor: col-resize;
+            background: transparent;
+            z-index: 50;
+            transition: background 0.2s;
+        }
+        .resize-handle-h:hover, .resize-handle-h.resizing { background: rgba(99, 102, 241, 0.6); }
+
+        .resize-handle-v {
+            height: 5px;
+            cursor: row-resize;
+            background: transparent;
+            z-index: 50;
+            transition: background 0.2s;
+        }
+        .resize-handle-v:hover, .resize-handle-v.resizing { background: rgba(99, 102, 241, 0.6); }
+
+        .floating-layers-bubble {
+            box-shadow: 0 0 20px rgba(167, 139, 250, 0.3);
+            transition: all 0.3s ease;
+        }
+        .floating-layers-bubble:hover {
+            box-shadow: 0 0 30px rgba(167, 139, 250, 0.7);
+            transform: scale(1.05);
+        }
+
+        /* Astral Starry Space Drawer Styling */
+        .astral-starry-drawer {
+            background: linear-gradient(135deg, rgba(13, 15, 22, 0.96) 0%, rgba(20, 24, 36, 0.94) 50%, rgba(10, 12, 18, 0.98) 100%);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-left: 1px solid rgba(167, 139, 250, 0.25);
+            box-shadow: -15px 0 40px rgba(0, 0, 0, 0.8), inset 0 0 20px rgba(99, 102, 241, 0.1);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+        }
+
+        /* Clean & Simple Modern Slider Design */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 4px;
+            background: #242933;
+            border-radius: 9999px;
+            outline: none;
+            transition: background 0.2s ease;
+        }
+        input[type="range"]:hover {
+            background: #333a48;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: ew-resize;
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+            background: #a78bfa;
+            box-shadow: 0 0 10px rgba(167, 139, 250, 0.8);
+        }
+
+        @keyframes zSpaceFlyIn { 
+            0% { transform: translateZ(-800px) scale(0); opacity: 0; } 
+            100% { transform: translateZ(0) scale(1); opacity: 1; } 
+        }
+        @keyframes kineticWave3D { 
+            0% { transform: rotateY(0deg) rotateX(0deg); } 
+            50% { transform: rotateY(25deg) rotateX(-15deg); } 
+            100% { transform: rotateY(0deg) rotateX(0deg); } 
+        }
+        @keyframes flipSpin3D { 
+            0% { transform: rotateX(0deg) rotateY(0deg); } 
+            100% { transform: rotateX(360deg) rotateY(180deg); } 
+        }
+        @keyframes matrixDepthDrop { 
+            0% { transform: translateZ(600px) rotateX(80deg); opacity: 0; } 
+            100% { transform: translateZ(0) rotateX(0deg); opacity: 1; } 
+        }
+
+        .anim-3d-z-space { animation: zSpaceFlyIn 2.5s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate; transform-style: preserve-3d; }
+        .anim-3d-kinetic { animation: kineticWave3D 4s ease-in-out infinite; transform-style: preserve-3d; }
+        .anim-3d-flip { animation: flipSpin3D 5s linear infinite; transform-style: preserve-3d; }
+        .anim-3d-matrix { animation: matrixDepthDrop 3s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate; transform-style: preserve-3d; }
+        
+        .cosmos-node {
+            border-top-width: 3px;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+            background: rgba(17, 19, 24, 0.85);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+        }
+        .cosmos-node-media { border-top-color: #38bdf8; }
+        .cosmos-node-text { border-top-color: #a78bfa; }
+        .cosmos-node-shape { border-top-color: #facc15; }
+        .cosmos-node-camera { border-top-color: #2dd4bf; }
+        .cosmos-node-audio { border-top-color: #4ade80; }
+
+        .mini-waveform {
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 16px;
+        }
+        .mini-waveform span {
+            width: 4px;
+            background: #4ade80;
+            border-radius: 2px;
+            animation: eqPlay 0.8s infinite alternate ease-in-out;
+        }
+        @keyframes eqPlay {
+            0% { height: 4px; }
+            100% { height: 16px; }
+        }
+    </style>
+</head>
+<body class="h-full overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const App = () => {
+            const [workspace, setWorkspace] = useState('cosmos');
+            const [isTransitioning, setIsTransitioning] = useState(false);
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [currentTime, setCurrentTime] = useState(4.2);
+            const [duration, setDuration] = useState(10.0);
+            const [zoom, setZoom] = useState(1.0);
+            const [showLayersModal, setShowLayersModal] = useState(false);
+            const [selectedLayerId, setSelectedLayerId] = useState(3); 
+            const [showAstralProps, setShowAstralProps] = useState(false);
+            const [activeTabPanel, setActiveTabPanel] = useState('properties'); // 'properties' or 'effects'
+
+            const [layoutState, setLayoutState] = useState({
+                binWidth: 260,
+                propsWidth: 320,
+                timelineHeight: 300
+            });
+            const isDraggingDivider = useRef(null);
+
+            const [layersList, setLayersList] = useState([
+                { id: 1, name: 'Camera Layer 1 (Active 3D)', type: 'camera', active: true, is3D: true },
+                { id: 2, name: 'Point Light 1', type: 'light', active: true, is3D: true },
+                { id: 3, name: 'Text Layer ("DEEP SPACE SUITE")', type: 'text', active: true, is3D: true },
+                { id: 4, name: 'Shape Layer (Nebula Ring)', type: 'shape', active: true, is3D: true },
+                { id: 5, name: 'Adjustment Layer (Grade)', type: 'adjustment', active: true, is3D: true },
+                { id: 6, name: 'Video Footage (1_DeepSpace_Main.mov)', type: 'video', active: true, is3D: true },
+                { id: 7, name: 'Audio Layer (ambient_space.wav)', type: 'audio', active: true, is3D: false },
+                { id: 8, name: 'Null Object 1', type: 'null', active: true, is3D: true }
+            ]);
+
+            const [effectsList, setEffectsList] = useState([
+                { id: 'fx1', name: 'Deep Space Glow', category: 'Stylize', active: true, intensity: 75 },
+                { id: 'fx2', name: 'Nebula Chromatic Aberration', category: 'Distort', active: false, split: 12 },
+                { id: 'fx3', name: 'Cinematic Film Grain', category: 'Noise & Grain', active: true, amount: 24 },
+                { id: 'fx4', name: 'Starfield Lens Blur', category: 'Blur & Sharpen', active: false, radius: 15 },
+                { id: 'fx5', name: 'Phoenix Color Grading LUT', category: 'Color Correction', active: true, contrast: 18 }
+            ]);
+
+            const [layerProperties, setLayerProperties] = useState({
+                camera: { 
+                    focalLength: 50, zoom: 1200, aperture: 2.8, blurLevel: 100, 
+                    focusDistance: 1250, pointOfInterestX: 960, pointOfInterestY: 540, pointOfInterestZ: 0,
+                    irisShape: 'Circular', enableDepthOfField: true
+                },
+                light: {
+                    lightType: 'Point', intensity: 100, color: '#ffffff', coneAngle: 45, falloff: 'Smooth'
+                },
+                text: { 
+                    textContent: 'DEEP SPACE SUITE', 
+                    fontFamily: 'Inter', 
+                    fontSize: 72, 
+                    tracking: 150, 
+                    leading: 84, 
+                    baselineShift: 0, 
+                    strokeWidth: 2, 
+                    extrudeDepth: 45, 
+                    fillColor: '#ffffff', 
+                    strokeColor: '#38bdf8', 
+                    opacity: 100,
+                    positionX: 0, 
+                    positionY: 0, 
+                    scale: 100,
+                    rotation: 0,
+                    skew: 0,
+                    blendMode: 'Normal',
+                    dropShadow: true,
+                    textAnimator: 'None', 
+                    animator3D: 'None'
+                },
+                shape: {
+                    shapeType: 'Star', width: 200, height: 200, size: 150, points: 5,
+                    innerRadius: 60, roundness: 0, fillColor: '#6366f1', strokeColor: '#38bdf8',
+                    strokeWidth: 4, opacity: 100, positionX: 0, positionY: 0, rotation: 0, scale: 100, dropShadow: true
+                },
+                adjustment: {
+                    exposure: 0.2, contrast: 15, saturation: 110, tintColor: '#38bdf8', blur: 0
+                },
+                video: {
+                    speed: 1.0, timeScale: 100, colorGrade: 'Cinematic', brightness: 0, contrast: 10
+                },
+                audio: { 
+                    gain: 85, eqLow: 3.5, eqMid: 0.0, eqHigh: -1.2, pan: 0 
+                },
+                nullObj: {
+                    positionX: 0, positionY: 0, positionZ: 0, scale: 100
+                }
+            });
+
+            const [nodes, setNodes] = useState({
+                media: { x: 60, y: 150 },
+                textNode: { x: 380, y: 100 },
+                shapeNode: { x: 380, y: 300 },
+                cameraNode: { x: 740, y: 150 },
+                audioNode: { x: 60, y: 300 }
+            });
+
+            const [connections, setConnections] = useState([
+                { fromNode: 'media', fromRow: 0, fromPort: 'out_stream', toNode: 'textNode', toRow: 0, toPort: 'text_string' }
+            ]);
+
+            const [isWiring, setIsWiring] = useState(false);
+            const [wiringStart, setWiringStart] = useState(null);
+            const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+            const nodeColors = {
+                media: '#38bdf8', 
+                audioNode: '#4ade80', 
+                textNode: '#a78bfa', 
+                shapeNode: '#facc15', 
+                cameraNode: '#2dd4bf' 
+            };
+
+            const draggingNode = useRef(null);
+            const dragOffset = useRef({ x: 0, y: 0 });
+            const canvasRef = useRef(null);
+
+            const getPortCoords = (nodeId, rowIndex, isOutput) => {
+                const node = nodes[nodeId];
+                if (!node) return { x: 0, y: 0 };
+                const widths = { media: 220, textNode: 240, shapeNode: 240, cameraNode: 230, audioNode: 220 };
+                const width = widths[nodeId] || 230;
+                const headerH = 40; 
+                const rowH = 36;
+                const x = isOutput ? node.x + width : node.x;
+                const y = node.y + headerH + (rowIndex * rowH) + (rowH / 2);
+                return { x, y };
+            };
+
+            const drawElasticWire = (pOut, pIn) => {
+                const dx = Math.abs(pIn.x - pOut.x);
+                const tensionX = Math.max(dx * 0.5, 50);
+                const droop = dx * 0.15;
+                return `M ${pOut.x} ${pOut.y} C ${pOut.x + tensionX} ${pOut.y + droop}, ${pIn.x - tensionX} ${pIn.y + droop}, ${pIn.x} ${pIn.y}`;
+            };
+
+            const isPortConnected = (nodeId, portId, isOutput) => {
+                return connections.some(c => 
+                    (isOutput && c.fromNode === nodeId && c.fromPort === portId) || 
+                    (!isOutput && c.toNode === nodeId && c.toPort === portId)
+                );
+            };
+
+            const isNodeConnected = (nodeId) => {
+                return connections.some(c => c.fromNode === nodeId || c.toNode === nodeId);
+            };
+
+            const getPortStyle = (nodeId, isActive) => {
+                const color = nodeColors[nodeId];
+                return isActive 
+                    ? { borderColor: color, backgroundColor: color, boxShadow: `0 0 10px ${color}` }
+                    : { borderColor: color, backgroundColor: '#0d0f12' };
+            };
+
+            const startWiringFrom = (e, nodeId, rowIndex, isOutput, portId) => {
+                e.stopPropagation();
+                setIsWiring(true);
+                setWiringStart({ node: nodeId, row: rowIndex, isOutput, portId });
+                setMousePos({ x: e.clientX, y: e.clientY });
+            };
+
+            const finishWiringTo = (nodeId, rowIndex, isOutput, portId) => {
+                if (isWiring && wiringStart && wiringStart.node !== nodeId) {
+                    if (wiringStart.isOutput !== isOutput) {
+                        const newConn = wiringStart.isOutput 
+                            ? { fromNode: wiringStart.node, fromRow: wiringStart.row, fromPort: wiringStart.portId, toNode: nodeId, toRow: rowIndex, toPort: portId }
+                            : { fromNode: nodeId, fromRow: rowIndex, fromPort: portId, toNode: wiringStart.node, toRow: wiringStart.row, toPort: wiringStart.portId };
+                        
+                        if (!connections.some(c => c.fromNode === newConn.fromNode && c.fromPort === newConn.fromPort && c.toNode === newConn.toNode && c.toPort === newConn.toPort)) {
+                            setConnections([...connections, newConn]);
+                        }
+                    }
+                }
+                setIsWiring(false);
+                setWiringStart(null);
+            };
+
+            useEffect(() => {
+                const onMouseMove = (e) => {
+                    setMousePos({ x: e.clientX, y: e.clientY });
+                    
+                    if (isDraggingDivider.current) {
+                        const dir = isDraggingDivider.current;
+                        if (dir === 'bin') {
+                            setLayoutState(prev => ({ ...prev, binWidth: Math.max(180, Math.min(500, e.clientX)) }));
+                        } else if (dir === 'props') {
+                            setLayoutState(prev => ({ ...prev, propsWidth: Math.max(220, Math.min(500, window.innerWidth - e.clientX)) }));
+                        } else if (dir === 'timeline') {
+                            setLayoutState(prev => ({ ...prev, timelineHeight: Math.max(150, Math.min(600, window.innerHeight - e.clientY)) }));
+                        }
+                    }
+                };
+
+                const onMouseUp = () => {
+                    if (isDraggingDivider.current) {
+                        isDraggingDivider.current = null;
+                        document.body.style.cursor = 'default';
+                    }
+                    if (isWiring) {
+                        setIsWiring(false);
+                        setWiringStart(null);
+                    }
+                    draggingNode.current = null;
+                };
+
+                window.addEventListener('mousemove', onMouseMove);
+                window.addEventListener('mouseup', onMouseUp);
+                return () => {
+                    window.removeEventListener('mousemove', onMouseMove);
+                    window.removeEventListener('mouseup', onMouseUp);
+                };
+            }, [isWiring]);
+
+            const handleNodeMouseDown = (e, id) => {
+                if (e.target.classList.contains('property-port') || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'BUTTON') return;
+                draggingNode.current = id;
+                const nodeRect = e.currentTarget.getBoundingClientRect();
+                dragOffset.current = { x: e.clientX - nodeRect.left, y: e.clientY - nodeRect.top };
+            };
+
+            const handleNodeMouseMove = (e) => {
+                if (!draggingNode.current) return;
+                const id = draggingNode.current;
+                setNodes(prev => ({
+                    ...prev,
+                    [id]: { x: e.clientX - dragOffset.current.x, y: e.clientY - dragOffset.current.y }
+                }));
+            };
+
+            useEffect(() => {
+                if (workspace !== 'cosmos') return;
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+
+                const scene = new THREE.Scene();
+                const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 3000);
+                const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                const getSharpStarTexture = () => {
+                    const c = document.createElement('canvas');
+                    c.width = 32; c.height = 32;
+                    const ctx = c.getContext('2d');
+                    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+                    grad.addColorStop(0, 'rgba(255,255,255,1)');
+                    grad.addColorStop(0.3, 'rgba(210,230,255,0.9)');
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, 0, 32, 32);
+                    return new THREE.CanvasTexture(c);
+                };
+
+                const starCount = 15000;
+                const starGeo = new THREE.BufferGeometry();
+                const starPos = new Float32Array(starCount * 3);
+                const starColors = new Float32Array(starCount * 3);
+
+                for (let i = 0; i < starCount * 3; i += 3) {
+                    starPos[i] = (Math.random() - 0.5) * 2200;
+                    starPos[i+1] = (Math.random() - 0.5) * 2200;
+                    starPos[i+2] = (Math.random() - 0.5) * 2200;
+                    const r = Math.random();
+                    if (r > 0.85) { starColors[i] = 1.0; starColors[i+1] = 0.85; starColors[i+2] = 0.6; }
+                    else if (r > 0.65) { starColors[i] = 0.6; starColors[i+1] = 0.8; starColors[i+2] = 1.0; }
+                    else { starColors[i] = 0.95; starColors[i+1] = 0.95; starColors[i+2] = 1.0; }
+                }
+
+                starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+                starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+
+                const starMat = new THREE.PointsMaterial({
+                    size: 1.6, vertexColors: true, map: getSharpStarTexture(),
+                    transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false
+                });
+
+                const starSystem = new THREE.Points(starGeo, starMat);
+                scene.add(starSystem);
+                camera.position.z = 500;
+
+                let mouseX = 0, mouseY = 0;
+                const onMouseMove = (e) => {
+                    mouseX = (e.clientX - window.innerWidth / 2) * 0.03;
+                    mouseY = (e.clientY - window.innerHeight / 2) * 0.03;
+                };
+                window.addEventListener('mousemove', onMouseMove);
+
+                const onResize = () => {
+                    if (!canvasRef.current) return;
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                };
+                window.addEventListener('resize', onResize);
+
+                let animId;
+                const animate = () => {
+                    animId = requestAnimationFrame(animate);
+                    camera.position.x += (mouseX - camera.position.x) * (layerProperties.camera.focalLength / 1000);
+                    camera.position.y += (-mouseY - camera.position.y) * (layerProperties.camera.focalLength / 1000);
+                    camera.fov = 75 * (50 / layerProperties.camera.focalLength);
+                    camera.updateProjectionMatrix();
+                    camera.lookAt(scene.position);
+                    starSystem.rotation.y += 0.00015;
+                    starSystem.rotation.x += 0.00008;
+                    renderer.render(scene, camera);
+                };
+                animate();
+
+                return () => {
+                    cancelAnimationFrame(animId);
+                    window.removeEventListener('mousemove', onMouseMove);
+                    window.removeEventListener('resize', onResize);
+                    renderer.dispose();
+                };
+            }, [workspace, layerProperties.camera.focalLength]);
+
+            useEffect(() => {
+                let timer;
+                if (isPlaying) {
+                    timer = setInterval(() => {
+                        setCurrentTime(prev => prev >= duration ? 0 : prev + 0.033);
+                    }, 33);
+                }
+                return () => clearInterval(timer);
+            }, [isPlaying, duration]);
+
+            const handleWorkspaceChange = (newTarget) => {
+                if (newTarget === workspace || isTransitioning) return;
+                setIsTransitioning(true);
+                setTimeout(() => {
+                    setWorkspace(newTarget);
+                    setTimeout(() => setIsTransitioning(false), 50);
+                }, 300);
+            };
+
+            const formatTimecode = (sec) => {
+                const totalFrames = Math.floor(sec * 30);
+                const mins = Math.floor((totalFrames % 108000) / 1800);
+                const secs = Math.floor((totalFrames % 1800) / 30);
+                const frames = totalFrames % 30;
+                return `${mins}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+            };
+
+            const selectedLayer = layersList.find(l => l.id === selectedLayerId) || layersList[0];
+
+            const updateProp = (layerType, key, value) => {
+                setLayerProperties(prev => ({
+                    ...prev,
+                    [layerType]: { ...prev[layerType], [key]: value }
+                }));
+            };
+
+            const PropSlider = ({ label, min, max, step = 1, val, layerType, propKey, unit = "" }) => (
+                <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+                    <span className="w-24 truncate">{label}</span>
+                    <div className="flex items-center gap-2 flex-1 justify-end">
+                        <input type="range" min={min} max={max} step={step} value={val} onChange={(e) => updateProp(layerType, propKey, Number(e.target.value))} className="w-full max-w-[120px]" />
+                        <span className="font-mono text-indigo-300 w-10 text-right text-[9px]">{val}{unit}</span>
+                    </div>
+                </div>
+            );
+
+            const PropColor = ({ label, val, layerType, propKey }) => (
+                <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+                    <span className="w-24 truncate">{label}</span>
+                    <input type="color" value={val} onChange={(e) => updateProp(layerType, propKey, e.target.value)} className="w-6 h-6 rounded bg-transparent border border-phoenix-border cursor-pointer outline-none p-0" />
+                </div>
+            );
+
+            const PropSelect = ({ label, val, layerType, propKey, options }) => (
+                <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+                    <span className="w-24 truncate">{label}</span>
+                    <select value={val} onChange={(e) => updateProp(layerType, propKey, e.target.value)} className="bg-black/60 border border-indigo-500/30 text-white text-[9px] rounded px-1.5 py-1 outline-none w-28">
+                        {options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                </div>
+            );
+
+            const PropSection = ({ title, children }) => (
+                <div className="mb-4">
+                    <div className="text-indigo-300 text-[9px] mb-2 font-bold border-b border-indigo-500/20 pb-1 uppercase tracking-wider">{title}</div>
+                    <div className="space-y-3 pl-1">
+                        {children}
+                    </div>
+                </div>
+            );
+
+            const renderPropertiesUI = () => {
+                const type = selectedLayer.type;
+                const stateKey = type === 'null' ? 'nullObj' : type;
+                const props = layerProperties[stateKey];
+
+                if (!props) return <div className="text-center py-6 text-phoenix-muted text-xs">No properties mapped for this layer.</div>;
+
+                return (
+                    <div className="space-y-2 mt-3 pb-8">
+                        {type === 'text' && (
+                            <>
+                                <PropSection title="Source & Style">
+                                    <input type="text" value={props.textContent} onChange={(e) => updateProp(stateKey, 'textContent', e.target.value)} className="w-full bg-black/40 border border-indigo-500/30 rounded px-2.5 py-1.5 text-white text-[11px] outline-none focus:border-indigo-400 mb-2" />
+                                    <PropSelect label="Font Family" val={props.fontFamily} layerType={stateKey} propKey="fontFamily" options={['Inter', 'Roboto', 'JetBrains Mono', 'Cinzel']} />
+                                    <PropSelect label="Blend Mode" val={props.blendMode} layerType={stateKey} propKey="blendMode" options={['Normal', 'Multiply', 'Screen', 'Overlay', 'Add']} />
+                                </PropSection>
+                                <PropSection title="Typography">
+                                    <PropSlider label="Font Size" min={10} max={300} val={props.fontSize} layerType={stateKey} propKey="fontSize" unit="px" />
+                                    <PropSlider label="Tracking" min={-100} max={500} val={props.tracking} layerType={stateKey} propKey="tracking" />
+                                    <PropSlider label="Leading" min={0} max={200} val={props.leading} layerType={stateKey} propKey="leading" />
+                                    <PropSlider label="Baseline Shift" min={-100} max={100} val={props.baselineShift} layerType={stateKey} propKey="baselineShift" />
+                                </PropSection>
+                                <PropSection title="Appearance">
+                                    <PropColor label="Fill Color" val={props.fillColor} layerType={stateKey} propKey="fillColor" />
+                                    <PropColor label="Stroke Color" val={props.strokeColor} layerType={stateKey} propKey="strokeColor" />
+                                    <PropSlider label="Stroke Width" min={0} max={20} val={props.strokeWidth} layerType={stateKey} propKey="strokeWidth" unit="px" />
+                                    <PropSlider label="Opacity" min={0} max={100} val={props.opacity} layerType={stateKey} propKey="opacity" unit="%" />
+                                </PropSection>
+                                <PropSection title="Transform & 3D">
+                                    <PropSlider label="Position X" min={-1000} max={1000} val={props.positionX} layerType={stateKey} propKey="positionX" />
+                                    <PropSlider label="Position Y" min={-1000} max={1000} val={props.positionY} layerType={stateKey} propKey="positionY" />
+                                    <PropSlider label="Scale" min={0} max={300} val={props.scale} layerType={stateKey} propKey="scale" unit="%" />
+                                    <PropSlider label="Rotation" min={-360} max={360} val={props.rotation} layerType={stateKey} propKey="rotation" unit="°" />
+                                    <PropSlider label="Skew" min={-90} max={90} val={props.skew} layerType={stateKey} propKey="skew" unit="°" />
+                                    <PropSlider label="Extrude Depth" min={0} max={200} val={props.extrudeDepth} layerType={stateKey} propKey="extrudeDepth" />
+                                    <PropSelect label="3D Animator" val={props.animator3D} layerType={stateKey} propKey="animator3D" options={['None', 'Z-Space Fly-In', '3D Kinetic Wave', 'Flip & Spin 3D', 'Matrix Depth Drop']} />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'camera' && (
+                            <>
+                                <PropSection title="Lens">
+                                    <PropSlider label="Focal Length" min={15} max={200} val={props.focalLength} layerType={stateKey} propKey="focalLength" unit="mm" />
+                                    <PropSlider label="Zoom" min={100} max={5000} val={props.zoom} layerType={stateKey} propKey="zoom" />
+                                    <PropSlider label="Angle of View" min={1} max={179} val={Math.round(2 * Math.atan(36 / (2 * props.focalLength)) * (180 / Math.PI))} layerType={stateKey} propKey="zoom" unit="°" />
+                                </PropSection>
+                                <PropSection title="Depth of Field">
+                                    <PropSelect label="Iris Shape" val={props.irisShape} layerType={stateKey} propKey="irisShape" options={['Circular', 'Fast Rectangle', 'Triangle', 'Hexagon']} />
+                                    <PropSlider label="Aperture" min={1.0} max={22.0} step={0.1} val={props.aperture} layerType={stateKey} propKey="aperture" unit="f" />
+                                    <PropSlider label="Blur Level" min={0} max={200} val={props.blurLevel} layerType={stateKey} propKey="blurLevel" unit="%" />
+                                    <PropSlider label="Focus Distance" min={0} max={10000} val={props.focusDistance} layerType={stateKey} propKey="focusDistance" />
+                                </PropSection>
+                                <PropSection title="Transform">
+                                    <PropSlider label="Point of Interest X" min={-2000} max={2000} val={props.pointOfInterestX} layerType={stateKey} propKey="pointOfInterestX" />
+                                    <PropSlider label="Point of Interest Y" min={-2000} max={2000} val={props.pointOfInterestY} layerType={stateKey} propKey="pointOfInterestY" />
+                                    <PropSlider label="Point of Interest Z" min={-5000} max={5000} val={props.pointOfInterestZ} layerType={stateKey} propKey="pointOfInterestZ" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'shape' && (
+                            <>
+                                <PropSection title="Geometry">
+                                    <PropSelect label="Shape Type" val={props.shapeType} layerType={stateKey} propKey="shapeType" options={['Rectangle', 'Ellipse', 'Star', 'Polygon']} />
+                                    <PropSlider label="Width" min={0} max={1000} val={props.width} layerType={stateKey} propKey="width" unit="px" />
+                                    <PropSlider label="Height" min={0} max={1000} val={props.height} layerType={stateKey} propKey="height" unit="px" />
+                                    <PropSlider label="Size / Radius" min={0} max={500} val={props.size} layerType={stateKey} propKey="size" />
+                                    <PropSlider label="Points" min={3} max={20} val={props.points} layerType={stateKey} propKey="points" />
+                                    <PropSlider label="Inner Radius" min={0} max={250} val={props.innerRadius} layerType={stateKey} propKey="innerRadius" />
+                                    <PropSlider label="Roundness" min={0} max={100} val={props.roundness} layerType={stateKey} propKey="roundness" unit="%" />
+                                </PropSection>
+                                <PropSection title="Appearance">
+                                    <PropColor label="Fill Color" val={props.fillColor} layerType={stateKey} propKey="fillColor" />
+                                    <PropColor label="Stroke Color" val={props.strokeColor} layerType={stateKey} propKey="strokeColor" />
+                                    <PropSlider label="Stroke Width" min={0} max={50} val={props.strokeWidth} layerType={stateKey} propKey="strokeWidth" unit="px" />
+                                </PropSection>
+                                <PropSection title="Transform">
+                                    <PropSlider label="Position X" min={-1000} max={1000} val={props.positionX} layerType={stateKey} propKey="positionX" />
+                                    <PropSlider label="Position Y" min={-1000} max={1000} val={props.positionY} layerType={stateKey} propKey="positionY" />
+                                    <PropSlider label="Scale" min={0} max={300} val={props.scale} layerType={stateKey} propKey="scale" unit="%" />
+                                    <PropSlider label="Rotation" min={-360} max={360} val={props.rotation} layerType={stateKey} propKey="rotation" unit="°" />
+                                    <PropSlider label="Opacity" min={0} max={100} val={props.opacity} layerType={stateKey} propKey="opacity" unit="%" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'light' && (
+                            <>
+                                <PropSection title="Light Settings">
+                                    <PropSelect label="Light Type" val={props.lightType} layerType={stateKey} propKey="lightType" options={['Point', 'Spot', 'Ambient', 'Parallel']} />
+                                    <PropColor label="Color" val={props.color} layerType={stateKey} propKey="color" />
+                                    <PropSlider label="Intensity" min={0} max={500} val={props.intensity} layerType={stateKey} propKey="intensity" unit="%" />
+                                    <PropSlider label="Cone Angle" min={0} max={180} val={props.coneAngle} layerType={stateKey} propKey="coneAngle" unit="°" />
+                                    <PropSelect label="Falloff" val={props.falloff} layerType={stateKey} propKey="falloff" options={['None', 'Smooth', 'Inverse Square']} />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'adjustment' && (
+                            <>
+                                <PropSection title="Color Grading (Lumetri)">
+                                    <PropSlider label="Exposure" min={-5} max={5} step={0.1} val={props.exposure} layerType={stateKey} propKey="exposure" />
+                                    <PropSlider label="Contrast" min={-100} max={100} val={props.contrast} layerType={stateKey} propKey="contrast" />
+                                    <PropSlider label="Saturation" min={0} max={200} val={props.saturation} layerType={stateKey} propKey="saturation" unit="%" />
+                                    <PropColor label="Tint Color" val={props.tintColor} layerType={stateKey} propKey="tintColor" />
+                                </PropSection>
+                                <PropSection title="Filters">
+                                    <PropSlider label="Gaussian Blur" min={0} max={100} val={props.blur} layerType={stateKey} propKey="blur" unit="px" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'video' && (
+                            <>
+                                <PropSection title="Playback">
+                                    <PropSlider label="Speed" min={0} max={5} step={0.1} val={props.speed} layerType={stateKey} propKey="speed" unit="x" />
+                                    <PropSlider label="Time Stretch" min={10} max={500} val={props.timeScale} layerType={stateKey} propKey="timeScale" unit="%" />
+                                </PropSection>
+                                <PropSection title="Basic Correction">
+                                    <PropSelect label="LUT / Grade" val={props.colorGrade} layerType={stateKey} propKey="colorGrade" options={['None', 'Cinematic', 'Blockbuster', 'Vintage', 'Teal & Orange']} />
+                                    <PropSlider label="Brightness" min={-100} max={100} val={props.brightness} layerType={stateKey} propKey="brightness" />
+                                    <PropSlider label="Contrast" min={-100} max={100} val={props.contrast} layerType={stateKey} propKey="contrast" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'audio' && (
+                            <>
+                                <PropSection title="Audio Levels">
+                                    <PropSlider label="Gain" min={-48} max={15} step={0.5} val={props.gain} layerType={stateKey} propKey="gain" unit="dB" />
+                                    <PropSlider label="Pan" min={-100} max={100} val={props.pan} layerType={stateKey} propKey="pan" />
+                                </PropSection>
+                                <PropSection title="Parametric EQ">
+                                    <PropSlider label="Low (Bass)" min={-24} max={24} step={0.1} val={props.eqLow} layerType={stateKey} propKey="eqLow" unit="dB" />
+                                    <PropSlider label="Mid" min={-24} max={24} step={0.1} val={props.eqMid} layerType={stateKey} propKey="eqMid" unit="dB" />
+                                    <PropSlider label="High (Treble)" min={-24} max={24} step={0.1} val={props.eqHigh} layerType={stateKey} propKey="eqHigh" unit="dB" />
+                                </PropSection>
+                            </>
+                        )}
+
+                        {type === 'null' && (
+                            <>
+                                <PropSection title="Transform (Control)">
+                                    <PropSlider label="Position X" min={-2000} max={2000} val={props.positionX} layerType={stateKey} propKey="positionX" />
+                                    <PropSlider label="Position Y" min={-2000} max={2000} val={props.positionY} layerType={stateKey} propKey="positionY" />
+                                    <PropSlider label="Position Z" min={-5000} max={5000} val={props.positionZ} layerType={stateKey} propKey="positionZ" />
+                                    <PropSlider label="Scale" min={0} max={500} val={props.scale} layerType={stateKey} propKey="scale" unit="%" />
+                                </PropSection>
+                            </>
+                        )}
+                    </div>
+                );
+            };
+
+            return (
+                <div 
+                    className={`relative w-full h-screen overflow-hidden flex flex-col bg-phoenix-bg text-phoenix-text transition-opacity duration-300 ${isTransitioning ? 'opacity-0 scale-[0.99]' : 'opacity-100 scale-100'}`}
+                    onMouseMove={handleNodeMouseMove}
+                >
+                    <header className="h-14 phoenix-panel rounded-none border-x-0 border-t-0 flex items-center justify-between px-6 z-50">
+                        <div className="flex items-center gap-6">
+                            <div className="flex items-center gap-2.5 text-phoenix-highlight font-bold text-sm tracking-wide">
+                                <i className="fa-solid fa-meteor text-indigo-400"></i>
+                                <span>CREATIVE STUDIO <span className="text-xs text-phoenix-muted font-normal">PHOENIX v4.5</span></span>
+                            </div>
+                        </div>
+
+                        <div className="flex bg-phoenix-bg rounded-lg p-1 border border-phoenix-border">
+                            <button onClick={() => handleWorkspaceChange('cosmos')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${workspace === 'cosmos' ? 'bg-phoenix-accent text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-phoenix-muted hover:text-white'}`}>
+                                <i className="fa-solid fa-galaxy"></i> Cosmos
+                            </button>
+                            <button onClick={() => handleWorkspaceChange('crimson')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${workspace === 'crimson' ? 'bg-phoenix-accent text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-phoenix-muted hover:text-white'}`}>
+                                <i className="fa-solid fa-film"></i> Crimson
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-4 text-xs">
+                            <span className="bg-phoenix-panel px-3 py-1.5 rounded-md border border-phoenix-border text-phoenix-muted font-mono">
+                                <i className="fa-solid fa-bolt text-yellow-400 mr-1.5"></i> Layer: <strong className="text-white">{selectedLayer.name}</strong>
+                            </span>
+                            <button className="bg-phoenix-highlight text-black font-semibold px-4 py-1.5 rounded-md hover:bg-sky-400 transition-colors shadow-lg">
+                                <i className="fa-solid fa-play mr-1.5"></i> Render Suite
+                            </button>
+                        </div>
+                    </header>
+
+                    <div className="flex-1 flex flex-col relative overflow-hidden">
+                        {workspace === 'cosmos' ? (
+                            <div className="absolute inset-0 overflow-hidden">
+                                <canvas ref={canvasRef} id="cosmos-canvas" />
+
+                                <div className="absolute top-4 left-6 z-50">
+                                    <button onClick={() => setShowLayersModal(!showLayersModal)} className="floating-layers-bubble bg-phoenix-panel border border-purple-500/40 text-purple-300 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                                        <i className="fa-solid fa-layer-group text-sm"></i>
+                                        <span>Layers Hub ({layersList.length})</span>
+                                        <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></div>
+                                    </button>
+
+                                    {showLayersModal && (
+                                        <div className="absolute top-12 left-0 w-80 phoenix-panel p-4 z-50 shadow-2xl border border-phoenix-border rounded-xl">
+                                            <div className="flex justify-between items-center pb-3 border-b border-phoenix-border mb-3 text-xs font-bold text-white">
+                                                <span className="flex items-center gap-2"><i className="fa-solid fa-layer-group text-purple-400"></i> All Composition Layers</span>
+                                                <button onClick={() => setShowLayersModal(false)} className="text-phoenix-muted hover:text-white"><i className="fa-solid fa-times"></i></button>
+                                            </div>
+                                            <div className="space-y-1.5 max-h-64 overflow-y-auto text-[11px]">
+                                                {layersList.map(layer => (
+                                                    <div key={layer.id} onClick={() => { setSelectedLayerId(layer.id); setShowLayersModal(false); }} className={`flex items-center justify-between px-3 py-2 rounded border cursor-pointer ${selectedLayerId === layer.id ? 'bg-indigo-600/20 border-indigo-500 text-white' : 'bg-phoenix-bg border-phoenix-border text-gray-300 hover:bg-phoenix-hover'}`}>
+                                                        <span>{layer.id}. {layer.name}</span>
+                                                        <span className="text-[9px] font-mono text-phoenix-muted uppercase bg-black/40 px-2 py-0.5 rounded">{layer.type}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Astral Starry Space Properties Handle & Drawer */}
+                                <div className="absolute right-0 top-1/2 -translate-y-1/2 z-50 flex items-center">
+                                    <button 
+                                        onClick={() => setShowAstralProps(!showAstralProps)}
+                                        className="bg-phoenix-panel border-l border-y border-indigo-500/50 text-indigo-300 px-2.5 py-6 rounded-l-xl hover:bg-phoenix-hover transition-all shadow-2xl flex flex-col items-center gap-3 text-xs font-semibold cursor-pointer backdrop-blur"
+                                        title="Toggle Astral Starry Inspector"
+                                    >
+                                        <i className={`fa-solid ${showAstralProps ? 'fa-chevron-right' : 'fa-chevron-left'} text-indigo-400 animate-pulse`}></i>
+                                        <span style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}>Astral Inspector</span>
+                                    </button>
+                                </div>
+
+                                <div className={`absolute top-0 right-0 w-80 h-full astral-starry-drawer z-50 p-5 flex flex-col overflow-y-auto ${showAstralProps ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 pointer-events-none'}`}>
+                                    <div className="flex justify-between items-center pb-3 border-b border-indigo-500/30 mb-4 text-xs font-bold text-white">
+                                        <div className="flex gap-4">
+                                            <button onClick={() => setActiveTabPanel('properties')} className={`pb-1 transition-colors ${activeTabPanel === 'properties' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Properties</button>
+                                            <button onClick={() => setActiveTabPanel('effects')} className={`pb-1 transition-colors ${activeTabPanel === 'effects' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Effects Panel</button>
+                                        </div>
+                                        <button onClick={() => setShowAstralProps(false)} className="text-phoenix-muted hover:text-white"><i className="fa-solid fa-times"></i></button>
+                                    </div>
+
+                                    {activeTabPanel === 'properties' ? (
+                                        <div className="space-y-2">
+                                            <div>
+                                                <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-2 font-mono">Active Target</div>
+                                                <div className="bg-indigo-950/40 border border-indigo-500/30 rounded px-3 py-2 text-[11px] font-mono text-indigo-200 shadow-inner truncate">
+                                                    {selectedLayer.name}
+                                                </div>
+                                            </div>
+                                            {renderPropertiesUI()}
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-3 text-xs">
+                                            <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-2 font-mono">Applied Effects & Filters</div>
+                                            {effectsList.map(fx => (
+                                                <div key={fx.id} className="bg-indigo-950/25 border border-indigo-500/25 rounded-lg p-2.5 space-y-2 shadow-sm">
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="font-bold text-white flex items-center gap-2"><i className="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> {fx.name}</span>
+                                                        <input type="checkbox" checked={fx.active} onChange={() => setEffectsList(effectsList.map(item => item.id === fx.id ? {...item, active: !item.active} : item))} className="cursor-pointer accent-indigo-500" />
+                                                    </div>
+                                                    <div className="text-[10px] text-phoenix-muted flex justify-between items-center">
+                                                        <span>Category: {fx.category}</span>
+                                                        <span className="text-indigo-300 font-mono">{fx.intensity || fx.split || fx.amount || fx.radius || fx.contrast}</span>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
+                                                <i className="fa-solid fa-plus mr-1.5"></i> Add New Effect
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="absolute inset-0 z-10 p-8 pt-16 pointer-events-none">
+                                    <svg className="wire-svg">
+                                        <defs>
+                                            {connections.map((conn, idx) => {
+                                                const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+                                                const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+                                                return (
+                                                    <linearGradient key={`grad-${idx}`} id={`wire-grad-${idx}`} x1={pOut.x} y1={pOut.y} x2={pIn.x} y2={pIn.y} gradientUnits="userSpaceOnUse">
+                                                        <stop offset="0%" stopColor={nodeColors[conn.fromNode]} />
+                                                        <stop offset="100%" stopColor={nodeColors[conn.toNode]} />
+                                                    </linearGradient>
+                                                );
+                                            })}
+                                            {isWiring && wiringStart && (
+                                                <linearGradient id="wire-grad-active" x1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).x} y1={getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput).y} x2={mousePos.x} y2={mousePos.y} gradientUnits="userSpaceOnUse">
+                                                    <stop offset="0%" stopColor={wiringStart.isOutput ? nodeColors[wiringStart.node] : "#ffffff"} />
+                                                    <stop offset="100%" stopColor={wiringStart.isOutput ? "#ffffff" : nodeColors[wiringStart.node]} />
+                                                </linearGradient>
+                                            )}
+                                        </defs>
+                                        {connections.map((conn, idx) => {
+                                            const pOut = getPortCoords(conn.fromNode, conn.fromRow, true);
+                                            const pIn = getPortCoords(conn.toNode, conn.toRow, false);
+                                            return (
+                                                <path key={idx} d={drawElasticWire(pOut, pIn)} className="wire-line" stroke={`url(#wire-grad-${idx})`} />
+                                            );
+                                        })}
+                                        {isWiring && wiringStart && (() => {
+                                            const pStart = getPortCoords(wiringStart.node, wiringStart.row, wiringStart.isOutput);
+                                            const pOut = wiringStart.isOutput ? pStart : mousePos;
+                                            const pIn = wiringStart.isOutput ? mousePos : pStart;
+                                            return (
+                                                <path d={drawElasticWire(pOut, pIn)} stroke="url(#wire-grad-active)" strokeWidth="3" strokeDasharray="6 4" fill="none" />
+                                            );
+                                        })()}
+                                    </svg>
+
+                                    {/* Media Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-media pointer-events-auto ${isNodeConnected('media') ? 'node-connected' : ''}`} style={{ left: `${nodes.media.x}px`, top: `${nodes.media.y}px`, width: '220px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'media')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-film text-sky-400"></i> Video Source</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors">Out Stream</span>
+                                            <span className="font-mono text-sky-300/70">1_DeepSpace</span>
+                                            <div className="property-port output" style={getPortStyle('media', isPortConnected('media', 'out_stream', true))} onMouseDown={(e) => startWiringFrom(e, 'media', 0, true, 'out_stream')} onMouseUp={() => finishWiringTo('media', 0, true, 'out_stream')} />
+                                        </div>
+                                        <div className="p-2 bg-black/20 rounded-b-xl flex justify-center">
+                                            <div style={{ resize: 'both', overflow: 'hidden', minWidth: '150px', minHeight: '85px', width: '100%', height: '110px', maxWidth: '350px', maxHeight: '300px' }} className="border border-sky-500/30 rounded-lg relative flex items-center justify-center bg-[#090b0e] shadow-inner group" onMouseDown={(e) => e.stopPropagation()}>
+                                                <i className="fa-solid fa-play text-sky-400/40 text-3xl group-hover:text-sky-400 transition-colors drop-shadow-lg cursor-pointer"></i>
+                                                <div className="absolute bottom-1.5 right-1.5 bg-black/80 px-1 py-0.5 rounded text-[8px] text-sky-200 font-mono pointer-events-none">1920x1080</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Audio Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-audio pointer-events-auto ${isNodeConnected('audioNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.audioNode.x}px`, top: `${nodes.audioNode.y}px`, width: '220px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'audioNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-volume-high text-green-400"></i> SFX Audio</span>
+                                            <div className="mini-waveform"><span></span><span></span><span></span><span></span></div>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('audioNode', isPortConnected('audioNode', 'audio_gain', false))} onMouseDown={(e) => startWiringFrom(e, 'audioNode', 0, false, 'audio_gain')} onMouseUp={() => finishWiringTo('audioNode', 0, false, 'audio_gain')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Gain</span>
+                                            <input type="range" min="0" max="100" value={layerProperties.audio.gain} onChange={(e) => setLayerProperties({...layerProperties, audio: {...layerProperties.audio, gain: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.gain}</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('audioNode', isPortConnected('audioNode', 'audio_eq', false))} onMouseDown={(e) => startWiringFrom(e, 'audioNode', 1, false, 'audio_eq')} onMouseUp={() => finishWiringTo('audioNode', 1, false, 'audio_eq')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">EQ Low</span>
+                                            <input type="range" min="0" max="10" step="0.1" value={layerProperties.audio.eqLow} onChange={(e) => setLayerProperties({...layerProperties, audio: {...layerProperties.audio, eqLow: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-green-300 font-mono w-6 text-right">{layerProperties.audio.eqLow}</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Text Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-text pointer-events-auto ${isNodeConnected('textNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.textNode.x}px`, top: `${nodes.textNode.y}px`, width: '240px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'textNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-font text-purple-400"></i> Typography Layer</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_string', false))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 0, false, 'text_string')} onMouseUp={() => finishWiringTo('textNode', 0, false, 'text_string')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">String</span>
+                                            <input type="text" value={layerProperties.text.textContent} onChange={(e) => setLayerProperties({...layerProperties, text: {...layerProperties.text, textContent: e.target.value}})} className="w-28 bg-black/40 border border-phoenix-border rounded px-1.5 py-1 text-white pointer-events-auto outline-none focus:border-purple-500 shadow-inner" />
+                                            <div className="property-port output" style={getPortStyle('textNode', isPortConnected('textNode', 'text_string', true))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 0, true, 'text_string')} onMouseUp={() => finishWiringTo('textNode', 0, true, 'text_string')} />
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_size', false))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 1, false, 'text_size')} onMouseUp={() => finishWiringTo('textNode', 1, false, 'text_size')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Size</span>
+                                            <input type="range" min="12" max="180" value={layerProperties.text.fontSize} onChange={(e) => setLayerProperties({...layerProperties, text: {...layerProperties.text, fontSize: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.fontSize}</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('textNode', isPortConnected('textNode', 'text_tracking', false))} onMouseDown={(e) => startWiringFrom(e, 'textNode', 2, false, 'text_tracking')} onMouseUp={() => finishWiringTo('textNode', 2, false, 'text_tracking')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Tracking</span>
+                                            <input type="range" min="0" max="500" value={layerProperties.text.tracking} onChange={(e) => setLayerProperties({...layerProperties, text: {...layerProperties.text, tracking: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-purple-300 font-mono w-8 text-right">{layerProperties.text.tracking}</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Shape Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-shape pointer-events-auto ${isNodeConnected('shapeNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.shapeNode.x}px`, top: `${nodes.shapeNode.y}px`, width: '240px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'shapeNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-shapes text-yellow-400"></i> Shape Generator</span>
+                                            <i className="fa-solid fa-draw-polygon text-yellow-500/50"></i>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group bg-yellow-500/5">
+                                            <div className="property-port input" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_type', false))} onMouseDown={(e) => startWiringFrom(e, 'shapeNode', 0, false, 'shape_type')} onMouseUp={() => finishWiringTo('shapeNode', 0, false, 'shape_type')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Type</span>
+                                            <div className="flex gap-1 items-center pointer-events-auto">
+                                                {['Rectangle', 'Ellipse', 'Star'].map(type => (
+                                                    <button key={type} onClick={() => setLayerProperties({...layerProperties, shape: {...layerProperties.shape, shapeType: type}})} 
+                                                        className={`px-2 py-0.5 rounded text-[9px] border transition-colors ${layerProperties.shape.shapeType === type ? 'bg-yellow-500/20 border-yellow-500 text-yellow-300' : 'bg-black/40 border-phoenix-border text-phoenix-muted hover:text-white'}`}>
+                                                        {type.substring(0, 4)}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <div className="property-port output" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_type', true))} onMouseDown={(e) => startWiringFrom(e, 'shapeNode', 0, true, 'shape_type')} onMouseUp={() => finishWiringTo('shapeNode', 0, true, 'shape_type')} />
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('shapeNode', isPortConnected('shapeNode', 'shape_scale', false))} onMouseDown={(e) => startWiringFrom(e, 'shapeNode', 1, false, 'shape_scale')} onMouseUp={() => finishWiringTo('shapeNode', 1, false, 'shape_scale')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-12">Scale</span>
+                                            <input type="range" min="0" max="300" value={layerProperties.shape.scale} onChange={(e) => setLayerProperties({...layerProperties, shape: {...layerProperties.shape, scale: Number(e.target.value)}})} className="w-20 pointer-events-auto" />
+                                            <span className="text-yellow-300 font-mono w-8 text-right">{layerProperties.shape.scale}%</span>
+                                        </div>
+                                    </div>
+
+                                    {/* Camera Node */}
+                                    <div className={`phoenix-node cosmos-node cosmos-node-camera pointer-events-auto ${isNodeConnected('cameraNode') ? 'node-connected' : ''}`} style={{ left: `${nodes.cameraNode.x}px`, top: `${nodes.cameraNode.y}px`, width: '230px' }} onMouseDown={(e) => handleNodeMouseDown(e, 'cameraNode')}>
+                                        <div className="h-10 px-3 border-b border-phoenix-border/60 flex items-center justify-between text-[11px] font-bold node-header bg-black/20 rounded-t-xl">
+                                            <span className="flex items-center gap-2 text-white"><i className="fa-solid fa-camera-retro text-teal-400"></i> 3D Camera</span>
+                                            <i className="fa-solid fa-bullseye text-teal-500/50"></i>
+                                        </div>
+                                        <div className="relative h-9 px-3 border-b border-phoenix-border/30 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('cameraNode', isPortConnected('cameraNode', 'cam_focal', false))} onMouseDown={(e) => startWiringFrom(e, 'cameraNode', 0, false, 'cam_focal')} onMouseUp={() => finishWiringTo('cameraNode', 0, false, 'cam_focal')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-14">Focal Len</span>
+                                            <input type="range" min="15" max="200" value={layerProperties.camera.focalLength} onChange={(e) => setLayerProperties({...layerProperties, camera: {...layerProperties.camera, focalLength: Number(e.target.value)}})} className="w-16 pointer-events-auto" />
+                                            <span className="text-teal-300 font-mono w-8 text-right">{layerProperties.camera.focalLength}mm</span>
+                                        </div>
+                                        <div className="relative h-9 px-3 flex items-center justify-between text-[10px] group">
+                                            <div className="property-port input" style={getPortStyle('cameraNode', isPortConnected('cameraNode', 'cam_aperture', false))} onMouseDown={(e) => startWiringFrom(e, 'cameraNode', 1, false, 'cam_aperture')} onMouseUp={() => finishWiringTo('cameraNode', 1, false, 'cam_aperture')} />
+                                            <span className="text-phoenix-muted group-hover:text-white transition-colors w-14">Aperture</span>
+                                            <input type="range" min="1.0" max="22.0" step="0.1" value={layerProperties.camera.aperture} onChange={(e) => setLayerProperties({...layerProperties, camera: {...layerProperties.camera, aperture: Number(e.target.value)}})} className="w-16 pointer-events-auto" />
+                                            <span className="text-teal-300 font-mono w-8 text-right">f/{layerProperties.camera.aperture}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="absolute inset-0 flex flex-col p-2 gap-2 overflow-hidden bg-phoenix-bg">
+                                <div className="flex-1 flex gap-2 min-h-0">
+                                    <div className="phoenix-panel flex flex-col" style={{ width: `${layoutState.binWidth}px` }}>
+                                        <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold flex justify-between items-center bg-phoenix-bg">
+                                            <span><i className="fa-solid fa-folder-tree mr-2 text-indigo-400"></i> Project Bin</span>
+                                        </div>
+                                        <div className="p-2 space-y-1 text-xs overflow-y-auto flex-1">
+                                            <div className="p-2 bg-phoenix-hover rounded text-white flex items-center gap-2"><i className="fa-solid fa-film text-purple-400"></i> Deep_Space_Sequence</div>
+                                            <div className="p-2 hover:bg-phoenix-hover rounded text-phoenix-muted flex items-center gap-2"><i className="fa-solid fa-video text-sky-400"></i> 1_DeepSpace_Main.mov</div>
+                                            <div className="p-2 hover:bg-phoenix-hover rounded text-phoenix-muted flex items-center gap-2"><i className="fa-solid fa-music text-green-400"></i> ambient_space.wav</div>
+                                        </div>
+                                    </div>
+
+                                    <div className="resize-handle-h" onMouseDown={() => { isDraggingDivider.current = 'bin'; document.body.style.cursor = 'col-resize'; }}></div>
+
+                                    <div className="phoenix-panel flex-1 flex flex-col min-w-0">
+                                        <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold flex justify-between items-center bg-phoenix-bg">
+                                            <span><i className="fa-solid fa-display mr-2 text-sky-400"></i> Program Monitor</span>
+                                            <span className="text-[10px] text-phoenix-muted font-mono">1920x1080 • 30fps</span>
+                                        </div>
+                                        <div className="flex-1 bg-black flex items-center justify-center relative overflow-hidden min-h-0">
+                                            <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950 via-purple-950 to-black opacity-70"></div>
+                                            <div className="w-72 h-72 bg-purple-600 rounded-full blur-3xl opacity-30 animate-pulse"></div>
+                                            <div className="z-10 text-center px-4" style={{ perspective: '1200px' }}>
+                                                {selectedLayer.type === 'text' ? (
+                                                    <div style={{ transform: `translate(${layerProperties.text.positionX}px, ${layerProperties.text.positionY + layerProperties.text.baselineShift}px)`, transformStyle: 'preserve-3d' }}>
+                                                        <div 
+                                                            className={`font-black tracking-widest text-white drop-shadow-lg transition-all duration-150 ${layerProperties.text.animator3D === 'Z-Space Fly-In' ? 'anim-3d-z-space' : layerProperties.text.animator3D === '3D Kinetic Wave' ? 'anim-3d-kinetic' : layerProperties.text.animator3D === 'Flip & Spin 3D' ? 'anim-3d-flip' : layerProperties.text.animator3D === 'Matrix Depth Drop' ? 'anim-3d-matrix' : ''}`}
+                                                            style={{ 
+                                                                fontFamily: layerProperties.text.fontFamily,
+                                                                fontSize: `${layerProperties.text.fontSize * 0.45}px`, 
+                                                                letterSpacing: `${layerProperties.text.tracking / 20}em`,
+                                                                color: layerProperties.text.fillColor,
+                                                                WebkitTextStroke: `${layerProperties.text.strokeWidth}px ${layerProperties.text.strokeColor}`,
+                                                                opacity: layerProperties.text.opacity / 100
+                                                            }}
+                                                        >
+                                                            {layerProperties.text.textContent}
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <div className="text-teal-300 font-mono text-sm border border-teal-500/40 px-6 py-3 rounded-xl bg-black/50 backdrop-blur">
+                                                        <i className="fa-solid fa-cube mr-2"></i> {selectedLayer.name} Active View
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div className="h-10 bg-phoenix-bg border-t border-phoenix-border flex items-center justify-between px-4 text-xs">
+                                            <span className="font-mono text-sky-400">{formatTimecode(currentTime)}</span>
+                                            <div className="flex gap-4 items-center text-phoenix-muted">
+                                                <button onClick={() => setCurrentTime(Math.max(0, currentTime - 0.033))} className="hover:text-white"><i className="fa-solid fa-step-backward"></i></button>
+                                                <button onClick={() => setIsPlaying(!isPlaying)} className="w-8 h-8 rounded-full bg-phoenix-panel border border-phoenix-border text-white flex items-center justify-center hover:bg-phoenix-accent transition-colors">
+                                                    <i className={`fa-solid ${isPlaying ? 'fa-pause' : 'fa-play ml-0.5'}`}></i>
+                                                </button>
+                                                <button onClick={() => setCurrentTime(Math.min(duration, currentTime + 0.033))} className="hover:text-white"><i className="fa-solid fa-step-forward"></i></button>
+                                            </div>
+                                            <span className="text-[10px] text-phoenix-muted">RAM Ready</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="resize-handle-h" onMouseDown={() => { isDraggingDivider.current = 'props'; document.body.style.cursor = 'col-resize'; }}></div>
+
+                                    <div className="phoenix-panel flex flex-col" style={{ width: `${layoutState.propsWidth}px` }}>
+                                        <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold bg-phoenix-bg flex items-center justify-between">
+                                            <div className="flex gap-4">
+                                                <button onClick={() => setActiveTabPanel('properties')} className={`pb-1 transition-colors ${activeTabPanel === 'properties' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Properties</button>
+                                                <button onClick={() => setActiveTabPanel('effects')} className={`pb-1 transition-colors ${activeTabPanel === 'effects' ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold' : 'text-phoenix-muted hover:text-white'}`}>Effects</button>
+                                            </div>
+                                            <span className="text-[9px] text-indigo-300 font-mono uppercase">{selectedLayer.type}</span>
+                                        </div>
+                                        <div className="p-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar">
+                                            {activeTabPanel === 'properties' ? (
+                                                <div className="space-y-2">
+                                                    {renderPropertiesUI()}
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-3">
+                                                    <div className="text-[10px] text-phoenix-muted uppercase tracking-wider mb-2">Applied Effects & Filters</div>
+                                                    {effectsList.map(fx => (
+                                                        <div key={fx.id} className="bg-black/30 border border-phoenix-border rounded-lg p-2.5 space-y-2">
+                                                            <div className="flex items-center justify-between">
+                                                                <span className="font-bold text-white flex items-center gap-2"><i className="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> {fx.name}</span>
+                                                                <input type="checkbox" checked={fx.active} onChange={() => setEffectsList(effectsList.map(item => item.id === fx.id ? {...item, active: !item.active} : item))} className="cursor-pointer" />
+                                                            </div>
+                                                            <div className="text-[10px] text-phoenix-muted flex justify-between items-center">
+                                                                <span>Category: {fx.category}</span>
+                                                                <span className="text-indigo-300 font-mono">{fx.intensity || fx.split || fx.amount || fx.radius || fx.contrast}</span>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                    <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
+                                                        <i className="fa-solid fa-plus mr-1.5"></i> Add New Effect
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="resize-handle-v" onMouseDown={() => { isDraggingDivider.current = 'timeline'; document.body.style.cursor = 'row-resize'; }}></div>
+
+                                <div className="phoenix-panel flex flex-col" style={{ height: `${layoutState.timelineHeight}px` }}>
+                                    <div className="h-8 bg-phoenix-bg border-b border-phoenix-border flex items-center px-4 justify-between text-xs">
+                                        <div className="flex items-center gap-4">
+                                            <span className="font-bold text-white flex items-center gap-2"><i className="fa-solid fa-layer-group text-sky-400"></i> Timeline: Deep_Space_Sequence</span>
+                                            <span className="font-mono text-sky-400 bg-black/40 px-2 py-0.5 rounded border border-phoenix-border">{formatTimecode(currentTime)}</span>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-1 overflow-hidden">
+                                        <div className="w-[360px] bg-phoenix-bg border-r border-phoenix-border flex flex-col text-xs text-phoenix-muted select-none overflow-y-auto">
+                                            <div className="h-7 border-b border-phoenix-border px-3 flex items-center justify-between font-bold text-white text-[10px]">
+                                                <span>Layer Name & Type</span>
+                                            </div>
+                                            {layersList.map(layer => (
+                                                <div key={layer.id} onClick={() => setSelectedLayerId(layer.id)} className={`ae-track-row px-3 justify-between font-medium text-white ${selectedLayerId === layer.id ? 'selected' : ''}`}>
+                                                    <span className="flex items-center gap-2">
+                                                        <span className={`w-2 h-2 rounded-full ${layer.type === 'text' ? 'bg-purple-400' : layer.type === 'camera' ? 'bg-teal-400' : layer.type === 'shape' ? 'bg-yellow-400' : layer.type === 'audio' ? 'bg-green-400' : 'bg-indigo-400'}`}></span> 
+                                                        <span>{layer.id}. {layer.name}</span>
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        <div className="flex-1 relative bg-phoenix-bg overflow-x-auto">
+                                            <div className="h-7 border-b border-phoenix-border relative flex text-[10px] text-phoenix-muted font-mono select-none bg-[#0e1116]">
+                                                <div className="absolute left-[5%]">0:00:00</div>
+                                                <div className="absolute left-[25%]">0:00:02</div>
+                                                <div className="absolute left-[45%]">0:00:04</div>
+                                            </div>
+
+                                            <div className="relative" style={{ width: `${100 * zoom}%` }}>
+                                                {layersList.map((layer, idx) => (
+                                                    <div key={layer.id} className="ae-track-row relative" onClick={() => setSelectedLayerId(layer.id)}>
+                                                        <div className={`ae-clip-bar ${layer.type}`} style={{ left: `${5 + (idx * 1.5)}%`, width: '75%' }}>{layer.name}</div>
+                                                    </div>
+                                                ))}
+                                                <div className="ae-playhead" style={{ left: `${(currentTime / duration) * 100}%` }}></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
