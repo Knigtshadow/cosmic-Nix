@@ -13,11 +13,47 @@ import { apiClient } from '@/api/api-client.ts';
    ────────────────────────────────────────────────────────────────── */
 
 const CosmicApp: React.FC = () => {
-  const { activeWorkspace, layersList, selectedLayerId } = useWorkspaceStore();
+  const { activeWorkspace, layersList, selectedLayerId, setLayersList, activeProject, setActiveProject } = useWorkspaceStore();
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const selectedLayer = layersList.find((l) => l.id === selectedLayerId) || layersList[0] || null;
+
+  // If no project is loaded, look it up from the backend and seed the store.
+  useEffect(() => {
+    const loadProject = async () => {
+      const backendId = getBackendProjectId();
+      if (backendId) {
+        try {
+          const result = await apiClient.getProject(backendId);
+          if (result.success && result.project) {
+            setActiveProject({ id: result.project.id, name: result.project.name });
+            const tracks: { id: number; name: string; type: string }[] = [];
+            (result.tracks || []).forEach((t: any) => {
+              tracks.push({ id: t.id, name: t.name, type: t.track_type || 'video' });
+            });
+            const layers: { id: number; name: string; type: string; active: boolean; is3D: boolean }[] = [];
+            (result.clips || []).forEach((c: any) => {
+              layers.push({ id: c.id, name: c.name, type: c.clip_type || 'video', active: true, is3D: true });
+            });
+            setLayersList(layers);
+            return;
+          }
+        } catch {
+          // Silently fail — project load is non-critical before a project exists.
+        }
+      }
+      // No backend project yet: seed a default workspace project.
+      setActiveProject({ id: 1, name: 'Untitled' });
+      setLayersList([
+        { id: 1, name: 'Camera Layer 1 (Active 3D)', type: 'camera', active: true, is3D: true },
+        { id: 2, name: 'Point Light 1', type: 'light', active: true, is3D: true },
+        { id: 3, name: 'Text Layer (DEEP SPACE SUITE)', type: 'text', active: true, is3D: true },
+        { id: 4, name: 'Shape Layer (Nebula Ring)', type: 'shape', active: true, is3D: true },
+      ]);
+    };
+    loadProject();
+  }, [getBackendProjectId, setActiveProject, setLayersList]);
 
   // Check for recovery candidates on mount
   useEffect(() => {
