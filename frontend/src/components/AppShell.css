@@ -1762,3 +1762,70 @@
 .ai-run-btn:hover {
   background: #1a94ff;
 }
+
+/* === Responsive Design Adjustments === */
+@media (max-width: 768px) {
+  /* Compact view for tablets and phones */
+  .app-nav {
+    height: 24px;
+    font-size: 9px;
+  }
+  .cosmic-toggle {
+    height: 20px;
+    padding: 0 8px;
+    font-size: 8px;
+  }
+  .app-toolbar {
+    height: 32px;
+    padding: 0 8px;
+    gap: 8px;
+  }
+  .play-btn {
+    width: 24px;
+    height: 24px;
+  }
+  .workspace-strip {
+    height: 36px;
+    padding: 0 4px;
+    gap: 4px;
+  }
+  .workspace-tab {
+    height: 22px;
+    padding: 0 8px;
+    font-size: 8px;
+  }
+  .tool-btn {
+    height: 22px;
+    min-width: 22px;
+    font-size: 8px;
+    padding: 0 6px;
+  }
+  .canvas-tool-btn {
+    width: 22px;
+    height: 22px;
+  }
+  .panel {
+    width: 100% !important;
+    height: auto;
+  }
+  .main-content {
+    flex-direction: column;
+    padding: 8px;
+  }
+  .timeline {
+    height: 120px;
+  }
+  .app-shell {
+    font-size: 10px;
+  }
+}
+
+/* Optional enhancements for larger screens */
+@media (min-width: 1200px) {
+  .app-shell {
+    font-size: 12px;
+  }
+  .workspace-strip {
+    height: 48px;
+  }
+}

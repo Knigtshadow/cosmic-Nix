@@ -1,28 +1,18 @@
 import React from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
-import { Icon } from '@/components/Icon.tsx';
+import { useWorkspaceStore, formatTimecode } from '@/stores/workspaceStore.ts';
 import { useLayerPropertyStore } from '@/stores/layerPropertyStore.ts';
 
-/* ── Preview Panel ─────────────────────────────────────────────────────
-   Center of Crimson/Premiere workspace.
-   Program Monitor with live text rendering, transport controls.
-   Matches the design file's #crimson-workspace Program Monitor exactly.
+/* ── Preview Panel (Program Monitor) ──────────────────────────────────
+   Center of Crimson workspace matching Cosmic_Nix_Alpha.html.
+   Program Monitor with live text rendering and transport controls.
    ────────────────────────────────────────────────────────────────── */
-
-const TIME_FORMAT = (frame: number, fps: number): string => {
-  const totalFrames = Math.floor(frame);
-  const f = Math.max(0, totalFrames % fps);
-  const totalSeconds = Math.floor(totalFrames / fps);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
-};
 
 export const PreviewPanel: React.FC = () => {
   const {
-    currentFrame,
+    currentTime,
+    duration,
+    setCurrentTime,
     isPlaying,
-    playbackRate,
     setIsPlaying,
     selectedLayerId,
     layersList,
@@ -30,7 +20,7 @@ export const PreviewPanel: React.FC = () => {
 
   const { layerProperties } = useLayerPropertyStore();
   const selectedLayer = layersList.find((l) => l.id === selectedLayerId) || layersList[0];
-  const isTextLayer = selectedLayer?.type === 'text' || selectedLayer?.type === 'text-layer';
+  const isTextLayer = selectedLayer?.type === 'text';
   const textProps = layerProperties.text;
 
   const getAnimatorClass = (animator: string) => {
@@ -43,32 +33,32 @@ export const PreviewPanel: React.FC = () => {
     }
   };
 
-  const formatTimecode = (frame: number): string => TIME_FORMAT(frame, playbackRate || 30);
-
   return (
-    <div className="preview-panel flex-1 flex flex-col relative overflow-hidden">
-        {/* Program Monitor header */}
-        <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold flex justify-between items-center bg-phoenix-bg">
-          <span className="flex items-center gap-2">
-            <Icon name="display" size={12} className="text-sky-400" />
-            Program Monitor
-          </span>
-          <span className="text-[10px] text-phoenix-muted font-mono">1920x1080 • 30fps</span>
-        </div>
+    <div className="preview-panel flex-1 flex flex-col relative overflow-hidden h-full min-w-0">
+      {/* Program Monitor header */}
+      <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold flex justify-between items-center bg-phoenix-bg">
+        <span className="flex items-center">
+          <i className="fa-solid fa-display mr-2 text-sky-400"></i>
+          Program Monitor
+        </span>
+        <span className="text-[10px] text-phoenix-muted font-mono">1920x1080 • 30fps</span>
+      </div>
 
-        {/* Preview area */}
-        <div className="preview-area flex-1 relative bg-black flex items-center justify-center overflow-hidden min-h-0">
+      {/* Preview area */}
+      <div className="preview-area flex-1 relative bg-black flex items-center justify-center overflow-hidden min-h-0">
         {/* Background gradient */}
-        <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950 via-purple-950 to-black opacity-70" />
-        <div className="w-72 h-72 bg-purple-600 rounded-full blur-3xl opacity-30 animate-pulse" />
+        <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950 via-purple-950 to-black opacity-70 pointer-events-none" />
+        <div className="w-72 h-72 bg-purple-600 rounded-full blur-3xl opacity-30 animate-pulse pointer-events-none" />
 
         {/* Content */}
         <div className="z-10 text-center px-4" style={{ perspective: '1200px' }}>
           {isTextLayer ? (
-            <div style={{
-              transform: `translate(${textProps.positionX}px, ${textProps.positionY + textProps.baselineShift}px)`,
-              transformStyle: 'preserve-3d',
-            }}>
+            <div
+              style={{
+                transform: `translate(${textProps.positionX}px, ${textProps.positionY + textProps.baselineShift}px)`,
+                transformStyle: 'preserve-3d',
+              }}
+            >
               <div
                 className={`font-black tracking-widest text-white drop-shadow-lg transition-all duration-150 ${getAnimatorClass(textProps.animator3D)}`}
                 style={{
@@ -86,46 +76,36 @@ export const PreviewPanel: React.FC = () => {
             </div>
           ) : (
             <div className="text-teal-300 font-mono text-sm border border-teal-500/40 px-6 py-3 rounded-xl bg-black/50 backdrop-blur">
-              <span className="mr-2">◆</span> {selectedLayer?.name || 'No layer selected'} Active View
+              <i className="fa-solid fa-cube mr-2"></i> {selectedLayer?.name || 'Active View'} Active View
             </div>
           )}
         </div>
-
-        {/* Playback overlay */}
-        {isPlaying && (
-          <div className="absolute top-2 left-2 bg-red-500/90 text-white text-[9px] font-bold px-2 py-0.5 rounded flex items-center gap-1">
-            <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
-            RECORDING
-          </div>
-        )}
-
-        {/* Time indicator */}
-        <div className="absolute bottom-2 right-2 bg-[#1C1C1C]/80 border border-[#333] px-2 py-0.5 rounded text-[9px] font-mono text-blue-400">
-          {`${currentFrame} / 3600`}
-        </div>
       </div>
 
-      {/* Transport controls — matches design file exactly */}
+      {/* Transport controls */}
       <div className="h-10 bg-phoenix-bg border-t border-phoenix-border flex items-center justify-between px-4 text-xs">
-        <span className="font-mono text-sky-400">{formatTimecode(currentFrame)}</span>
+        <span className="font-mono text-sky-400">{formatTimecode(currentTime)}</span>
         <div className="flex gap-4 items-center text-phoenix-muted">
           <button
-            onClick={() => useWorkspaceStore.getState().setCurrentFrame(Math.max(0, currentFrame - playbackRate))}
-            className="hover:text-white"
+            onClick={() => setCurrentTime(Math.max(0, currentTime - 0.033))}
+            className="hover:text-white transition-colors"
+            title="Step Back"
           >
-            <Icon name="skip-back" size={12} />
+            <i className="fa-solid fa-step-backward"></i>
           </button>
           <button
             onClick={() => setIsPlaying(!isPlaying)}
             className="w-8 h-8 rounded-full bg-phoenix-panel border border-phoenix-border text-white flex items-center justify-center hover:bg-phoenix-accent transition-colors"
+            title={isPlaying ? 'Pause' : 'Play'}
           >
-            <Icon name={isPlaying ? 'pause' : 'play'} size={12} />
+            <i className={`fa-solid ${isPlaying ? 'fa-pause' : 'fa-play ml-0.5'}`}></i>
           </button>
           <button
-            onClick={() => useWorkspaceStore.getState().setCurrentFrame(currentFrame + playbackRate)}
-            className="hover:text-white"
+            onClick={() => setCurrentTime(Math.min(duration, currentTime + 0.033))}
+            className="hover:text-white transition-colors"
+            title="Step Forward"
           >
-            <Icon name="skip-forward" size={12} />
+            <i className="fa-solid fa-step-forward"></i>
           </button>
         </div>
         <span className="text-[10px] text-phoenix-muted">RAM Ready</span>
@@ -133,3 +113,5 @@ export const PreviewPanel: React.FC = () => {
     </div>
   );
 };
+
+export default PreviewPanel;

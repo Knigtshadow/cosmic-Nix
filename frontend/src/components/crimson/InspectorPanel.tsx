@@ -90,7 +90,7 @@ const PropSelect: React.FC<{
   );
 };
 
-const renderPropertiesUI = () => {
+const PropertiesUI: React.FC = () => {
   const { selectedLayerId, layersList } = useWorkspaceStore();
   const { layerProperties } = useLayerPropertyStore();
   const selectedLayer = layersList.find((l) => l.id === selectedLayerId) || layersList[0];
@@ -253,20 +253,13 @@ const renderPropertiesUI = () => {
   );
 };
 
-const EFFECTS = [
-  { id: 'fx1', name: 'Lumetri Color', category: 'Color', active: true, intensity: '75%' },
-  { id: 'fx2', name: 'Gaussian Blur', category: 'Blur', active: true, radius: '12px' },
-  { id: 'fx3', name: 'Sharpen', category: 'Detail', active: false, amount: '40' },
-  { id: 'fx4', name: 'Add', category: 'Blend', active: true, intensity: '50%' },
-];
-
 export const InspectorPanel: React.FC = () => {
-  const { selectedLayerId, layersList } = useWorkspaceStore();
+  const { selectedLayerId, layersList, effectsList, toggleEffect } = useWorkspaceStore();
   const [activeTab, setActiveTab] = React.useState<'properties' | 'effects'>('properties');
   const selectedLayer = layersList.find((l) => l.id === selectedLayerId) || layersList[0];
 
   return (
-    <div className="inspector-panel flex flex-col h-full" style={{ width: '320px' }}>
+    <div className="inspector-panel flex flex-col h-full w-full min-w-0">
       {/* Tab header */}
       <div className="px-4 py-2.5 border-b border-phoenix-border text-xs font-bold bg-phoenix-bg flex items-center justify-between">
         <div className="flex gap-4">
@@ -290,28 +283,33 @@ export const InspectorPanel: React.FC = () => {
       <div className="p-4 space-y-4 text-xs overflow-y-auto flex-1 custom-scrollbar">
         {activeTab === 'properties' ? (
           <div className="space-y-2">
-            {renderPropertiesUI()}
+            <PropertiesUI />
           </div>
         ) : (
           <div className="space-y-3">
             <div className="text-[10px] text-phoenix-muted uppercase tracking-wider mb-2">Applied Effects & Filters</div>
-            {EFFECTS.map((fx) => (
+            {effectsList.map((fx) => (
               <div key={fx.id} className="bg-black/30 border border-phoenix-border rounded-lg p-2.5 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white flex items-center gap-2">
-                    <Icon name="wand-2" size={12} className="text-indigo-400" />
+                    <i className="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
                     {fx.name}
                   </span>
-                  <input type="checkbox" checked={fx.active} className="cursor-pointer" readOnly />
+                  <input
+                    type="checkbox"
+                    checked={fx.active}
+                    onChange={() => toggleEffect(fx.id)}
+                    className="cursor-pointer accent-indigo-500"
+                  />
                 </div>
                 <div className="text-[10px] text-phoenix-muted flex justify-between items-center">
                   <span>Category: {fx.category}</span>
-                  <span className="text-indigo-300 font-mono">{fx.intensity || fx.radius || fx.amount}</span>
+                  <span className="text-indigo-300 font-mono">{fx.intensity || fx.split || fx.amount || fx.radius || fx.contrast}</span>
                 </div>
               </div>
             ))}
             <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
-              <Icon name="plus" size={12} className="mr-1.5" /> Add New Effect
+              <i className="fa-solid fa-plus mr-1.5"></i> Add New Effect
             </button>
           </div>
         )}

@@ -13,11 +13,32 @@ import { apiClient } from '@/api/api-client.ts';
    ────────────────────────────────────────────────────────────────── */
 
 const CosmicApp: React.FC = () => {
-  const { activeWorkspace, layersList, selectedLayerId, setLayersList, activeProject, setActiveProject } = useWorkspaceStore();
+  const {
+    activeWorkspace,
+    layersList,
+    selectedLayerId,
+    setLayersList,
+    activeProject,
+    setActiveProject,
+    isPlaying,
+    duration,
+    setCurrentTime,
+  } = useWorkspaceStore();
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [showRecovery, setShowRecovery] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const selectedLayer = layersList.find((l) => l.id === selectedLayerId) || layersList[0] || null;
+
+  // Global playback loop
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval>;
+    if (isPlaying) {
+      timer = setInterval(() => {
+        setCurrentTime((prev) => (prev >= duration ? 0 : prev + 0.033));
+      }, 33);
+    }
+    return () => clearInterval(timer);
+  }, [isPlaying, duration, setCurrentTime]);
 
   // If no project is loaded, look it up from the backend and seed the store.
   useEffect(() => {
@@ -36,20 +57,26 @@ const CosmicApp: React.FC = () => {
             (result.clips || []).forEach((c: any) => {
               layers.push({ id: c.id, name: c.name, type: c.clip_type || 'video', active: true, is3D: true });
             });
-            setLayersList(layers);
-            return;
+            if (layers.length > 0) {
+              setLayersList(layers);
+              return;
+            }
           }
         } catch {
           // Silently fail — project load is non-critical before a project exists.
         }
       }
-      // No backend project yet: seed a default workspace project.
-      setActiveProject({ id: 1, name: 'Untitled' });
+      // No backend project yet: seed default Phoenix 8-layer sequence.
+      setActiveProject({ id: 1, name: 'Deep Space Sequence' });
       setLayersList([
         { id: 1, name: 'Camera Layer 1 (Active 3D)', type: 'camera', active: true, is3D: true },
         { id: 2, name: 'Point Light 1', type: 'light', active: true, is3D: true },
-        { id: 3, name: 'Text Layer (DEEP SPACE SUITE)', type: 'text', active: true, is3D: true },
+        { id: 3, name: 'Text Layer ("DEEP SPACE SUITE")', type: 'text', active: true, is3D: true },
         { id: 4, name: 'Shape Layer (Nebula Ring)', type: 'shape', active: true, is3D: true },
+        { id: 5, name: 'Adjustment Layer (Grade)', type: 'adjustment', active: true, is3D: true },
+        { id: 6, name: 'Video Footage (1_DeepSpace_Main.mov)', type: 'video', active: true, is3D: true },
+        { id: 7, name: 'Audio Layer (ambient_space.wav)', type: 'audio', active: true, is3D: false },
+        { id: 8, name: 'Null Object 1', type: 'null', active: true, is3D: true },
       ]);
     };
     loadProject();
@@ -103,8 +130,8 @@ const CosmicApp: React.FC = () => {
   }, []);
 
   return (
-    <div className={`relative w-full h-screen overflow-hidden flex flex-col bg-[#0d0f12] text-[#f1f5f9] transition-opacity duration-300 ${isTransitioning ? 'opacity-0 scale-[0.99]' : 'opacity-100 scale-100'}`}>
-      <header className="h-14 phoenix-panel rounded-none border-x-0 border-t-0 flex items-center justify-between px-6 z-50">
+    <div className={`relative w-full h-screen overflow-hidden flex flex-col bg-[#0d0f12] text-[#f1f5f9] p-2 md:p-4 transition-opacity duration-300 ${isTransitioning ? 'opacity-0 scale-[0.99]' : 'opacity-100 scale-100'}`}>
+      <header className="h-14 md:h-16 phoenix-panel rounded-none border-x-0 border-t-0 flex items-center justify-between px-3 md:px-6 z-50">
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-2.5 text-[#38bdf8] font-bold text-sm tracking-wide">
             <i className="fa-solid fa-meteor text-indigo-400"></i>
@@ -112,7 +139,7 @@ const CosmicApp: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex bg-[#0d0f12] rounded-lg p-1 border border-[#242933]">
+        <div className="flex flex-wrap gap-1 md:gap-2 bg-[#0d0f12] rounded-lg p-1 border border-[#242933]">
           <button onClick={() => handleWorkspaceChange('cosmic')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${activeWorkspace === 'cosmic' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-[#94a3b8] hover:text-white'}`}>
             <i className="fa-solid fa-galaxy"></i> Cosmos
           </button>

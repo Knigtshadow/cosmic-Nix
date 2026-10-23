@@ -36,6 +36,9 @@ THUMBNAILS_DIR = BACKEND_DIR / 'thumbnails'
 # Render output directory
 RENDER_OUTPUT_DIR = BASE_DIR / 'renders'
 
+# LUT library (.cube / .3dl colour lookup tables)
+LUT_FOLDER = BASE_DIR / 'luts'
+
 # ==================== SERVER SETTINGS ====================
 
 # Server host and port

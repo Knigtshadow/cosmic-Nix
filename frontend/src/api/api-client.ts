@@ -89,6 +89,20 @@ export interface RenderJob {
   completed_at: string;
 }
 
+/** Metadata for a stored LUT, as returned by /api/lut/*. */
+export interface LutInfo {
+  name: string;
+  format: 'cube' | '3dl';
+  kind: '1d' | '3d' | 'unknown';
+  size: number;
+  title: string;
+  domain_min: number[];
+  domain_max: number[];
+  path: string;
+  size_bytes: number;
+  error?: string;
+}
+
 // ── Audio System (Phase 11) ─────────────────────────────────────────
 export interface AudioTrack {
   id: number;
@@ -338,6 +352,52 @@ class APIClient {
 
   async listRenderJobs(): Promise<{ success: boolean; jobs: RenderJob[] }> {
     return this.request('/api/render-jobs');
+  }
+
+  // ── LUTs (Colour) ───────────────────────────────────────────────
+
+  async uploadLut(file: File, onProgress?: (progress: number) => void): Promise<{ success: boolean; lut: LutInfo; url: string; message: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/lut/upload');
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) {
+          onProgress((e.loaded / e.total) * 100);
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(JSON.parse(xhr.responseText));
+        } else {
+          const err = JSON.parse(xhr.responseText || '{}');
+          reject(new Error(err.error || `Upload failed: ${xhr.statusText}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Upload failed'));
+      xhr.send(formData);
+    });
+  }
+
+  async listLuts(): Promise<{ success: boolean; luts: LutInfo[]; count: number }> {
+    return this.request('/api/lut/library');
+  }
+
+  async getLut(name: string): Promise<{ success: boolean; lut: LutInfo; url: string }> {
+    return this.request(`/api/lut/${encodeURIComponent(name)}`);
+  }
+
+  async deleteLut(name: string): Promise<{ success: boolean; message: string }> {
+    return this.request(`/api/lut/${encodeURIComponent(name)}`, { method: 'DELETE' });
+  }
+
+  /** Fetch the raw LUT text so the frontend parser can build the GPU texture. */
+  async fetchLutText(url: string): Promise<string> {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Failed to fetch LUT: ${res.statusText}`);
+    return res.text();
   }
 
   // ── Video ─────────────────────────────────────────────────────

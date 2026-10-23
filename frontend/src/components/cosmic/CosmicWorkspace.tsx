@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { useLayerPropertyStore } from '@/stores/layerPropertyStore.ts';
 import { CosmicNode, PortDef } from './CosmicNode.tsx';
 import { StarfieldCanvas } from './StarfieldCanvas.tsx';
+import { LutNode } from './LutNode.tsx';
 
 /* ── Phoenix Cosmic Workspace ────────────────────────────────────────
    5 node types: Media, Audio, Text, Shape, Camera
@@ -60,39 +62,30 @@ interface LayerProperties {
 }
 
 export const CosmicWorkspace: React.FC = () => {
-  const { activeWorkspace, layersList, setLayersList, selectedLayerId, setSelectedLayerId } = useWorkspaceStore();
+  const {
+    activeWorkspace,
+    layersList,
+    setLayersList,
+    selectedLayerId,
+    setSelectedLayerId,
+    effectsList,
+    toggleEffect,
+    currentTime,
+    setCurrentTime,
+    duration,
+    isPlaying,
+    zoom,
+  } = useWorkspaceStore();
+  const { layerProperties, updateProp, setLayerProperties } = useLayerPropertyStore();
   const [showLayersModal, setShowLayersModal] = useState(false);
   const [showAstralProps, setShowAstralProps] = useState(false);
   const [activeTabPanel, setActiveTabPanel] = useState<'properties' | 'effects'>('properties');
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(4.2);
-  const [duration, setDuration] = useState(10.0);
-  const [zoom, setZoom] = useState(1.0);
   const [isWiring, setIsWiring] = useState(false);
   const [wiringStart, setWiringStart] = useState<{ node: string; row: number; isOutput: boolean; portId: string } | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [connections, setConnections] = useState<Array<{ fromNode: string; fromRow: number; fromPort: string; toNode: string; toRow: number; toPort: string }>>([
     { fromNode: 'media', fromRow: 0, fromPort: 'out_stream', toNode: 'textNode', toRow: 0, toPort: 'text_string' }
   ]);
-
-  const [effectsList] = useState<EffectInfo[]>([
-    { id: 'fx1', name: 'Deep Space Glow', category: 'Stylize', active: true, intensity: 75 },
-    { id: 'fx2', name: 'Nebula Chromatic Aberration', category: 'Distort', active: false, split: 12 },
-    { id: 'fx3', name: 'Cinematic Film Grain', category: 'Noise & Grain', active: true, amount: 24 },
-    { id: 'fx4', name: 'Starfield Lens Blur', category: 'Blur & Sharpen', active: false, radius: 15 },
-    { id: 'fx5', name: 'Phoenix Color Grading LUT', category: 'Color Correction', active: true, contrast: 18 },
-  ]);
-
-  const [layerProperties, setLayerProperties] = useState<LayerProperties>({
-    camera: { focalLength: 50, zoom: 1200, aperture: 2.8, blurLevel: 100, focusDistance: 1250, pointOfInterestX: 960, pointOfInterestY: 540, pointOfInterestZ: 0, irisShape: 'Circular', enableDepthOfField: true },
-    light: { lightType: 'Point', intensity: 100, color: '#ffffff', coneAngle: 45, falloff: 'Smooth' },
-    text: { textContent: 'DEEP SPACE SUITE', fontFamily: 'Inter', fontSize: 72, tracking: 150, leading: 84, baselineShift: 0, strokeWidth: 2, extrudeDepth: 45, fillColor: '#ffffff', strokeColor: '#38bdf8', opacity: 100, positionX: 0, positionY: 0, scale: 100, rotation: 0, skew: 0, blendMode: 'Normal', dropShadow: true, textAnimator: 'None', animator3D: 'None' },
-    shape: { shapeType: 'Star', width: 200, height: 200, size: 150, points: 5, innerRadius: 60, roundness: 0, fillColor: '#6366f1', strokeColor: '#38bdf8', strokeWidth: 4, opacity: 100, positionX: 0, positionY: 0, rotation: 0, scale: 100, dropShadow: true },
-    adjustment: { exposure: 0.2, contrast: 15, saturation: 110, tintColor: '#38bdf8', blur: 0 },
-    video: { speed: 1.0, timeScale: 100, colorGrade: 'Cinematic', brightness: 0, contrast: 10 },
-    audio: { gain: 85, eqLow: 3.5, eqMid: 0.0, eqHigh: -1.2, pan: 0 },
-    nullObj: { positionX: 0, positionY: 0, positionZ: 0, scale: 100 },
-  });
 
   const [nodes, setNodes] = useState({
     media: { x: 60, y: 150 },
@@ -242,13 +235,6 @@ export const CosmicWorkspace: React.FC = () => {
     { id: 'cam_focal', label: 'Focal Len', type: 'input', row: 0, color: '#2dd4bf' },
     { id: 'cam_aperture', label: 'Aperture', type: 'input', row: 1, color: '#2dd4bf' },
   ];
-
-  const updateProp = (layerType: string, key: string, value: unknown) => {
-    setLayerProperties(prev => ({
-      ...prev,
-      [layerType]: { ...(prev as unknown as Record<string, Record<string, unknown>>)[layerType], [key]: value }
-    }));
-  };
 
   const PropSlider = ({ label, min, max, step = 1, val, layerType, propKey, unit = '' }: { label: string; min: number; max: number; step?: number; val: number; layerType: string; propKey: string; unit?: string }) => (
     <div className="flex justify-between items-center text-[#94a3b8] text-[10px]">
@@ -505,7 +491,7 @@ export const CosmicWorkspace: React.FC = () => {
               <div key={fx.id} className="bg-indigo-950/25 border border-indigo-500/25 rounded-lg p-2.5 space-y-2 shadow-sm">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white flex items-center gap-2"><span className="text-indigo-400">✦</span> {fx.name}</span>
-                  <input type="checkbox" checked={fx.active} onChange={() => {}} className="cursor-pointer accent-indigo-500" />
+                  <input type="checkbox" checked={fx.active} onChange={() => toggleEffect(fx.id)} className="cursor-pointer accent-indigo-500" />
                 </div>
                 <div className="text-[10px] text-[#94a3b8] flex justify-between items-center">
                   <span>Category: {fx.category}</span>
@@ -711,6 +697,9 @@ export const CosmicWorkspace: React.FC = () => {
             <span className="text-teal-300 font-mono w-8 text-right">f/{layerProperties.camera.aperture}</span>
           </div>
         </CosmicNode>
+
+        {/* LUT Grade Node ── applies a library LUT to the composited frame */}
+        <LutNode />
       </div>
     </div>
   );

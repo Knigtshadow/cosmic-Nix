@@ -21,6 +21,24 @@ export interface LayerInfo {
   is3D: boolean;
 }
 
+export interface EffectInfo {
+  id: string;
+  name: string;
+  category: string;
+  active: boolean;
+  intensity?: number;
+  split?: number;
+  amount?: number;
+  radius?: number;
+  contrast?: number;
+}
+
+export interface LayoutState {
+  binWidth: number;
+  propsWidth: number;
+  timelineHeight: number;
+}
+
 interface WorkspaceState {
   // Project
   activeProject: Project | null;
@@ -31,6 +49,15 @@ interface WorkspaceState {
   setLayersList: (layers: LayerInfo[]) => void;
   selectedLayerId: number;
   setSelectedLayerId: (id: number) => void;
+
+  // Effects list
+  effectsList: EffectInfo[];
+  setEffectsList: (effects: EffectInfo[]) => void;
+  toggleEffect: (id: string) => void;
+
+  // Resizable layout state
+  layoutState: LayoutState;
+  setLayoutState: (layout: Partial<LayoutState>) => void;
 
   // Composition selection
   selectedCompId: number | null;
@@ -58,6 +85,13 @@ interface WorkspaceState {
   setGraphMode: (mode: GraphMode) => void;
 
   // Playback transport
+  currentTime: number;
+  setCurrentTime: (time: number | ((prev: number) => number)) => void;
+  duration: number;
+  setDuration: (duration: number) => void;
+  zoom: number;
+  setZoom: (zoom: number) => void;
+
   currentFrame: number;
   setCurrentFrame: (frame: number) => void;
   setTimecode: (frame: number) => void; // alias
@@ -102,6 +136,40 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       setLayersList: (layers) => set({ layersList: layers }),
       selectedLayerId: 3,
       setSelectedLayerId: (id) => set({ selectedLayerId: id }),
+
+      effectsList: [
+        { id: 'fx1', name: 'Deep Space Glow', category: 'Stylize', active: true, intensity: 75 },
+        { id: 'fx2', name: 'Nebula Chromatic Aberration', category: 'Distort', active: false, split: 12 },
+        { id: 'fx3', name: 'Cinematic Film Grain', category: 'Noise & Grain', active: true, amount: 24 },
+        { id: 'fx4', name: 'Starfield Lens Blur', category: 'Blur & Sharpen', active: false, radius: 15 },
+        { id: 'fx5', name: 'Phoenix Color Grading LUT', category: 'Color Correction', active: true, contrast: 18 },
+      ],
+      setEffectsList: (effects) => set({ effectsList: effects }),
+      toggleEffect: (id) =>
+        set((s) => ({
+          effectsList: s.effectsList.map((fx) => (fx.id === id ? { ...fx, active: !fx.active } : fx)),
+        })),
+
+      layoutState: {
+        binWidth: 260,
+        propsWidth: 320,
+        timelineHeight: 300,
+      },
+      setLayoutState: (layout) =>
+        set((s) => ({
+          layoutState: { ...s.layoutState, ...layout },
+        })),
+
+      currentTime: 4.2,
+      setCurrentTime: (time) =>
+        set((s) => {
+          const newTime = typeof time === 'function' ? time(s.currentTime) : time;
+          return { currentTime: Math.max(0, newTime), currentFrame: Math.floor(newTime * 30) };
+        }),
+      duration: 10.0,
+      setDuration: (duration) => set({ duration }),
+      zoom: 1.0,
+      setZoom: (zoom) => set({ zoom }),
 
       selectedCompId: null,
       setSelectedCompId: (id) => set({ selectedCompId: id }),
@@ -172,6 +240,15 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     }
   )
 );
+
+/* ── Helper: convert seconds ↔ timecode (Cosmic Nix standard) ─────── */
+export function formatTimecode(sec: number): string {
+  const totalFrames = Math.floor(sec * 30);
+  const mins = Math.floor((totalFrames % 108000) / 1800);
+  const secs = Math.floor((totalFrames % 1800) / 30);
+  const frames = totalFrames % 30;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}:${String(frames).padStart(2, '0')}`;
+}
 
 /* ── Helper: convert frame ↔ timecode ──────────────────────────── */
 export function frameToTimecode(frame: number, fps: number): string {

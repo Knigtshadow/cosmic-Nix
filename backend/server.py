@@ -21,7 +21,7 @@ from typing import Dict, List, Optional, Any
 
 from config import (
     BASE_DIR, BACKEND_DIR, UPLOAD_FOLDER, DEMO_FOLDER,
-    DATABASE_PATH, MODELS_DIR, THUMBNAILS_DIR, RENDER_OUTPUT_DIR,
+    DATABASE_PATH, MODELS_DIR, THUMBNAILS_DIR, RENDER_OUTPUT_DIR, LUT_FOLDER,
     SECRET_KEY, MAX_CONTENT_LENGTH, DEBUG, SERVER_HOST, SERVER_PORT,
     ALLOWED_VIDEO_EXTENSIONS, AE_AVAILABLE, AE_AERENDER,
     DEFAULT_RENDER_SETTINGS, MFR_SETTINGS, GPU_CONFIG, ML_CONFIG,
@@ -38,6 +38,14 @@ from system2_media_import import MediaImporter, AssetBrowser, DragDropHandler
 from system3_timeline import Timeline, Track, Clip, Playhead, TimelineMarker
 from system4_compositor import CompositorEngine
 from ae_integration import register_ae_routes
+from lut_engine import (
+    validate_lut_text,
+    validate_lut_file,
+    LutError,
+    LutInfo,
+    ALLOWED_LUT_EXTENSIONS,
+)
+from tracking_engine import stabilize_video
 
 # ==================== FLASK APP SETUP ====================
 
@@ -51,7 +59,7 @@ app.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
 app.config['SECRET_KEY'] = SECRET_KEY
 
 # Ensure required directories exist
-for folder in [UPLOAD_FOLDER, DEMO_FOLDER, MODELS_DIR, THUMBNAILS_DIR, RENDER_OUTPUT_DIR]:
+for folder in [UPLOAD_FOLDER, DEMO_FOLDER, MODELS_DIR, THUMBNAILS_DIR, RENDER_OUTPUT_DIR, LUT_FOLDER]:
     folder.mkdir(parents=True, exist_ok=True)
 
 # ==================== DATABASE INITIALIZATION ====================
@@ -206,6 +214,12 @@ def index():
     """
     app_dir = DESIGN_FILE_DIR / 'vite'
     return send_from_directory(str(app_dir), 'index.html')
+
+
+@app.route('/favicon.ico')
+def favicon():
+    """Silence browser favicon requests."""
+    return ('', 204)
 
 
 @app.route('/design')
@@ -437,6 +451,136 @@ def generate_video_thumbnail():
         return jsonify(result)
     else:
         return jsonify({'error': result.get('error', 'Thumbnail generation failed')}), 500
+
+
+# ==================== LUT API ====================
+# Colour lookup table (.cube / .3dl) upload, validation and library.
+# Frontend flow: uploadLut() → parseLutFile() → compositor.setLut().
+# The server validates structure (both sides parse independently — the
+# browser never trusts the upload and the backend never trusts the browser).
+
+def _lut_allowed(filename: str) -> bool:
+    ext = filename.rsplit('.', 1)[1].lower() if '.' in filename else ''
+    return f'.{ext}' in ALLOWED_LUT_EXTENSIONS
+
+
+def _unique_lut_path(filename: str) -> Path:
+    """Never overwrite an existing LUT: append -2, -3 … before the extension."""
+    safe = secure_filename(filename)
+    candidate = LUT_FOLDER / safe
+    if not candidate.exists():
+        return candidate
+    stem = candidate.stem
+    suffix = candidate.suffix
+    n = 2
+    while (LUT_FOLDER / f'{stem}-{n}{suffix}').exists():
+        n += 1
+    return LUT_FOLDER / f'{stem}-{n}{suffix}'
+
+
+@app.route('/api/lut/upload', methods=['POST'])
+def upload_lut():
+    """Upload and validate a .cube or .3dl LUT file."""
+    if 'file' not in request.files:
+        return jsonify({'error': 'No file provided'}), 400
+
+    file = request.files['file']
+    if not file.filename:
+        return jsonify({'error': 'No file selected'}), 400
+
+    if not _lut_allowed(file.filename):
+        return jsonify({'error': f'File type not allowed. Allowed: {", ".join(sorted(ALLOWED_LUT_EXTENSIONS))}'}), 400
+
+    try:
+        text = file.read().decode('utf-8', errors='replace')
+        info = validate_lut_text(text, secure_filename(file.filename))
+    except LutError as e:
+        return jsonify({'error': f'Invalid LUT: {e}'}), 400
+    except Exception as e:
+        return jsonify({'error': f'Failed to read LUT: {e}'}), 400
+
+    # Structure is valid — now persist.
+    path = _unique_lut_path(file.filename)
+    try:
+        path.write_text(text, encoding='utf-8')
+    except Exception as e:
+        return jsonify({'error': f'Failed to store LUT: {e}'}), 500
+
+    info.name = path.name
+    info.path = str(path)
+    info.size_bytes = path.stat().st_size
+
+    detail = (f'{info.kind} {info.size}³' if info.kind == '3d' else f'1D {info.size} entries')
+    return jsonify({
+        'success': True,
+        'lut': info.to_dict(),
+        'url': f'/luts/{path.name}',
+        'message': f'LUT "{info.title}" stored ({detail})',
+    })
+
+
+@app.route('/api/lut/library', methods=['GET'])
+def list_luts():
+    """List every stored LUT with its validated metadata."""
+    luts = []
+    if LUT_FOLDER.exists():
+        for filename in sorted(os.listdir(LUT_FOLDER)):
+            filepath = LUT_FOLDER / filename
+            if not filepath.is_file() or not _lut_allowed(filename):
+                continue
+            try:
+                info = validate_lut_file(filepath)
+                info.name = filename
+                luts.append(info.to_dict())
+            except LutError as e:
+                # A file we cannot parse is reported, not hidden — the user
+                # needs to know their LUT is unusable.
+                luts.append({
+                    'name': filename,
+                    'format': filepath.suffix.lower().lstrip('.'),
+                    'kind': 'unknown',
+                    'size': 0,
+                    'title': filename,
+                    'path': str(filepath),
+                    'size_bytes': filepath.stat().st_size,
+                    'error': str(e),
+                })
+    return jsonify({'success': True, 'luts': luts, 'count': len(luts)})
+
+
+@app.route('/api/lut/<lut_name>', methods=['GET'])
+def get_lut(lut_name):
+    """Validate and describe one stored LUT."""
+    safe = secure_filename(lut_name)
+    filepath = LUT_FOLDER / safe
+    if not filepath.is_file() or not _lut_allowed(safe):
+        return jsonify({'error': 'LUT not found'}), 404
+    try:
+        info = validate_lut_file(filepath)
+        info.name = safe
+    except LutError as e:
+        return jsonify({'error': f'Invalid LUT: {e}'}), 422
+    return jsonify({'success': True, 'lut': info.to_dict(), 'url': f'/luts/{safe}'})
+
+
+@app.route('/api/lut/<lut_name>', methods=['DELETE'])
+def delete_lut(lut_name):
+    """Remove a stored LUT."""
+    safe = secure_filename(lut_name)
+    filepath = LUT_FOLDER / safe
+    if not filepath.is_file() or not _lut_allowed(safe):
+        return jsonify({'error': 'LUT not found'}), 404
+    try:
+        filepath.unlink()
+    except Exception as e:
+        return jsonify({'error': f'Failed to delete LUT: {e}'}), 500
+    return jsonify({'success': True, 'message': f'LUT "{safe}" deleted'})
+
+
+@app.route('/luts/<path:filename>')
+def serve_lut(filename):
+    """Serve stored LUT files (the frontend fetches the raw text and parses it)."""
+    return send_from_directory(str(LUT_FOLDER), secure_filename(filename))
 
 
 # ==================== PROJECT API (NEW) ====================
@@ -3991,12 +4135,17 @@ def create_render_job():
         return jsonify({'error': 'project_id required'}), 400
 
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
-        job_id = engine.create_job(project_id, output_path, settings)
+        from system11_render import get_render_engine
+        engine = get_render_engine()
+        name = data.get('name', f"Project {project_id} Render")
+        input_path = data.get('input_path', '')
+        preset = data.get('preset', settings.get('preset', 'h264_1080p'))
+        if not output_path:
+            output_path = str(RENDER_OUTPUT_DIR / f"render_{int(time.time())}.mp4")
+        job = engine.create_job(name=name, input_path=input_path, output_path=output_path, preset=preset, custom_params=settings)
         return jsonify({
             'success': True,
-            'job_id': job_id,
+            'job_id': job.id,
             'message': 'Render job created'
         })
     except Exception as e:
@@ -4007,8 +4156,8 @@ def create_render_job():
 def list_render_jobs():
     """List all render jobs."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         jobs = engine.get_all_jobs()
         return jsonify({'success': True, 'jobs': jobs, 'count': len(jobs)})
     except Exception as e:
@@ -4019,8 +4168,8 @@ def list_render_jobs():
 def get_render_job(job_id):
     """Get render job details."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         job = engine.get_job(job_id)
         if not job:
             return jsonify({'error': 'Job not found'}), 404
@@ -4034,8 +4183,8 @@ def update_render_job(job_id):
     """Update render job settings."""
     data = request.get_json() or {}
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         engine.update_job(job_id, **data)
         return jsonify({'success': True, 'message': 'Job updated'})
     except Exception as e:
@@ -4046,14 +4195,20 @@ def update_render_job(job_id):
 def start_render_job(job_id):
     """Start a render job."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
-        result = engine.start_job(job_id)
+        from system11_render import get_render_engine
+        engine = get_render_engine()
+        import threading
+        job = engine.get_job(job_id)
+        if not job:
+            return jsonify({'error': 'Job not found'}), 404
+        job.status = 'rendering'
+        job.started_at = time.time()
+        threading.Thread(target=engine.render, args=(job_id,), daemon=True).start()
         return jsonify({
             'success': True,
             'job_id': job_id,
-            'status': result.get('status'),
-            'message': result.get('message', 'Render started')
+            'status': 'rendering',
+            'message': 'Render started'
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -4063,8 +4218,8 @@ def start_render_job(job_id):
 def cancel_render_job(job_id):
     """Cancel a render job."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         engine.cancel_job(job_id)
         return jsonify({'success': True, 'message': 'Render cancelled'})
     except Exception as e:
@@ -4075,8 +4230,8 @@ def cancel_render_job(job_id):
 def delete_render_job(job_id):
     """Delete a render job."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         engine.remove_job(job_id)
         return jsonify({'success': True, 'message': 'Job deleted'})
     except Exception as e:
@@ -4087,10 +4242,10 @@ def delete_render_job(job_id):
 def get_render_job_status(job_id):
     """Get render job status."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         job = engine.get_job(job_id)
-        status = {'id': job.job_id, 'status': job.status, 'progress': job.progress} if job else {'error': 'Not found'}
+        status = {'id': job.id, 'status': job.status, 'progress': job.progress} if job else {'error': 'Not found'}
         return jsonify({'success': True, 'status': status})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -4100,8 +4255,8 @@ def get_render_job_status(job_id):
 def list_render_formats():
     """Get list of available render formats."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         formats = engine.get_presets()
         return jsonify({'success': True, 'formats': formats, 'count': len(formats)})
     except Exception as e:
@@ -4112,8 +4267,8 @@ def list_render_formats():
 def list_render_presets():
     """Get list of render presets."""
     try:
-        from system11_render import RenderEngine
-        engine = RenderEngine()
+        from system11_render import get_render_engine
+        engine = get_render_engine()
         presets = engine.get_presets()
         return jsonify({'success': True, 'presets': presets, 'count': len(presets)})
     except Exception as e:
@@ -6412,6 +6567,59 @@ def sync_frontend():
             'success': False,
             'error': str(e)
         }), 500
+
+
+# ==================== TRACKING / STABILIZATION API =========================
+# Camera stabilization with FFmpeg vid.stab (2-pass detect + transform).
+# See backend docs 02-tracking-and-stabilization.md section 3.3 and
+# backend/tracking_engine.py for the engine contract.
+
+def _stabilized_output_path(video_path: str) -> Path:
+    """Output path for a stabilized clip: renders/<stem>_stabilized.mp4."""
+    return RENDER_OUTPUT_DIR / f'{Path(video_path).stem}_stabilized.mp4'
+
+
+@app.route('/api/stabilize', methods=['POST'])
+def stabilize_video_route():
+    """Stabilize a video with FFmpeg vid.stab (2-pass detect + transform).
+
+    Accepts the media file path in the JSON body: {"path": "uploads/foo.mp4"}
+    (relative to the repo root, so an already-uploaded clip in the uploads
+    folder is addressed as "uploads/<file>"), or an absolute path. Runs the
+    job through tracking_engine.stabilize_video and returns JSON mirroring the
+    LUT route's {success, ..., message} shape.
+
+    Success:  {success: True, output_path, message, error: None}
+    Failure:  {success: False, error, output_path: None}  (HTTP 500)
+    """
+    data = request.get_json() or {}
+    video_path = data.get('path', '')
+
+    if not video_path:
+        return jsonify({'success': False, 'error': 'Missing "path" in request body'}), 400
+
+    # Relative-to-repo-root paths (mirrors the metadata route).
+    if not os.path.isabs(video_path):
+        video_path = os.path.join(str(BASE_DIR), video_path)
+
+    if not os.path.exists(video_path):
+        return jsonify({'success': False, 'error': f'File not found: {video_path}'}), 404
+
+    output_path = _stabilized_output_path(video_path)
+
+    try:
+        result = stabilize_video(video_path, output_path)
+    except Exception as exc:  # last resort: the engine raised instead of returning
+        return jsonify({'success': False, 'error': str(exc), 'output_path': None}), 500
+
+    if result['ok']:
+        return jsonify({
+            'success': True,
+            'output_path': result['output_path'],
+            'message': f'Stabilized video written to {result["output_path"]}',
+            'error': None,
+        })
+    return jsonify({'success': False, 'error': result['error'], 'output_path': None}), 500
 
 
 # ═══════════════════════════════════════════════════════════════════
