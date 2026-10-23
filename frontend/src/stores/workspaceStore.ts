@@ -7,7 +7,37 @@ import { persist } from 'zustand/middleware';
    Per architecture: Zustand is PRIMARY application state.
    ────────────────────────────────────────────────────────────────── */
 
-export type WorkspaceMode = 'cosmic' | 'crimson';
+export type WorkspaceMode = 'cosmic' | 'crimson' | 'astral';
+
+export interface AstralLayout {
+  leftW: number | null;   // px; null = fluid default clamp()
+  rightW: number | null;
+  bottomH: number | null;
+  leftOpen: boolean;
+  rightOpen: boolean;
+  bottomOpen: boolean;
+  leftTab: 'assets' | 'comps' | 'fx';
+  rightTab: 'properties' | 'shaders';
+  bottomTab: 'timeline' | 'graph' | 'audio';
+  openSections: string[];
+  uiScale: number;        // 0.9 | 1 | 1.1 | 1.25, 0 = auto
+  density: 'compact' | 'comfortable';
+}
+
+export const DEFAULT_ASTRAL_LAYOUT: AstralLayout = {
+  leftW: null,
+  rightW: null,
+  bottomH: null,
+  leftOpen: true,
+  rightOpen: true,
+  bottomOpen: true,
+  leftTab: 'assets',
+  rightTab: 'properties',
+  bottomTab: 'timeline',
+  openSections: ['transform'],
+  uiScale: 0,
+  density: 'compact',
+};
 export type InspectorTab = 'properties' | 'effects' | 'controls' | 'masks' | 'compositing' | 'animation';
 export type TimelineTab = 'timeline' | 'graph' | 'keys' | 'markers';
 export type GraphMode = 'value' | 'speed';
@@ -67,6 +97,11 @@ interface WorkspaceState {
   activeWorkspace: WorkspaceMode;
   setActiveWorkspace: (mode: WorkspaceMode) => void;
   toggleWorkspace: () => void;
+
+  // Astral Motion layout (persisted)
+  astralLayout: AstralLayout;
+  setAstralLayout: (patch: Partial<AstralLayout>) => void;
+  resetAstralLayout: () => void;
 
   // Inspector panels
   activeInspectorTab: InspectorTab;
@@ -176,7 +211,16 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
       activeWorkspace: 'crimson',
       setActiveWorkspace: (mode) => set({ activeWorkspace: mode }),
-      toggleWorkspace: () => set((s) => ({ activeWorkspace: s.activeWorkspace === 'cosmic' ? 'crimson' : 'cosmic' })),
+      toggleWorkspace: () =>
+        set((s) => {
+          const order: WorkspaceMode[] = ['cosmic', 'crimson', 'astral'];
+          const i = order.indexOf(s.activeWorkspace);
+          return { activeWorkspace: order[(i + 1) % order.length] };
+        }),
+
+      astralLayout: DEFAULT_ASTRAL_LAYOUT,
+      setAstralLayout: (patch) => set((s) => ({ astralLayout: { ...s.astralLayout, ...patch } })),
+      resetAstralLayout: () => set({ astralLayout: DEFAULT_ASTRAL_LAYOUT }),
 
       activeInspectorTab: 'properties',
       setActiveInspectorTab: (tab) => set({ activeInspectorTab: tab }),
@@ -236,6 +280,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         timelineMode: state.timelineMode,
         snappingEnabled: state.snappingEnabled,
         collapsedPanels: state.collapsedPanels,
+        astralLayout: state.astralLayout,
       }),
     }
   )

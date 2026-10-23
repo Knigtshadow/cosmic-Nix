@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import { useWorkspaceStore, type WorkspaceMode } from '@/stores/workspaceStore.ts';
 import { CosmicWorkspace } from '@/components/cosmic/CosmicWorkspace.tsx';
 import { CrimsonWorkspace } from '@/components/crimson/CrimsonWorkspace.tsx';
+import { AstralMotionWorkspace } from '@/components/astral/AstralMotionWorkspace.tsx';
 import { RecoveryPrompt } from '@/components/RecoveryPrompt.tsx';
 import { loadFromBackend, getBackendProjectId } from '@/engines/projectEngine.ts';
 import { apiClient } from '@/api/api-client.ts';
@@ -114,7 +115,7 @@ const CosmicApp: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleWorkspaceChange = (newTarget: 'cosmic' | 'crimson') => {
+  const handleWorkspaceChange = (newTarget: WorkspaceMode) => {
     const state = useWorkspaceStore.getState();
     if (newTarget === state.activeWorkspace || isTransitioning) return;
     setIsTransitioning(true);
@@ -146,6 +147,9 @@ const CosmicApp: React.FC = () => {
           <button onClick={() => handleWorkspaceChange('crimson')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${activeWorkspace === 'crimson' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-[#94a3b8] hover:text-white'}`}>
             <i className="fa-solid fa-film"></i> Crimson
           </button>
+          <button onClick={() => handleWorkspaceChange('astral')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${activeWorkspace === 'astral' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-[#94a3b8] hover:text-white'}`}>
+            <i className="fa-solid fa-meteor"></i> Astral
+          </button>
         </div>
 
         <div className="flex items-center gap-4 text-xs">
@@ -167,6 +171,8 @@ const CosmicApp: React.FC = () => {
       <div className="flex-1 flex flex-col relative overflow-hidden">
         {activeWorkspace === 'cosmic' ? (
           <CosmicWorkspace />
+        ) : activeWorkspace === 'astral' ? (
+          <AstralMotionWorkspace />
         ) : (
           <CrimsonWorkspace />
         )}

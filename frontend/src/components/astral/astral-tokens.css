@@ -1,0 +1,56 @@
+/* ── Astral Motion – Design Tokens ───────────────────────────────────
+   Scoped to .astral-root so the other workspaces are unaffected.
+   --ast-scale is set inline from astralLayout.uiScale (auto = by screen).
+   ────────────────────────────────────────────────────────────────── */
+
+.astral-root {
+  --ast-scale: 1;
+
+  --ast-bg-root: #080a10;
+  --ast-bg-panel: #0d1017;
+  --ast-bg-elevated: #131722;
+  --ast-bg-input: #0a0d14;
+  --ast-border: #1a2234;
+  --ast-border-hover: #2a3753;
+
+  --ast-cyan: #38bdf8;
+  --ast-cyan-soft: rgba(56, 189, 248, 0.14);
+  --ast-violet: #a855f7;
+  --ast-violet-soft: rgba(168, 85, 247, 0.14);
+  --ast-amber: #f59e0b;
+  --ast-green: #22c55e;
+
+  --ast-text: #f1f5f9;
+  --ast-text-2: #94a3b8;
+  --ast-text-3: #64748b;
+
+  --ast-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ast-mono: 'JetBrains Mono', 'Roboto Mono', ui-monospace, monospace;
+
+  --ast-fs: calc(12px * var(--ast-scale));
+  --ast-fs-sm: calc(11px * var(--ast-scale));
+  --ast-fs-xs: calc(10px * var(--ast-scale));
+  --ast-row: calc(26px * var(--ast-scale));
+  --ast-pad: calc(6px * var(--ast-scale));
+  --ast-gap: 4px;
+  --ast-header-h: calc(40px * var(--ast-scale));
+  --ast-tab-h: calc(30px * var(--ast-scale));
+  --ast-rail-w: 36px;
+  --ast-radius: 6px;
+
+  --ast-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ast-fast: 120ms;
+  --ast-med: 220ms;
+}
+
+.astral-root[data-density='comfortable'] {
+  --ast-row: calc(32px * var(--ast-scale));
+  --ast-pad: calc(10px * var(--ast-scale));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astral-root {
+    --ast-fast: 0ms;
+    --ast-med: 0ms;
+  }
+}
