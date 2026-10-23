@@ -41,6 +41,9 @@ __pycache__/
 local-remote.git/objects/
 local-remote.git/refs/
 local-remote.git/pack/
+local-remote.git/info/
+local-remote.git/
+
 
 # Test scripts (temporary)
 backend/test_routes.py

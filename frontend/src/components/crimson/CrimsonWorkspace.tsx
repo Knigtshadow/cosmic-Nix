@@ -1,73 +1,110 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
-import { InspectorPanel } from './InspectorPanel.tsx';
-import { PreviewPanel } from './PreviewPanel.tsx';
-import { ProjectPanel as CrimsonProjectPanel } from './ProjectPanel.tsx';
-import { TimelineShell } from './TimelineShell.tsx';
-import { AudioMixer } from './AudioMixer.tsx';
-import { ProjectManager } from './ProjectManager.tsx';
-import { RenderQueue } from './RenderQueue.tsx';
-import { MediaLibrary } from './MediaLibrary.tsx';
-import { CompositionPanel } from './CompositionPanel.tsx';
-import { LayerPanel } from './LayerPanel.tsx';
-import './CrimsonWorkspace.css';
+import { ProjectDataBin } from '@/components/ProjectDataBin.tsx';
+import { ProgramMonitor } from '@/components/ProgramMonitor.tsx';
+import { InspectorPanel } from '@/components/InspectorPanel.tsx';
+import { TimelineAndGraphPanel } from '@/components/TimelineAndGraphPanel.tsx';
 
-/* ── Crimson Workspace ────────────────────────────────────────────────
-   The panel-layout workspace.
-   CSS Grid: Project (280px) | Preview (1fr) | Inspector (320px)
-   Timeline below: 280px height, 4 tabs
-   Matches the design file's #crimson-workspace exactly.
-   ────────────────────────────────────────────────────────────────── */
+/* ── Crimson Workspace (NLE Timeline + Touch Ingestion & Program Monitor) ──
+   Resizable 3-column upper area (ProjectDataBin | ProgramMonitor | InspectorPanel)
+   + Bottom Accordion Timeline with Keyframe Lanes & Touch Toolbar.
+   ────────────────────────────────────────────────────────────────────────── */
 
-export const CrimsonWorkspace: React.FC = () => {
-  const { activeInspectorTab, setActiveInspectorTab, activeTimelineTab, setActiveTimelineTab, selectedCompId, setSelectedCompId, selectedLayerId, setSelectedLayerId } = useWorkspaceStore();
-  const [leftPanelTab, setLeftPanelTab] = React.useState<'projects' | 'render' | 'media' | 'comps' | 'layers'>('projects');
+export const CrimsonWorkspace: React.FC = React.memo(() => {
+  const { layoutState, setLayoutState } = useWorkspaceStore();
+  const isDraggingDivider = useRef<'bin' | 'props' | 'timeline' | null>(null);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDraggingDivider.current) return;
+      const dir = isDraggingDivider.current;
+      if (dir === 'bin') {
+        setLayoutState({ binWidth: Math.max(200, Math.min(460, e.clientX)) });
+      } else if (dir === 'props') {
+        setLayoutState({ propsWidth: Math.max(260, Math.min(500, window.innerWidth - e.clientX)) });
+      } else if (dir === 'timeline') {
+        setLayoutState({ timelineHeight: Math.max(180, Math.min(560, window.innerHeight - e.clientY)) });
+      }
+    };
+
+    const handleMouseUp = () => {
+      if (isDraggingDivider.current) {
+        isDraggingDivider.current = null;
+        document.body.style.cursor = 'default';
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [setLayoutState]);
 
   return (
-    <div id="crimson-workspace" className="crimson-workspace-grid">
-      {/* ── Left: Project Bin ─────────────────────────────────── */}
-      <aside className="crimson-panel" style={{ gridArea: 'left' }}>
-        <div className="px-4 py-2.5 border-b border-[var(--border-panel)] text-xs font-bold flex items-center gap-2 bg-[var(--bg-toolbar)]">
-          <i className="fa-solid fa-folder-tree text-indigo-400"></i>
-          <span>Project Bin</span>
+    <div className="flex-1 flex flex-col p-2 gap-1.5 overflow-hidden relative select-none bg-phoenix-bg h-full min-h-0">
+      {/* Upper Section: Project & Data Bin | Program Monitor | Reorderable Inspector */}
+      <div className="flex-1 flex gap-1.5 min-h-0 overflow-hidden">
+        {/* Left: Project & Data Bin */}
+        <div
+          className="phoenix-panel flex flex-col shrink-0"
+          style={{ width: `${layoutState.binWidth}px` }}
+        >
+          <ProjectDataBin />
         </div>
-        <div className="p-2 space-y-1 text-xs overflow-y-auto flex-1">
-          <div className="p-2 bg-[var(--bg-toolbar)] rounded text-white flex items-center gap-2">
-            <i className="fa-solid fa-film text-purple-400"></i>
-            Deep_Space_Sequence
-          </div>
-          <div className="p-2 hover:bg-[var(--bg-toolbar)] rounded text-[var(--text-muted)] flex items-center gap-2 cursor-pointer">
-            <i className="fa-solid fa-video text-sky-400"></i>
-            1_DeepSpace_Main.mov
-          </div>
-          <div className="p-2 hover:bg-[var(--bg-toolbar)] rounded text-[var(--text-muted)] flex items-center gap-2 cursor-pointer">
-            <i className="fa-solid fa-music text-green-400"></i>
-            ambient_space.wav
-          </div>
+
+        {/* Left Horizontal Resize Handle */}
+        <div
+          className="resize-handle-h"
+          onMouseDown={() => {
+            isDraggingDivider.current = 'bin';
+            document.body.style.cursor = 'col-resize';
+          }}
+        />
+
+        {/* Center: Program Monitor with WebCodecs & Touch Transport */}
+        <div className="phoenix-panel flex-1 flex flex-col min-w-0">
+          <ProgramMonitor />
         </div>
-      </aside>
 
-      {/* ── Center: Program Monitor ───────────────────────────── */}
-      <main className="crimson-panel" style={{ gridArea: 'preview' }}>
-        <PreviewPanel />
-      </main>
+        {/* Right Horizontal Resize Handle */}
+        <div
+          className="resize-handle-h"
+          onMouseDown={() => {
+            isDraggingDivider.current = 'props';
+            document.body.style.cursor = 'col-resize';
+          }}
+        />
 
-      {/* ── Right: Inspector ─────────────────────────────────── */}
-      <aside className="crimson-panel" style={{ gridArea: 'right' }}>
-        <InspectorPanel />
-      </aside>
+        {/* Right: Reorderable Modifier & Properties Inspector */}
+        <div
+          className="phoenix-panel flex flex-col overflow-hidden shrink-0"
+          style={{ width: `${layoutState.propsWidth}px` }}
+        >
+          <InspectorPanel />
+        </div>
+      </div>
 
-      {/* ── Bottom: Timeline ─────────────────────────────────── */}
-      <div className="crimson-panel" style={{ gridArea: 'timeline' }}>
-        <TimelineShell />
+      {/* Vertical Resize Handle for Timeline */}
+      <div
+        className="resize-handle-v"
+        onMouseDown={() => {
+          isDraggingDivider.current = 'timeline';
+          document.body.style.cursor = 'row-resize';
+        }}
+      />
+
+      {/* Bottom: 8-Layer Stack & Simultaneous Dual Value/Speed Graph Timeline */}
+      <div
+        className="phoenix-panel flex flex-col shrink-0"
+        style={{ height: `${layoutState.timelineHeight}px` }}
+      >
+        <TimelineAndGraphPanel />
       </div>
     </div>
   );
-};
+});
 
-const TIMELINE_TABS = [
-  { id: 'timeline' as const, label: 'Timeline' },
-  { id: 'graph' as const, label: 'Graph Editor' },
-  { id: 'keys' as const, label: 'Property Keys' },
-  { id: 'markers' as const, label: 'Markers' },
-];
+CrimsonWorkspace.displayName = 'CrimsonWorkspace';
+export default CrimsonWorkspace;

@@ -3,6 +3,10 @@ import { useWorkspaceStore, DEFAULT_ASTRAL_LAYOUT, type AstralLayout } from '@/s
 import { DockPanel, type DockTab } from './shared/DockPanel.tsx';
 import { Accordion } from './shared/Accordion.tsx';
 import { Splitter } from './shared/Splitter.tsx';
+import { AstralHeader } from './header/AstralHeader.tsx';
+import { AstralTimeline } from './timeline/AstralTimeline.tsx';
+import { AstralViewport } from './viewport/AstralViewport.tsx';
+import { AstralInspector } from './inspector/AstralInspector.tsx';
 import './astral-tokens.css';
 import './AstralMotionWorkspace.css';
 
@@ -128,39 +132,17 @@ export const AstralMotionWorkspace: React.FC = () => {
 
   return (
     <div className="astral-root" data-density={L.density} style={{ '--ast-scale': String(scale) } as React.CSSProperties}>
-      {/* ── Workspace bar (Phase 2 adds timecode + transport here) ── */}
-      <div className="ast-bar">
-        <div className="ast-bar-brand">
-          <i className="fa-solid fa-meteor" />
-          <span>ASTRAL MOTION</span>
-        </div>
-        <div className="ast-bar-spacer" />
-        <label className="ast-field">
-          <span>Layout</span>
-          <select aria-label="Layout preset" defaultValue="" onChange={(e) => { if (e.target.value) applyPreset(e.target.value as PresetId); e.target.value = ''; }}>
-            <option value="" disabled>Preset…</option>
-            {(Object.keys(PRESETS) as PresetId[]).map((id) => <option key={id} value={id}>{PRESETS[id].label}</option>)}
-          </select>
-        </label>
-        <label className="ast-field">
-          <span>UI Scale</span>
-          <select aria-label="UI scale" value={L.uiScale} onChange={(e) => setAstralLayout({ uiScale: Number(e.target.value) })}>
-            {SCALE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.value === 0 ? `Auto (${Math.round(autoScale(winW) * 100)}%)` : o.label}</option>
-            ))}
-          </select>
-        </label>
-        <label className="ast-field">
-          <span>Density</span>
-          <select aria-label="Density" value={L.density} onChange={(e) => setAstralLayout({ density: e.target.value as AstralLayout['density'] })}>
-            <option value="compact">Compact</option>
-            <option value="comfortable">Comfortable</option>
-          </select>
-        </label>
-        <button className="ast-icon-btn" title="Reset layout" aria-label="Reset layout" onClick={() => { setMaximized(null); setAstralLayout({ ...DEFAULT_ASTRAL_LAYOUT, uiScale: L.uiScale, density: L.density }); }}>
-          <i className="fa-solid fa-rotate-left" />
-        </button>
-      </div>
+      {/* ── Astral Header: Timecode, Transport, Presets, Render ────── */}
+      <AstralHeader
+        layoutPresets={PRESETS}
+        onApplyPreset={(id) => applyPreset(id as PresetId)}
+        onResetLayout={() => {
+          setMaximized(null);
+          setAstralLayout({ ...DEFAULT_ASTRAL_LAYOUT, uiScale: L.uiScale, density: L.density });
+        }}
+        scaleOptions={SCALE_OPTIONS}
+        currentScaleLabel={`${Math.round(autoScale(winW) * 100)}%`}
+      />
 
       <div ref={gridRef} className={`ast-grid ${maximized ? `is-max-${maximized}` : ''}`} style={gridVars}>
         {/* ── Left dock ───────────────────────────────────────────── */}
@@ -191,24 +173,12 @@ export const AstralMotionWorkspace: React.FC = () => {
         )}
 
         {/* ── Viewport ────────────────────────────────────────────── */}
-        <main className="ast-panel ast-viewport" style={{ gridArea: 'view' }} {...hover('view')}>
-          <div className="ast-viewport-stage">
-            <div className="ast-canvas" aria-label="Composition canvas">
-              <span className="ast-canvas-label">1920 × 1080 · 24 fps</span>
-            </div>
-          </div>
-          <footer className="ast-viewport-bar">
-            <select aria-label="Zoom" defaultValue="fit"><option value="fit">Fit</option><option>25%</option><option>50%</option><option>100%</option><option>200%</option></select>
-            <select aria-label="Resolution" defaultValue="full"><option value="full">Full</option><option>Half</option><option>Quarter</option></select>
-            <select aria-label="View" defaultValue="active"><option value="active">Active Camera</option><option>Top</option><option>Front</option></select>
-            <span className="ast-bar-spacer" />
-            <button className="ast-icon-btn" title="Grid" aria-label="Toggle grid"><i className="fa-solid fa-border-all" /></button>
-            <button className="ast-icon-btn" title="Safe zones" aria-label="Toggle safe zones"><i className="fa-regular fa-square" /></button>
-            <button className="ast-icon-btn" title="Maximize viewport (`)" aria-label="Maximize viewport" onClick={() => setMaximized((m) => (m === 'view' ? null : 'view'))}>
-              <i className={`fa-solid ${maximized === 'view' ? 'fa-compress' : 'fa-expand'}`} />
-            </button>
-          </footer>
-        </main>
+        <div style={{ gridArea: 'view', display: 'flex', minWidth: 0, minHeight: 0 }} {...hover('view')}>
+          <AstralViewport
+            isMaximized={maximized === 'view'}
+            onToggleMaximize={() => setMaximized((m) => (m === 'view' ? null : 'view'))}
+          />
+        </div>
 
         {L.rightOpen && !maximized && (
           <Splitter
@@ -228,21 +198,7 @@ export const AstralMotionWorkspace: React.FC = () => {
             onToggle={(o) => setAstralLayout({ rightOpen: o })}
           >
             {L.rightTab === 'properties' ? (
-              INSPECTOR_SECTIONS.map((s) => (
-                <Accordion key={s.id} id={s.id} title={s.title} icon={s.icon} open={L.openSections.includes(s.id)} onToggle={toggleSection}>
-                  {s.id === 'transform' ? (
-                    TRANSFORM_ROWS.map((r) => (
-                      <div key={r} className="ast-prop-row">
-                        <i className="fa-regular fa-clock ast-stopwatch" title="Animate (Phase 4)" />
-                        <span className="ast-prop-label">{r}</span>
-                        <span className="ast-prop-value">—</span>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="ast-muted">Controls arrive in Phase 7.</p>
-                  )}
-                </Accordion>
-              ))
+              <AstralInspector />
             ) : (
               <div className="ast-empty"><i className="fa-solid fa-star" /><p>No shaders applied</p></div>
             )}
@@ -267,38 +223,7 @@ export const AstralMotionWorkspace: React.FC = () => {
             onToggle={(o) => setAstralLayout({ bottomOpen: o })}
           >
             {L.bottomTab === 'timeline' ? (
-              <div className="ast-timeline">
-                <div className="ast-layer-table">
-                  <div className="ast-layer-head">
-                    <span className="ast-col-sw"><i className="fa-solid fa-eye" /></span>
-                    <span className="ast-col-num">#</span>
-                    <span className="ast-col-name">Layer Name</span>
-                  </div>
-                  <div className="ast-layer-rows">
-                    {layersList.map((l, i) => (
-                      <div
-                        key={l.id}
-                        className={`ast-layer-row ${l.id === selectedLayerId ? 'is-selected' : ''}`}
-                        onClick={() => setSelectedLayerId(l.id)}
-                      >
-                        <span className="ast-col-sw"><i className={`fa-solid ${l.active ? 'fa-eye' : 'fa-eye-slash'}`} /></span>
-                        <span className="ast-col-num">{i + 1}</span>
-                        <span className="ast-col-name" title={l.name}>{l.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="ast-track-area">
-                  <div className="ast-ruler" />
-                  <div className="ast-track-rows">
-                    {layersList.map((l) => (
-                      <div key={l.id} className={`ast-track-row ${l.id === selectedLayerId ? 'is-selected' : ''}`}>
-                        <div className="ast-track-bar" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <AstralTimeline />
             ) : (
               <div className="ast-empty">
                 <i className={BOTTOM_TABS.find((t) => t.id === L.bottomTab)?.icon} />
