@@ -3,9 +3,14 @@
    Matches Cosmic-nix-update1.html design
    ============================================ */
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Tailwind v4 requires the CSS import entry point.  The former v3 directives
+   were silently removed by the v4 PostCSS plugin, leaving React utility
+   classes (grid, flex, spacing, colours) without any generated CSS. */
+@import "tailwindcss";
+@import "./styles/variables.css";
+@import "./components/AppShell.css";
+@import "./index.css";
+@config "../tailwind.config.js";
 
 /* === Base === */
 body {

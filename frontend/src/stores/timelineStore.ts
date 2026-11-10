@@ -33,6 +33,86 @@ export interface TimelineMarker {
   note?: string;
 }
 
+/* ── Canonical time model ────────────────────────────────────────────
+   The backend stores clip timing as CONTINUOUS SECONDS (`start_time`,
+   `duration`) while the timeline UI works in FRAMES. Frames are the single
+   canonical unit inside the frontend; conversion happens exactly once, here
+   at the API boundary, so no component ever mixes the two.
+   ------------------------------------------------------------------ */
+
+export const DEFAULT_FPS = 24;
+
+/** Convert seconds to whole frames at the given frame rate. */
+export function secondsToFrames(seconds: number, fps: number): number {
+  const s = Number(seconds);
+  if (!Number.isFinite(s) || s <= 0) return 0;
+  const rate = Number.isFinite(fps) && fps > 0 ? fps : DEFAULT_FPS;
+  return Math.round(s * rate);
+}
+
+/** Convert frames back to seconds (used when writing to the backend). */
+export function framesToSeconds(frames: number, fps: number): number {
+  const f = Number(frames);
+  if (!Number.isFinite(f) || f <= 0) return 0;
+  const rate = Number.isFinite(fps) && fps > 0 ? fps : DEFAULT_FPS;
+  return f / rate;
+}
+
+/**
+ * Normalise a raw `/api/timeline/<id>` payload into the frontend domain model.
+ *
+ * The backend returns tracks WITHOUT a `clips` key and a separate FLAT clip
+ * list keyed by `track_id`, with timing in seconds. Reading `track.clips.map()`
+ * straight off the wire therefore throws
+ * "Cannot read properties of undefined (reading 'map')".
+ * This function is the single place that bridges the two shapes.
+ */
+export function normalizeTimeline(raw: unknown): { tracks: TimelineTrack[]; fps: number } {
+  const src = (raw ?? {}) as {
+    tracks?: unknown;
+    clips?: unknown;
+    fps?: unknown;
+  };
+
+  const fps = Number(src.fps) > 0 ? Number(src.fps) : DEFAULT_FPS;
+  const rawTracks = Array.isArray(src.tracks) ? src.tracks : [];
+  const rawClips = Array.isArray(src.clips) ? src.clips : [];
+
+  // Group the flat clip list by track_id.
+  const clipsByTrack = new Map<number, TimelineClip[]>();
+  for (const c of rawClips as Record<string, unknown>[]) {
+    const trackId = Number(c?.track_id);
+    if (!Number.isFinite(trackId)) continue;
+    const list = clipsByTrack.get(trackId) ?? [];
+    list.push({
+      id: Number(c.id),
+      track_id: trackId,
+      name: String(c.name ?? 'Clip'),
+      start_frame: secondsToFrames(Number(c.start_time), fps),
+      duration_frames: secondsToFrames(Number(c.duration), fps),
+      in_point: Number.isFinite(Number(c.in_point)) ? Number(c.in_point) : undefined,
+      out_point: Number.isFinite(Number(c.out_point)) ? Number(c.out_point) : undefined,
+      source_path: typeof c.source_path === 'string' ? c.source_path : undefined,
+    });
+    clipsByTrack.set(trackId, list);
+  }
+
+  const tracks: TimelineTrack[] = (rawTracks as Record<string, unknown>[]).map((t, i) => {
+    const id = Number(t.id);
+    const order = Number(t.index_order);
+    return {
+      id,
+      name: String(t.name ?? `Track ${i + 1}`),
+      track_type: String(t.track_type ?? 'video'),
+      // Backend calls this `index_order`; the UI calls it `index`.
+      index: Number.isFinite(order) ? order : i,
+      clips: clipsByTrack.get(id) ?? [],
+    };
+  });
+
+  return { tracks, fps };
+}
+
 interface TimelineState {
   projectId: number | null;
   tracks: TimelineTrack[];
@@ -80,9 +160,11 @@ export const useTimelineStore = create<TimelineState>()((set, get) => ({
       ]);
 
       if (timelineRes.success) {
-        const timeline = timelineRes.timeline as { tracks?: TimelineTrack[] };
+        // Single bridge from the wire format (flat clips, seconds, index_order)
+        // to the frontend domain model (nested clips, frames, index).
+        const { tracks } = normalizeTimeline(timelineRes.timeline);
         set({
-          tracks: timeline.tracks ?? [],
+          tracks,
           markers: markersRes.success ? (markersRes.markers as TimelineMarker[]) : [],
           durationFrames: durationRes.success ? durationRes.duration_frames : 3600,
           loading: false,
@@ -190,7 +272,7 @@ export const useTimelineStore = create<TimelineState>()((set, get) => ({
             t.id === trackId
               ? {
                   ...t,
-                  clips: [...t.clips, {
+                  clips: [...(t.clips ?? []), {
                     id: response.clip_id,
                     track_id: trackId,
                     name,

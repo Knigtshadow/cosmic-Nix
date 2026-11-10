@@ -36,7 +36,7 @@ function snapNode(node: HTMLElement, gridSize: number): { x: number; y: number }
 // ====================================================================
 // Toast notification
 // ====================================================================
-const toastTimeout = { current: 0 };
+const toastTimeout: { current: NodeJS.Timeout | null } = { current: null };
 
 function showToast(msg: string): void {
   const toastEl = document.getElementById('toast');

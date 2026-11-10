@@ -634,7 +634,7 @@ export const AppShell: React.FC<AppShellProps> = ({ store }) => {
             </div>
             <div className="export-preview">
               <div className="preview-thumb">
-                <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=300&auto=format&fit=crop" alt="Preview" />
+                <img src="/vite/vendor/placeholder.svg" alt="Preview" />
                 <span className="preview-res">1920 × 1080</span>
               </div>
               <div className="deliver-progress">
@@ -915,7 +915,7 @@ function ExportModal() {
           <div className="export-preview">
             <span className="export-label">Preview</span>
             <div className="preview-thumb">
-              <img src="https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=300&auto=format&fit=crop" alt="Preview" />
+              <img src="/vite/vendor/placeholder.svg" alt="Preview" />
               <span className="preview-res">3840x2160</span>
             </div>
           </div>

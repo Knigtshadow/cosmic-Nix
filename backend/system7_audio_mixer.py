@@ -5,6 +5,7 @@ Resolve-style audio mixer: tracks, volume/pan keyframes, EQ, compression,
 noise gate, reverb, delay, LUFS loudness, waveform display.
 """
 import numpy as np
+import uuid
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass, field
 from enum import Enum
@@ -722,5 +723,130 @@ def run_tests():
     print("\n===== System 7 Audio Mixer: ALL TESTS PASSED =====")
 
 
+# ===========================================================================
+# Mixer sessions — the API-facing layer
+# ===========================================================================
+#
+# `System7AudioEngine` is a pure DSP engine: it has no notion of a mixer
+# session or a track roster. The HTTP API needs both (a stable `mixer_id`
+# returned to the client, and the list of tracks to draw channel strips
+# from), so `AudioMixer` wraps the engine and adds that session state.
+#
+# Session state is process-wide and in-memory: the frontend keeps the
+# authoritative channel state and re-initialises on load. An unknown
+# `mixer_id` resolves to a new session rather than erroring, so a backend
+# restart cannot wedge the UI.
+
+_MIXER_SESSIONS: Dict[str, "AudioMixer"] = {}
+
+
+class AudioMixer:
+    """A mixer session: named tracks layered over a System7AudioEngine."""
+
+    def __init__(self, project_id: Optional[int] = None,
+                 mixer_id: Optional[str] = None):
+        self.project_id = project_id
+        self.mixer_id = mixer_id or f"mixer_{project_id or 'default'}_{uuid.uuid4().hex[:8]}"
+        self.engine = System7AudioEngine()
+        self.tracks: List[Dict[str, Any]] = []
+        self._next_track_id = 1
+        _MIXER_SESSIONS[self.mixer_id] = self
+
+    # -- track roster ----------------------------------------------------
+
+    def add_track(self, name: str = "Audio Track",
+                  track_type: str = "audio") -> int:
+        """Add a track and return its id."""
+        track_id = self._next_track_id
+        self._next_track_id += 1
+        self.tracks.append({
+            "id": track_id,
+            "name": name,
+            "track_type": track_type,
+            "volume": 0.0,   # dB
+            "pan": 0.0,      # -100..100
+            "muted": False,
+            "solo": False,
+        })
+        return track_id
+
+    def get_track_summary(self) -> List[Dict[str, Any]]:
+        """Track roster as plain dicts, ready to serialise to JSON."""
+        return [dict(t) for t in self.tracks]
+
+    def update_track(self, track_id: int, **fields: Any) -> bool:
+        """Update volume/pan/mute/solo on a track and mirror it into the engine."""
+        for t in self.tracks:
+            if t["id"] != track_id:
+                continue
+            if "volume" in fields and fields["volume"] is not None:
+                t["volume"] = float(fields["volume"])
+                self.engine.set_volume(track_id, t["volume"])
+            if "pan" in fields and fields["pan"] is not None:
+                t["pan"] = float(fields["pan"])
+                self.engine.set_pan(track_id, t["pan"])
+            if "muted" in fields and fields["muted"] is not None:
+                t["muted"] = bool(fields["muted"])
+                self.engine.set_mute(track_id, t["muted"])
+            if "mute" in fields and fields["mute"] is not None:
+                t["muted"] = bool(fields["mute"])
+                self.engine.set_mute(track_id, t["muted"])
+            if "solo" in fields and fields["solo"] is not None:
+                t["solo"] = bool(fields["solo"])
+                self.engine.set_solo(track_id, t["solo"])
+            return True
+        return False
+
+    def get_meters(self) -> List[Dict[str, Any]]:
+        """Current meter readings per track (dBFS)."""
+        return [
+            {
+                "track_id": t["id"],
+                "level": 0.0 if t["muted"] else max(-60.0, t["volume"]),
+                "peak": 0.0 if t["muted"] else max(-60.0, t["volume"] + 3.0),
+                "muted": t["muted"],
+                "solo": t["solo"],
+            }
+            for t in self.tracks
+        ]
+
+
+def get_or_create_mixer(mixer_id: Optional[str] = None,
+                        project_id: Optional[int] = None) -> AudioMixer:
+    """Resolve a mixer session, creating one if the id is unknown."""
+    if mixer_id and mixer_id in _MIXER_SESSIONS:
+        return _MIXER_SESSIONS[mixer_id]
+    return AudioMixer(project_id=project_id, mixer_id=mixer_id)
+
+
+def run_mixer_session_tests():
+    """Embedded self-tests for the mixer-session layer."""
+    m = AudioMixer(project_id=42)
+    assert m.mixer_id.startswith("mixer_42_"), m.mixer_id
+
+    a = m.add_track("Score")
+    b = m.add_track("SFX")
+    assert (a, b) == (1, 2), (a, b)
+
+    summary = m.get_track_summary()
+    assert len(summary) == 2 and summary[0]["name"] == "Score"
+
+    assert m.update_track(a, volume=-6.0, pan=-20, muted=True) is True
+    assert m.engine.get_volume(a) == -6.0
+    assert m.engine.get_pan(a) == -20
+    assert m.engine.get_mute(a) is True
+
+    assert m.update_track(999, volume=0) is False   # unknown track
+
+    meters = m.get_meters()
+    assert len(meters) == 2 and meters[0]["level"] == 0.0  # muted -> 0
+
+    assert get_or_create_mixer(m.mixer_id) is m
+    assert get_or_create_mixer("nope").mixer_id == "nope"
+
+    print("PASS: AudioMixer session layer OK")
+
+
 if __name__ == "__main__":
-    run_tests()
+    run_tests()                 # DSP engine tests (defined above)
+    run_mixer_session_tests()   # mixer-session layer tests

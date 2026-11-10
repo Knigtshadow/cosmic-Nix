@@ -1,0 +1,18 @@
+{
+  "update_id": "upd-20261006-102216-Cosmic-nix-update.html",
+  "name": "Cosmic-nix-update.html",
+  "origin": "D:\\AI projects\\Users\\Local\\hermes\\profiles\\local\\attachments\\Cosmic-nix-update.html",
+  "imported_at": "2026-10-06T10:22:16",
+  "files": [
+    {
+      "rel_path": "Cosmic-nix-update1.html",
+      "size": 93448,
+      "sha256": "8c81f152b62fe5b6008aef541658f15555b894826536b215a6c9bd3bfcd3d5c1",
+      "kind": "design",
+      "detected": "html+babel"
+    }
+  ],
+  "category": "complete_frontend_redesign",
+  "status": "IMPORTED",
+  "notes": []
+}

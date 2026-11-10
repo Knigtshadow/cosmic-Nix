@@ -6,45 +6,20 @@
     <title>Creative Studio - Dark Phoenix Motion Suite & Cosmos</title>
     
     <!-- React & ReactDOM -->
-    <script crossorigin src="/vite/vendor/react.production.min.js"></script>
-    <script crossorigin src="/vite/vendor/react-dom.production.min.js"></script>
+    <script src="/vite/vendor/react.development.js"></script>
+    <script src="/vite/vendor/react-dom.development.js"></script>
     
     <!-- Babel for JSX -->
-    <script crossorigin src="/vite/vendor/babel.min.js"></script>
+    <script src="/vite/vendor/babel.min.js"></script>
     
     <!-- Tailwind CSS -->
-    <script src="/vite/vendor/tailwind.min.js"></script>
+    <link rel="stylesheet" href="/vite/vendor/tailwind.css">
     
     <!-- Three.js for 3D Cosmos Background & 3D Camera Orbit Simulation -->
     <script src="/vite/vendor/three.min.js"></script>
 
     <!-- FontAwesome for icons -->
     <link rel="stylesheet" href="/vite/vendor/fontawesome/css/all.min.css">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        phoenix: {
-                            bg: '#0d0f12',
-                            panel: '#15181e',
-                            border: '#242933',
-                            hover: '#1e232d',
-                            accent: '#6366f1',
-                            highlight: '#38bdf8',
-                            text: '#f1f5f9',
-                            muted: '#94a3b8'
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'Menlo', 'monospace']
-                    }
-                }
-            }
-        }
-    </script>
 
     <style>
         body {
@@ -743,7 +718,7 @@
                                 <PropSection title="Lens">
                                     <PropSlider label="Focal Length" min={15} max={200} val={props.focalLength} layerType={stateKey} propKey="focalLength" unit="mm" />
                                     <PropSlider label="Zoom" min={100} max={5000} val={props.zoom} layerType={stateKey} propKey="zoom" />
-                                    <PropSlider label="Angle of View" min={1} max={179} val={Math.round(2 * Math.atan(36 / (2 * props.focalLength)) * (180 / Math.PI))} layerType={stateKey} propKey="zoom" unit="°" />
+                                    <div className="flex justify-between items-center text-phoenix-muted text-[10px]"><span className="w-24 truncate">Angle of View</span><span className="font-mono text-indigo-300 text-[9px]">{Math.round(2 * Math.atan(36 / (2 * props.focalLength)) * (180 / Math.PI))}°</span></div>
                                 </PropSection>
                                 <PropSection title="Depth of Field">
                                     <PropSelect label="Iris Shape" val={props.irisShape} layerType={stateKey} propKey="irisShape" options={['Circular', 'Fast Rectangle', 'Triangle', 'Hexagon']} />
@@ -868,7 +843,7 @@
 
                         <div className="flex bg-phoenix-bg rounded-lg p-1 border border-phoenix-border">
                             <button onClick={() => handleWorkspaceChange('cosmos')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${workspace === 'cosmos' ? 'bg-phoenix-accent text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-phoenix-muted hover:text-white'}`}>
-                                <i className="fa-solid fa-galaxy"></i> Cosmos
+                                <i className="fa-solid fa-star"></i> Cosmos
                             </button>
                             <button onClick={() => handleWorkspaceChange('crimson')} className={`px-5 py-1.5 rounded-md text-xs font-semibold transition-all duration-300 flex items-center gap-2 ${workspace === 'crimson' ? 'bg-phoenix-accent text-white shadow-lg shadow-indigo-500/25 scale-[1.02]' : 'text-phoenix-muted hover:text-white'}`}>
                                 <i className="fa-solid fa-film"></i> Crimson
@@ -879,7 +854,7 @@
                             <span className="bg-phoenix-panel px-3 py-1.5 rounded-md border border-phoenix-border text-phoenix-muted font-mono">
                                 <i className="fa-solid fa-bolt text-yellow-400 mr-1.5"></i> Layer: <strong className="text-white">{selectedLayer.name}</strong>
                             </span>
-                            <button className="bg-phoenix-highlight text-black font-semibold px-4 py-1.5 rounded-md hover:bg-sky-400 transition-colors shadow-lg">
+                            <button disabled title="Rendering is not implemented yet" className="bg-phoenix-highlight text-black font-semibold px-4 py-1.5 rounded-md opacity-50 cursor-not-allowed shadow-lg">
                                 <i className="fa-solid fa-play mr-1.5"></i> Render Suite
                             </button>
                         </div>
@@ -961,7 +936,7 @@
                                                     </div>
                                                 </div>
                                             ))}
-                                            <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
+                                            <button disabled title="Adding effects is not implemented yet" className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold opacity-50 cursor-not-allowed mt-4">
                                                 <i className="fa-solid fa-plus mr-1.5"></i> Add New Effect
                                             </button>
                                         </div>
@@ -1207,7 +1182,7 @@
                                                             </div>
                                                         </div>
                                                     ))}
-                                                    <button className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold hover:bg-indigo-600/30 transition-colors mt-4">
+                                                    <button disabled title="Adding effects is not implemented yet" className="w-full py-2 bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 rounded-lg font-semibold opacity-50 cursor-not-allowed mt-4">
                                                         <i className="fa-solid fa-plus mr-1.5"></i> Add New Effect
                                                     </button>
                                                 </div>

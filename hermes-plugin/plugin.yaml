@@ -1,0 +1,6 @@
+name: ui-update-engine
+version: 1.0.0
+description: "Safely integrate new frontend designs into existing applications without breaking their architecture. UPDATE THE DESIGN. PRESERVE THE APPLICATION."
+author: "UI Update Engine"
+license: "MIT"
+pip_dependencies: []

@@ -1,0 +1,33 @@
+{
+  "name": "cosmic-nix",
+  "version": "5.0.0",
+  "description": "Cosmic Nix v5.0 — Creative Motion Studio & Hybrid Visual Editor",
+  "main": "frontend/electron/main.cjs",
+  "private": true,
+  "scripts": {
+    "desktop": "npm --prefix frontend run desktop:electron",
+    "atelier": "npm --prefix atelier run desktop",
+    "atelier:dev": "npm --prefix atelier run dev",
+    "electron": "npm --prefix frontend run desktop:electron",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "build:atelier": "npm --prefix atelier run build",
+    "build:electron": "node frontend/scripts/build_electron_app.cjs",
+    "build:atelier:electron": "node atelier/scripts/build_electron_app.cjs",
+    "dist": "npm run build && npm run build:electron",
+    "dist:all": "npm run build && npm run build:electron && npm run build:atelier && npm run build:atelier:electron",
+    "backend": "python backend/server.py",
+    "test:backend": "python -m pytest backend/test_api.py -v",
+    "test:frontend": "npm --prefix frontend run test:run"
+  },
+  "keywords": [
+    "motion-graphics",
+    "after-effects",
+    "node-editor",
+    "electron",
+    "react",
+    "webgpu"
+  ],
+  "author": "Cosmic Nix Team",
+  "license": "UNLICENSED"
+}

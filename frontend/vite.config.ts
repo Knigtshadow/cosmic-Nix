@@ -1,24 +1,23 @@
 import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
   root: '.',
   appType: 'spa',
-  // Assets are served from the backend at /vite/*, so emit absolute URLs
-  // that match. This makes the BUILT index.html directly servable at '/'
-  // (no hand-maintained loader script needed).
   base: '/vite/',
+  publicDir: '../backend/static/vite',
+  plugins: [react()],
   build: {
-    outDir: '../backend/static/vite',   // bundle ONLY into subdirectory — never touches index.html
-    emptyOutDir: true,
+    outDir: '../backend/static/vite',
+    emptyOutDir: false,
+    copyPublicDir: false,
     assetsDir: '.',
     rollupOptions: {
       input: {
         main: './index.html',
       },
       output: {
-        // Stable entry/chunk names so the hand-maintained backend/static/index.html
-        // loader fallback (`/vite/main.js`) resolves to the latest build.
-        // emptyOutDir:true above still purges stale files each build.
         entryFileNames: 'main.js',
         chunkFileNames: '[name].js',
         assetFileNames: '[name].[ext]',
@@ -31,13 +30,27 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': './src',
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
     extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],
   },
   server: {
+    host: '0.0.0.0',
     port: 5173,
     strictPort: true,
+    hmr: {
+      overlay: true,
+    },
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:5000',
+        changeOrigin: true,
+      },
+    },
   },
   // @ts-expect-error -- vitest type not available in vanilla TS resolution
   test: {

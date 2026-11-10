@@ -41,6 +41,9 @@ __pycache__/
 local-remote.git/objects/
 local-remote.git/refs/
 local-remote.git/pack/
+local-remote.git/info/
+local-remote.git/
+
 
 # Test scripts (temporary)
 backend/test_routes.py
@@ -60,3 +63,13 @@ backend/remove_duplicates.py
 # Test artifacts
 frontend/test-results/
 frontend/playwright-report/
+
+# Project-local updater runtime state
+Incoming/
+Processing/
+Applied/
+Rejected/
+Backups/
+Reports/
+ProjectProfiles/
+UpdateHistory/

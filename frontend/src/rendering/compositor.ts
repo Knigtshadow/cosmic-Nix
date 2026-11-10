@@ -11,6 +11,8 @@ import {
 } from './types';
 import { createQuadGeometry, createViewMatrix, multiplyMat3, createTranslationMatrix, createScaleMatrix, createRotationMatrix, createIdentityMatrix } from './layer-quad.ts';
 import { renderLayerToTexture } from './effects/effect-chain.ts';
+import { LutStage } from '../color/lut-stage.ts';
+import type { CubeLut } from '../color/cube-lut.ts';
 
 const GL_FALLBACK_ERROR = 'WebGL2 not available — compositor running in CPU fallback mode';
 
@@ -23,6 +25,7 @@ export class Compositor {
   private layers: Map<string, CompositorLayer> = new Map();
   private renderableTextures: Map<string, { texture: WebGLTexture; width: number; height: number }> = new Map();
   private shaderPrograms: Map<string, ShaderProgram> = new Map();
+  private lutStage: LutStage | null = null;
   private animFrameId: number | null = null;
   private isInitialized = false;
   private fallbackMode = false;
@@ -104,8 +107,26 @@ export class Compositor {
       if (p) this.shaderPrograms.set(effect, p);
     });
 
+    // Output colour pipeline: .cube/.3dl LUT applied to the composited frame
+    this.lutStage = new LutStage(this.gl!);
+
     this.isInitialized = true;
     return true;
+  }
+
+  /** Apply a parsed LUT to the composited output. Pass null to clear. */
+  setLut(lut: CubeLut | null): void {
+    if (!this.gl || !this.lutStage) return;
+    this.lutStage.setLut(lut);
+  }
+
+  /** Mix between ungraded and graded output, 0..1. */
+  setLutIntensity(intensity: number): void {
+    this.lutStage?.setIntensity(intensity);
+  }
+
+  get lutEnabled(): boolean {
+    return this.lutStage?.hasLut ?? false;
   }
 
   private resize(): void {
@@ -188,9 +209,29 @@ export class Compositor {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
+    // With a LUT active, layers composite into an offscreen target and the
+    // LUT pass reads that texture onto the canvas (one grade per frame).
+    let target: WebGLFramebuffer | null = null;
+    if (this.lutStage?.hasLut) {
+      target = this.lutStage.ensureTarget(w, h);
+      if (target) this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, target);
+    }
+
     // Clear to transparent black
     this.gl.clearColor(0, 0, 0, 0);
     this.gl.clear(this.gl.COLOR_BUFFER_BIT);
+
+    this.drawLayers(w, h);
+
+    if (target && this.lutStage) {
+      this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+      const sourceTexture = this.lutStage.targetTexture;
+      if (sourceTexture) this.lutStage.apply(sourceTexture, w, h);
+    }
+  }
+
+  private drawLayers(w: number, h: number): void {
+    if (!this.gl) return;
 
     // Sort layers by Y position (painter's algorithm — higher Y = further back)
     const sorted = Array.from(this.layers.values()).sort((a, b) => a.y - b.y);
@@ -265,6 +306,8 @@ export class Compositor {
       this.shaderPrograms.forEach((prog) => this.gl.deleteProgram(prog.program));
       if (this.quadVAO) this.gl.deleteVertexArray(this.quadVAO);
     }
+    this.lutStage?.dispose();
+    this.lutStage = null;
     this.layers.clear();
     this.renderableTextures.clear();
     this.shaderPrograms.clear();

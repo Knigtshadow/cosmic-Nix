@@ -239,21 +239,29 @@ class Database:
         self.conn.commit()
     
     def execute(self, sql: str, params: tuple = ()) -> sqlite3.Cursor:
-        """Execute SQL query"""
-        return self.cursor.execute(sql, params)
+        """Execute SQL query.
+
+        Uses a fresh cursor per call. Reusing one long-lived cursor raises
+        "Recursive use of cursors not allowed" whenever a query is issued while
+        another result set from the same cursor is still open.
+        """
+        return self.conn.execute(sql, params)
     
     def fetch_one(self, sql: str, params: tuple = ()) -> Optional[Dict]:
         """Fetch single row as dict"""
-        self.cursor.execute(sql, params)
-        row = self.cursor.fetchone()
+        cur = self.conn.execute(sql, params)
+        row = cur.fetchone()
+        cur.close()
         if row:
             return dict(row)
         return None
     
     def fetch_all(self, sql: str, params: tuple = ()) -> List[Dict]:
         """Fetch all rows as list of dicts"""
-        self.cursor.execute(sql, params)
-        return [dict(row) for row in self.cursor.fetchall()]
+        cur = self.conn.execute(sql, params)
+        rows = [dict(row) for row in cur.fetchall()]
+        cur.close()
+        return rows
     
     def insert(self, table: str, data: Dict) -> int:
         """Insert record and return ID"""
@@ -262,9 +270,11 @@ class Database:
         values = tuple(data.values())
         
         sql = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
-        self.cursor.execute(sql, values)
+        cur = self.conn.execute(sql, values)
         self.conn.commit()
-        return self.cursor.lastrowid
+        last_id = cur.lastrowid
+        cur.close()
+        return last_id
     
     def update(self, table: str, data: Dict, where: str, where_params: tuple) -> int:
         """Update records"""
@@ -272,16 +282,20 @@ class Database:
         values = tuple(data.values()) + where_params
         
         sql = f"UPDATE {table} SET {set_clause} WHERE {where}"
-        self.cursor.execute(sql, values)
+        cur = self.conn.execute(sql, values)
         self.conn.commit()
-        return self.cursor.rowcount
+        n = cur.rowcount
+        cur.close()
+        return n
     
     def delete(self, table: str, where: str, params: tuple) -> int:
         """Delete records"""
         sql = f"DELETE FROM {table} WHERE {where}"
-        self.cursor.execute(sql, params)
+        cur = self.conn.execute(sql, params)
         self.conn.commit()
-        return self.cursor.rowcount
+        n = cur.rowcount
+        cur.close()
+        return n
     
     def close(self):
         """Close database connection"""
@@ -618,11 +632,12 @@ class Database:
     
     def set_setting(self, key: str, value: str):
         """Set system setting"""
-        self.cursor.execute(
+        cur = self.conn.execute(
             'INSERT OR REPLACE INTO system_settings (key, value) VALUES (?, ?)',
             (key, value)
         )
         self.conn.commit()
+        cur.close()
     
     def get_setting(self, key: str) -> Optional[str]:
         """Get system setting"""

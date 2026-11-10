@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Cosmic Nix — Creative Studio Phoenix",
+  "version": "5.0.0",
+  "identifier": "com.cosmicnix.phoenix",
+  "build": {
+    "beforeDevCommand": "npm --prefix frontend run dev",
+    "devUrl": "http://localhost:5173/vite/",
+    "beforeBuildCommand": "npm --prefix frontend run build",
+    "frontendDist": "../backend/static/vite"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Cosmic Nix — Creative Studio Phoenix v5.0",
+        "width": 1600,
+        "height": 960,
+        "minWidth": 1200,
+        "minHeight": 760,
+        "decorations": false,
+        "transparent": true,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp"
+      }
+    }
+  }
+}
