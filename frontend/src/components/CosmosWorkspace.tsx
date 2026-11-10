@@ -43,6 +43,15 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
     modifierPipelines,
     reorderLayerModifiers,
     setShowRenderModal,
+    cosmosPan,
+    setCosmosPan,
+    cosmosZoom,
+    setCosmosZoom,
+    resetCosmosView,
+    setShowSettingsModal,
+    showMicroLodBadges,
+    starfieldDensity,
+    snapToGrid,
   } = useStudioStore();
 
   const [showLayersModal, setShowLayersModal] = useState(false);
@@ -71,24 +80,98 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
 
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
 
-  // Shift + Spacebar shortcut for Fuzzy Tool / Node Picker
+  const isPanningRef = useRef(false);
+  const panStartRef = useRef({ x: 0, y: 0 });
+  const [isSpacePressed, setIsSpacePressed] = useState(false);
+
+  // Keyboard Shortcuts: Zoom (+ / - / 0), Spacebar Pan, Search (Shift+Space)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
+
       if (e.shiftKey && e.code === 'Space') {
         e.preventDefault();
         setShowSearchModal((prev) => !prev);
+      } else if (e.code === 'Space' && !isInput) {
+        setIsSpacePressed(true);
+      } else if ((e.key === '=' || e.key === '+') && !isInput) {
+        e.preventDefault();
+        setCosmosZoom((z) => Math.min(2.5, +(z + 0.1).toFixed(2)));
+      } else if ((e.key === '-' || e.key === '_') && !isInput) {
+        e.preventDefault();
+        setCosmosZoom((z) => Math.max(0.25, +(z - 0.1).toFixed(2)));
+      } else if (e.key === '0' && !isInput) {
+        e.preventDefault();
+        resetCosmosView();
       } else if (e.key === 'Escape') {
         setShowSearchModal(false);
+        setShowLayersModal(false);
+        setShowAstralProps(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
-  // HMR-Safe 15,000-Star Three.js Particle Field (Exact Cosmic_Nix_Alpha.html implementation)
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setIsSpacePressed(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [setCosmosZoom, resetCosmosView]);
+
+  // Smooth Canvas Zoom on Mouse Wheel (Centered on Pointer)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const onWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target.closest('.custom-scrollbar') ||
+        target.tagName === 'INPUT' ||
+        target.tagName === 'SELECT' ||
+        target.tagName === 'TEXTAREA'
+      ) {
+        return;
+      }
+      e.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left;
+      const mouseY = e.clientY - rect.top;
+
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      const nextZoom = Math.max(0.25, Math.min(2.5, +(cosmosZoom * factor).toFixed(3)));
+
+      const mouseCanvasX = (mouseX - cosmosPan.x) / cosmosZoom;
+      const mouseCanvasY = (mouseY - cosmosPan.y) / cosmosZoom;
+
+      const newPanX = mouseX - mouseCanvasX * nextZoom;
+      const newPanY = mouseY - mouseCanvasY * nextZoom;
+
+      setCosmosZoom(nextZoom);
+      setCosmosPan({ x: newPanX, y: newPanY });
+    };
+
+    container.addEventListener('wheel', onWheel, { passive: false });
+    return () => container.removeEventListener('wheel', onWheel);
+  }, [cosmosZoom, cosmosPan, setCosmosZoom, setCosmosPan]);
+
+  // HMR-Safe Three.js Particle Field (Configurable Starfield Density)
   useEffect(() => {
     const canvas = starCanvasRef.current;
     if (!canvas) return;
+
+    if (starfieldDensity === 'off') {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
 
     let renderer: THREE.WebGLRenderer | null = null;
     let animId = 0;
@@ -116,7 +199,7 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
         return new THREE.CanvasTexture(c);
       };
 
-      const starCount = 15000;
+      const starCount = starfieldDensity === 'low' ? 5000 : 15000;
       const starGeo = new THREE.BufferGeometry();
       const starPos = new Float32Array(starCount * 3);
       const starColors = new Float32Array(starCount * 3);
@@ -207,7 +290,7 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
         if (animId) cancelAnimationFrame(animId);
       };
     }
-  }, []);
+  }, [starfieldDensity]);
 
   const getPortCoords = useCallback(
     (nodeId: string, rowIndex: number, isOutput: boolean) => {
@@ -225,7 +308,7 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
     const tensionX = Math.max(dx * 0.5, 50);
     const droop = dx * 0.12;
     return `M ${pOut.x} ${pOut.y} C ${pOut.x + tensionX} ${pOut.y + droop}, ${pIn.x - tensionX} ${pIn.y + droop}, ${pIn.x} ${pIn.y}`;
-  }, []);
+  }, [starfieldDensity]);
 
   const isPortConnected = useCallback(
     (nodeId: string, portId: string, isOutput: boolean) => {
@@ -259,10 +342,9 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
     setIsWiring(true);
     setWiringStart({ node: nodeId, row: rowIndex, isOutput, portId });
     const rect = containerRef.current?.getBoundingClientRect();
-    setMousePos({
-      x: e.clientX - (rect?.left || 0),
-      y: e.clientY - (rect?.top || 0),
-    });
+    const canvasX = (e.clientX - (rect?.left || 0) - cosmosPan.x) / cosmosZoom;
+    const canvasY = (e.clientY - (rect?.top || 0) - cosmosPan.y) / cosmosZoom;
+    setMousePos({ x: canvasX, y: canvasY });
   };
 
   const finishWiringTo = (nodeId: string, rowIndex: number, isOutput: boolean, portId: string) => {
@@ -294,22 +376,37 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
 
   useEffect(() => {
     const onMouseMove = (e: MouseEvent) => {
+      if (isPanningRef.current) {
+        setCosmosPan({
+          x: e.clientX - panStartRef.current.x,
+          y: e.clientY - panStartRef.current.y,
+        });
+        return;
+      }
+
       const rect = containerRef.current?.getBoundingClientRect();
-      const relX = e.clientX - (rect?.left || 0);
-      const relY = e.clientY - (rect?.top || 0);
-      setMousePos({ x: relX, y: relY });
+      const canvasX = (e.clientX - (rect?.left || 0) - cosmosPan.x) / cosmosZoom;
+      const canvasY = (e.clientY - (rect?.top || 0) - cosmosPan.y) / cosmosZoom;
+      setMousePos({ x: canvasX, y: canvasY });
 
       if (draggingNode.current) {
         const id = draggingNode.current;
+        let newX = canvasX - dragOffset.current.x;
+        let newY = canvasY - dragOffset.current.y;
+        if (snapToGrid) {
+          newX = Math.round(newX / 20) * 20;
+          newY = Math.round(newY / 20) * 20;
+        }
         updateNodePosition(
           id,
-          Math.max(10, relX - dragOffset.current.x),
-          Math.max(50, relY - dragOffset.current.y)
+          Math.max(10, newX),
+          Math.max(40, newY)
         );
       }
     };
 
     const onMouseUp = () => {
+      isPanningRef.current = false;
       if (draggingNode.current && hoveredEdgeId) {
         // Drop-on-Wire Auto-Splicing!
         spliceNodeOnEdge(draggingNode.current, hoveredEdgeId);
@@ -328,9 +425,13 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
     };
-  }, [isWiring, hoveredEdgeId, updateNodePosition, spliceNodeOnEdge]);
+  }, [isWiring, hoveredEdgeId, updateNodePosition, spliceNodeOnEdge, cosmosPan, cosmosZoom, snapToGrid, setCosmosPan]);
 
   const handleNodeMouseDown = (e: React.MouseEvent, id: string) => {
+    if (e.button === 1 || isSpacePressed) {
+      // Middle Mouse Button or Space held -> Allow canvas pan
+      return;
+    }
     const target = e.target as HTMLElement;
     if (
       target.classList.contains('property-port') ||
@@ -347,12 +448,24 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
       setSelectedLayerId(nodeObj.layerId);
     }
     const rect = containerRef.current?.getBoundingClientRect();
-    const relX = e.clientX - (rect?.left || 0);
-    const relY = e.clientY - (rect?.top || 0);
+    const canvasX = (e.clientX - (rect?.left || 0) - cosmosPan.x) / cosmosZoom;
+    const canvasY = (e.clientY - (rect?.top || 0) - cosmosPan.y) / cosmosZoom;
     dragOffset.current = {
-      x: relX - (nodeObj?.x || 0),
-      y: relY - (nodeObj?.y || 0),
+      x: canvasX - (nodeObj?.x || 0),
+      y: canvasY - (nodeObj?.y || 0),
     };
+  };
+
+  const handleContainerMouseDown = (e: React.MouseEvent) => {
+    // Middle Mouse Button (1) or Spacebar + Left Mouse Button (0)
+    if (e.button === 1 || (e.button === 0 && isSpacePressed)) {
+      e.preventDefault();
+      isPanningRef.current = true;
+      panStartRef.current = {
+        x: e.clientX - cosmosPan.x,
+        y: e.clientY - cosmosPan.y,
+      };
+    }
   };
 
   const classicNodeIds = new Set(['media', 'audioNode', 'textNode', 'shapeNode', 'cameraNode']);
@@ -381,37 +494,44 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
   return (
     <div
       ref={containerRef}
-      className="relative flex-1 w-full h-full overflow-hidden select-none bg-[#0d0f12]"
+      onMouseDown={handleContainerMouseDown}
+      className={`relative flex-1 w-full h-full overflow-hidden select-none bg-[#0d0f12] ${
+        isSpacePressed ? 'cursor-grab active:cursor-grabbing' : ''
+      }`}
     >
-      {/* 15,000-Star Three.js WebGL Background */}
-      <canvas ref={starCanvasRef} id="cosmos-canvas" />
+      {/* Three.js WebGL Particle Background (Respects starfieldDensity) */}
+      <canvas
+        ref={starCanvasRef}
+        id="cosmos-canvas"
+        className={starfieldDensity === 'off' ? 'hidden' : 'block absolute inset-0 pointer-events-none'}
+      />
 
       {/* Top-Left: Floating Layers & PDG Hub Pill + Modal */}
-      <div className="absolute top-3 left-4 z-50">
+      <div className="absolute top-2.5 left-3 z-50">
         <button
           onClick={() => setShowLayersModal(!showLayersModal)}
-          className="floating-layers-bubble bg-phoenix-panel border border-purple-500/40 text-purple-300 px-3.5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold cursor-pointer"
+          className="bg-[#121622]/90 border border-purple-500/35 hover:border-purple-400 text-purple-300 px-3 py-1.5 rounded-lg flex items-center gap-2 text-[11px] font-semibold cursor-pointer shadow-lg backdrop-blur-md transition-all"
         >
-          <i className="fa-solid fa-layer-group text-sm"></i>
-          <span>Layers &amp; PDG Hub ({layers.length})</span>
-          <div className="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></div>
+          <i className="fa-solid fa-layer-group text-xs text-purple-400"></i>
+          <span>Layers &amp; Hub ({layers.length})</span>
+          <div className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse"></div>
         </button>
 
         {showLayersModal && (
-          <div className="absolute top-11 left-0 w-80 phoenix-panel p-4 z-50 shadow-2xl border border-phoenix-border rounded-xl">
-            <div className="flex justify-between items-center pb-2.5 border-b border-phoenix-border mb-2.5 text-xs font-bold text-white">
+          <div className="absolute top-10 left-0 w-72 phoenix-panel p-3 z-50 shadow-2xl border border-phoenix-border rounded-xl">
+            <div className="flex justify-between items-center pb-2 border-b border-phoenix-border mb-2 text-xs font-bold text-white">
               <span className="flex items-center gap-2">
                 <i className="fa-solid fa-layer-group text-purple-400"></i>
-                All Composition Layers ({layers.length})
+                Composition Layers ({layers.length})
               </span>
               <button
                 onClick={() => setShowLayersModal(false)}
                 className="text-phoenix-muted hover:text-white cursor-pointer"
               >
-                <i className="fa-solid fa-times"></i>
+                <i className="fa-solid fa-times text-xs"></i>
               </button>
             </div>
-            <div className="space-y-1.5 max-h-64 overflow-y-auto text-[11px] custom-scrollbar">
+            <div className="space-y-1 max-h-60 overflow-y-auto text-[11px] custom-scrollbar">
               {layers.map((layer) => (
                 <div
                   key={layer.id}
@@ -419,7 +539,7 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
                     setSelectedLayerId(layer.id);
                     setShowLayersModal(false);
                   }}
-                  className={`flex items-center justify-between px-3 py-2 rounded border cursor-pointer transition-colors ${
+                  className={`flex items-center justify-between px-2.5 py-1.5 rounded border cursor-pointer transition-colors ${
                     selectedLayerId === layer.id
                       ? 'bg-indigo-600/20 border-indigo-500 text-white'
                       : 'bg-phoenix-bg border-phoenix-border text-gray-300 hover:bg-phoenix-hover'
@@ -428,7 +548,7 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
                   <span className="truncate">
                     {layer.id}. {layer.name}
                   </span>
-                  <span className="text-[9px] font-mono text-phoenix-muted uppercase bg-black/40 px-2 py-0.5 rounded shrink-0 ml-2">
+                  <span className="text-[8px] font-mono text-phoenix-muted uppercase bg-black/40 px-1.5 py-0.5 rounded shrink-0 ml-1.5">
                     {layer.type}
                   </span>
                 </div>
@@ -438,79 +558,126 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
         )}
       </div>
 
-      {/* Top-Center: 3-Tier Semantic Zoom HUD & Topology Mode Switcher */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 bg-[#131722]/90 border border-white/10 px-3 py-1 rounded-full shadow-2xl backdrop-blur-md text-[10px] font-mono">
-        <span className="text-sky-400 font-bold hidden xl:inline">{zoomTierLabel}</span>
-        <div className="flex items-center gap-1">
-          {[
-            { label: 'Macro Plan (25%)', z: 30 },
-            { label: 'Meso DAG (85%)', z: 85 },
-            { label: 'Micro Modifiers (140%)', z: 140 },
-          ].map((preset) => (
-            <button
-              key={preset.label}
-              onClick={() => setSemanticZoom(preset.z)}
-              className={`px-2 py-0.5 rounded-full transition-all cursor-pointer ${
-                Math.abs(semanticZoom - preset.z) < 20
-                  ? 'bg-indigo-500 text-white font-bold shadow'
-                  : 'bg-black/40 text-slate-400 hover:text-white'
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
+      {/* Top-Center: Sleek High-Density Cosmos Canvas HUD */}
+      <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-1.5 bg-[#0f131c]/90 border border-white/10 px-2.5 py-1 rounded-xl shadow-2xl backdrop-blur-md text-[11px] font-mono">
+        {/* Zoom Out Button */}
+        <button
+          onClick={() => setCosmosZoom((z) => Math.max(0.25, +(z - 0.1).toFixed(2)))}
+          className="w-6 h-6 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
+          title="Zoom Out (-)"
+        >
+          <i className="fa-solid fa-minus text-[10px]"></i>
+        </button>
 
-        <span className="text-slate-600">|</span>
+        {/* Zoom Readout & Quick Reset */}
+        <button
+          onClick={resetCosmosView}
+          className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 font-bold hover:bg-indigo-500/30 transition-colors cursor-pointer text-[10px]"
+          title="Reset Zoom to 85% (Key: 0)"
+        >
+          {Math.round(cosmosZoom * 100)}%
+        </button>
 
+        {/* Zoom In Button */}
+        <button
+          onClick={() => setCosmosZoom((z) => Math.min(2.5, +(z + 0.1).toFixed(2)))}
+          className="w-6 h-6 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center text-xs transition-colors cursor-pointer"
+          title="Zoom In (+)"
+        >
+          <i className="fa-solid fa-plus text-[10px]"></i>
+        </button>
+
+        <span className="text-white/15 mx-0.5">|</span>
+
+        {/* Fit / Reset Canvas */}
+        <button
+          onClick={resetCosmosView}
+          className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer text-[10px] flex items-center gap-1"
+          title="Center Canvas View"
+        >
+          <i className="fa-solid fa-arrows-to-dot text-[9px] text-sky-400"></i>
+          <span>Fit</span>
+        </button>
+
+        <span className="text-white/15 mx-0.5">|</span>
+
+        {/* Topology Filter */}
         <button
           onClick={() => setNodeViewFilter(nodeViewFilter === 'full12' ? 'classic5' : 'full12')}
-          className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 hover:bg-amber-500/25 cursor-pointer"
-          title="Switch between Full 12-Node PDG+DAG and Classic 5-Node View"
+          className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer ${
+            nodeViewFilter === 'full12'
+              ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+              : 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
+          }`}
+          title="Toggle Full 12-Node Graph vs Classic 5-Node"
         >
-          {nodeViewFilter === 'full12' ? '12-Node PDG+DAG' : 'Classic 5-Node'}
+          {nodeViewFilter === 'full12' ? '12-Node' : '5-Node'}
         </button>
 
+        <span className="text-white/15 mx-0.5">|</span>
+
+        {/* Node Search Palette */}
         <button
           onClick={() => setShowSearchModal(true)}
-          className="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
-          title="Quick Node Picker (Shift+Spacebar)"
+          className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer text-[10px] flex items-center gap-1"
+          title="Quick Node Picker (Shift+Space)"
         >
-          <i className="fa-solid fa-magnifying-glass mr-1 text-sky-400"></i>
-          Shift+Space
+          <i className="fa-solid fa-magnifying-glass text-[9px] text-sky-400"></i>
+          <span>Search</span>
+          <kbd className="text-[8px] bg-black/40 px-1 py-0.2 rounded border border-white/10 text-slate-400">
+            ⇧Space
+          </kbd>
         </button>
+
+        <span className="text-white/15 mx-0.5">|</span>
+
+        {/* Canvas Settings */}
+        <button
+          onClick={() => setShowSettingsModal(true)}
+          className="w-6 h-6 rounded bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          title="Canvas Layout & Navigation Settings"
+        >
+          <i className="fa-solid fa-gear text-[10px]"></i>
+        </button>
+      </div>
+
+      {/* Subtle Bottom Navigation Tip Pill */}
+      <div className="absolute bottom-2.5 right-4 z-40 hidden md:flex items-center gap-2 bg-[#090b10]/80 border border-white/5 px-2.5 py-1 rounded-lg text-[9px] font-mono text-slate-400 backdrop-blur-sm pointer-events-none">
+        <span><kbd className="text-slate-300">MMB</kbd> or <kbd className="text-slate-300">Space+Drag</kbd> to Pan</span>
+        <span>•</span>
+        <span><kbd className="text-slate-300">Wheel</kbd> to Zoom</span>
       </div>
 
       {/* Right-Edge: Astral Starry Inspector Toggle Handle & Slide-Out Drawer */}
       <div className="absolute right-0 top-1/2 -translate-y-1/2 z-50 flex items-center">
         <button
           onClick={() => setShowAstralProps(!showAstralProps)}
-          className="bg-phoenix-panel border-l border-y border-indigo-500/50 text-indigo-300 px-2.5 py-6 rounded-l-xl hover:bg-phoenix-hover transition-all shadow-2xl flex flex-col items-center gap-3 text-xs font-semibold cursor-pointer backdrop-blur"
+          className="bg-phoenix-panel border-l border-y border-indigo-500/50 text-indigo-300 px-2 py-5 rounded-l-xl hover:bg-phoenix-hover transition-all shadow-2xl flex flex-col items-center gap-2.5 text-xs font-semibold cursor-pointer backdrop-blur"
           title="Toggle Astral Starry Inspector"
         >
           <i
             className={`fa-solid ${
               showAstralProps ? 'fa-chevron-right' : 'fa-chevron-left'
-            } text-indigo-400 animate-pulse`}
+            } text-indigo-400 text-xs`}
           ></i>
-          <span style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}>
+          <span style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }} className="text-[11px] tracking-wider">
             Astral Inspector
           </span>
         </button>
       </div>
 
       <div
-        className={`absolute top-0 right-0 w-84 h-full astral-starry-drawer z-50 p-4 flex flex-col overflow-y-auto ${
+        className={`absolute top-0 right-0 w-80 h-full astral-starry-drawer z-50 p-3.5 flex flex-col overflow-y-auto ${
           showAstralProps
             ? 'translate-x-0 opacity-100'
             : 'translate-x-full opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex justify-between items-center pb-2.5 border-b border-indigo-500/30 mb-3 text-xs font-bold text-white">
-          <div className="flex gap-3">
+        <div className="flex justify-between items-center pb-2 border-b border-indigo-500/30 mb-2.5 text-xs font-bold text-white">
+          <div className="flex gap-2">
             <button
               onClick={() => setActiveTabPanel('properties')}
-              className={`pb-1 transition-colors cursor-pointer ${
+              className={`pb-1 text-[11px] transition-colors cursor-pointer ${
                 activeTabPanel === 'properties'
                   ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold'
                   : 'text-phoenix-muted hover:text-white'
@@ -520,17 +687,17 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
             </button>
             <button
               onClick={() => setActiveTabPanel('effects')}
-              className={`pb-1 transition-colors cursor-pointer ${
+              className={`pb-1 text-[11px] transition-colors cursor-pointer ${
                 activeTabPanel === 'effects'
                   ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold'
                   : 'text-phoenix-muted hover:text-white'
               }`}
             >
-              Effects Panel
+              Effects
             </button>
             <button
               onClick={() => setActiveTabPanel('behaviors')}
-              className={`pb-1 transition-colors cursor-pointer ${
+              className={`pb-1 text-[11px] transition-colors cursor-pointer ${
                 activeTabPanel === 'behaviors'
                   ? 'text-rose-400 border-b-2 border-rose-400 font-bold'
                   : 'text-phoenix-muted hover:text-white'
@@ -543,41 +710,35 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
             onClick={() => setShowAstralProps(false)}
             className="text-phoenix-muted hover:text-white cursor-pointer"
           >
-            <i className="fa-solid fa-times"></i>
+            <i className="fa-solid fa-times text-xs"></i>
           </button>
         </div>
 
         <div className="mb-2">
-          <div className="text-[10px] text-indigo-300 uppercase tracking-wider mb-1 font-mono">
+          <div className="text-[9px] text-indigo-300 uppercase tracking-wider mb-0.5 font-mono">
             Active Target
           </div>
-          <div className="bg-indigo-950/40 border border-indigo-500/30 rounded px-3 py-1.5 text-[11px] font-mono text-indigo-200 shadow-inner truncate">
+          <div className="bg-indigo-950/40 border border-indigo-500/30 rounded px-2.5 py-1 text-[10px] font-mono text-indigo-200 shadow-inner truncate">
             {selectedLayer?.name}
           </div>
         </div>
 
         <ModifierOrderBar />
 
-        <div className="mt-3 flex-1 overflow-y-auto custom-scrollbar">
+        <div className="mt-2.5 flex-1 overflow-y-auto custom-scrollbar">
           {activeTabPanel === 'properties' && <PropertiesUI />}
           {activeTabPanel === 'effects' && <EffectsModifiersUI />}
           {activeTabPanel === 'behaviors' && <BehaviorsUI />}
         </div>
       </div>
 
-      {/* Node Graph Canvas Area (SVG Wires + Draggable Glassmorphic Nodes) */}
-      <div className="absolute inset-0 z-10 overflow-auto custom-scrollbar">
+      {/* Infinite Pan & Zoom Canvas Viewport */}
+      <div className="absolute inset-0 z-10 overflow-hidden pointer-events-auto">
         <div
-          className="relative min-w-[1440px] min-h-[760px] w-full h-full"
+          className="relative min-w-[2000px] min-h-[1400px] w-full h-full"
           style={{
-            transform:
-              semanticZoom < 40
-                ? 'scale(0.88)'
-                : semanticZoom > 110
-                ? 'scale(1.04)'
-                : 'scale(1)',
-            transformOrigin: 'top left',
-            transition: 'transform 0.25s ease',
+            transform: `translate(${cosmosPan.x}px, ${cosmosPan.y}px) scale(${cosmosZoom})`,
+            transformOrigin: '0 0',
           }}
         >
           {/* Elastic SVG Cubic Bezier Wires */}
@@ -1388,8 +1549,8 @@ export const CosmosWorkspace: React.FC = React.memo(() => {
                   </>
                 )}
 
-                {/* Micro Zoom Tier (>100%): Unfolded Per-Layer Modifier Chips */}
-                {semanticZoom > 100 && layerModifierStages && node.layerId && (
+                {/* Micro Zoom Tier: Unfolded Per-Layer Modifier Chips (Toggleable in Settings) */}
+                {showMicroLodBadges && layerModifierStages && node.layerId && (
                   <div className="px-2.5 py-2 bg-indigo-950/30 border-t border-indigo-500/30 rounded-b-xl space-y-1">
                     <div className="text-[8px] font-mono text-indigo-300 uppercase">
                       Micro LOD: Reorderable Stage Chain

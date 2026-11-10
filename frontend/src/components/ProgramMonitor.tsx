@@ -1,21 +1,15 @@
-import React, { useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useEffect, useCallback, useMemo } from 'react';
 import * as THREE from 'three';
 import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
 import { useStudioStore, AspectRatioPreset } from '@/store/useStudioStore.ts';
 import { DropZoneOverlay } from '@/components/DropZoneOverlay.tsx';
+import { evaluateStreamAtFrame } from '@/engines/aeTimelineEngine.ts';
 
-/* ── Program Monitor (HTML5 / WebCodecs 60 FPS Viewport & Touch Transport) ─
-   Features:
-   - 16:9, 9:16, 1:1 responsive viewport with WebGL/WebCodecs composite canvas.
-   - Touch-first transport bar (min 44px buttons):
-     - Step to Start (⏮)
-     - Jump -1 Frame (◀)
-     - Play / Pause (▶ / ⏸)
-     - Jump +1 Frame (▶)
-     - Step to End (⏭)
-     - Instant Razor Cut (✂)
-     - SMPTE Timecode Readout (00:00:00:00)
-   - Integrated DropZoneOverlay for direct drag-and-drop ingestion.
+/* ── Program Monitor (Compact Pro Viewport + Live TDB Stream Evaluation) ──
+   - Evaluates Layer 3 (3D Title) and Layer 4 (Nebula Torus Ring) keyframes
+     in real time via `evaluateStreamAtFrame` (`TDB` engine).
+   - Ultra-slim 28px header and 30px bottom transport bar so the composition
+     preview has maximum clarity without thick chrome.
    ────────────────────────────────────────────────────────────────────────── */
 
 export function formatSMPTETimecode(totalSeconds: number, fps: number = 30): string {
@@ -44,13 +38,16 @@ export const ProgramMonitor: React.FC = React.memo(() => {
     fps,
     playheadFrame,
     setPlayhead,
-    splitClip,
+    splitLayerAtPlayhead,
     selectedLayerId,
-    clips,
+    trackKeyframes,
     layers,
+    csvRows,
+    selectedCsvRowIndex,
   } = useStudioStore();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const torusRef = useRef<THREE.Mesh | null>(null);
 
   // Sync currentTime to playheadFrame
   useEffect(() => {
@@ -59,6 +56,31 @@ export const ProgramMonitor: React.FC = React.memo(() => {
       setPlayhead(frame);
     }
   }, [currentTime, fps, playheadFrame, setPlayhead]);
+
+  // Evaluate Live TDB Stream Values for Layer 3 (Title) and Layer 4 (Torus Ring)
+  const titleTransform = useMemo(() => {
+    const kfs = trackKeyframes[3] || [];
+    const posX = evaluateStreamAtFrame(kfs, 'positionX', playheadFrame, fps, 0);
+    const posY = evaluateStreamAtFrame(kfs, 'positionY', playheadFrame, fps, 0);
+    const scale = evaluateStreamAtFrame(kfs, 'scale', playheadFrame, fps, 100);
+    const rot = evaluateStreamAtFrame(kfs, 'rotation', playheadFrame, fps, 0);
+    const opacity = evaluateStreamAtFrame(kfs, 'opacity', playheadFrame, fps, 100);
+    const titleLayer = layers.find((l) => l.id === 3);
+    return {
+      posX,
+      posY,
+      scale: scale / 100,
+      rot,
+      opacity: (titleLayer?.visible === false ? 0 : opacity) / 100,
+    };
+  }, [trackKeyframes, playheadFrame, fps, layers]);
+
+  const ringTransform = useMemo(() => {
+    const kfs = trackKeyframes[4] || [];
+    const rot = evaluateStreamAtFrame(kfs, 'rotation', playheadFrame, fps, 0);
+    const scale = evaluateStreamAtFrame(kfs, 'scale', playheadFrame, fps, 100);
+    return { rot, scale: scale / 100 };
+  }, [trackKeyframes, playheadFrame, fps]);
 
   // Frame jump controls
   const handleStepToStart = useCallback(() => {
@@ -72,14 +94,11 @@ export const ProgramMonitor: React.FC = React.memo(() => {
   }, [duration, fps, setCurrentTime, setPlayhead]);
 
   const handlePrevFrame = useCallback(() => {
-    const nextF = Math.max(0, playheadFrame - 1);
-    setPlayhead(nextF);
+    setPlayhead(Math.max(0, playheadFrame - 1));
   }, [playheadFrame, setPlayhead]);
 
   const handleNextFrame = useCallback(() => {
-    const maxF = Math.round(duration * fps);
-    const nextF = Math.min(maxF, playheadFrame + 1);
-    setPlayhead(nextF);
+    setPlayhead(Math.min(Math.round(duration * fps), playheadFrame + 1));
   }, [duration, fps, playheadFrame, setPlayhead]);
 
   const handleTogglePlay = useCallback(() => {
@@ -87,10 +106,10 @@ export const ProgramMonitor: React.FC = React.memo(() => {
   }, [isPlaying, setIsPlaying]);
 
   const handleRazorCut = useCallback(() => {
-    splitClip(undefined, playheadFrame);
-  }, [splitClip, playheadFrame]);
+    splitLayerAtPlayhead(selectedLayerId);
+  }, [splitLayerAtPlayhead, selectedLayerId]);
 
-  // Three.js / WebGL Kinetic Composite Scene
+  // Initialize Three.js Scene Once
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -110,8 +129,7 @@ export const ProgramMonitor: React.FC = React.memo(() => {
       renderer.setSize(w, h);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-      // 3D Celestial Ring
-      const torusGeo = new THREE.TorusGeometry(85, 3.5, 16, 100);
+      const torusGeo = new THREE.TorusGeometry(82, 3.2, 16, 100);
       const torusMat = new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
         emissive: 0x1e3a8a,
@@ -119,11 +137,11 @@ export const ProgramMonitor: React.FC = React.memo(() => {
         metalness: 0.85,
       });
       const torus = new THREE.Mesh(torusGeo, torusMat);
+      torusRef.current = torus;
       scene.add(torus);
 
-      // Star field particles
       const starGeo = new THREE.BufferGeometry();
-      const count = 600;
+      const count = 500;
       const pos = new Float32Array(count * 3);
       for (let i = 0; i < count * 3; i++) {
         pos[i] = (Math.random() - 0.5) * 500;
@@ -138,18 +156,12 @@ export const ProgramMonitor: React.FC = React.memo(() => {
       const stars = new THREE.Points(starGeo, starMat);
       scene.add(stars);
 
-      // Lights
-      const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
-      scene.add(ambientLight);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.45));
       const pointLight = new THREE.PointLight(0x38bdf8, 2.5, 600);
       pointLight.position.set(120, 80, 150);
       scene.add(pointLight);
 
       const render = () => {
-        const time = currentTime;
-        torus.rotation.x = time * 0.45;
-        torus.rotation.y = time * 0.75;
-        stars.rotation.y = time * 0.05;
         renderer?.render(scene, camera);
         animId = requestAnimationFrame(render);
       };
@@ -162,7 +174,16 @@ export const ProgramMonitor: React.FC = React.memo(() => {
       cancelAnimationFrame(animId);
       renderer?.dispose();
     };
-  }, [currentTime]);
+  }, []);
+
+  // Update 3D Torus from TDB Stream Evaluation
+  useEffect(() => {
+    if (!torusRef.current) return;
+    const rad = (ringTransform.rot * Math.PI) / 180;
+    torusRef.current.rotation.x = currentTime * 0.4 + rad * 0.5;
+    torusRef.current.rotation.y = currentTime * 0.65 + rad;
+    torusRef.current.scale.setScalar(ringTransform.scale);
+  }, [currentTime, ringTransform]);
 
   const aspects: { id: AspectRatioPreset; label: string }[] = [
     { id: '16:9', label: '16:9' },
@@ -170,32 +191,33 @@ export const ProgramMonitor: React.FC = React.memo(() => {
     { id: '1:1', label: '1:1' },
   ];
 
+  const activeCsv = csvRows[selectedCsvRowIndex] || csvRows[0];
+
   return (
     <div
       data-tour="program-monitor"
-      className="h-full flex flex-col min-h-0 select-none bg-[#090b10] relative"
+      className="h-full flex flex-col min-h-0 select-none bg-[#080a0f] relative"
     >
-      {/* Monitor Header: Title & Aspect Switcher */}
-      <div className="h-10 px-3 bg-[#0d0f15] border-b border-[#242933] flex items-center justify-between text-xs shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-          <span className="font-bold text-white text-xs tracking-wide">
-            Program Monitor
+      {/* Compact 28px Monitor Header */}
+      <div className="h-7 px-2.5 bg-[#0b0e15] border-b border-[#1e2330] flex items-center justify-between text-[10px] shrink-0">
+        <div className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="font-bold text-white tracking-wide">
+            Composition Viewer
           </span>
-          <span className="text-[10px] font-mono text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-400/25">
-            WebCodecs 60 FPS
+          <span className="text-[9px] font-mono text-sky-400 bg-sky-500/10 px-1.5 py-0 rounded border border-sky-400/25">
+            TDB + WebGL 60fps
           </span>
         </div>
 
-        {/* Aspect Ratio Presets */}
-        <div className="flex items-center bg-[#06080b] p-0.5 rounded-lg border border-[#242933]">
+        <div className="flex items-center bg-[#06080b] p-0.5 rounded border border-[#1e2330]">
           {aspects.map((asp) => (
             <button
               key={asp.id}
               onClick={() => setActiveAspect(asp.id)}
-              className={`touch-target px-2.5 py-1 text-[10px] font-mono font-bold rounded transition-all cursor-pointer ${
+              className={`px-1.5 py-0 text-[9px] font-mono font-bold rounded transition-all cursor-pointer ${
                 activeAspect === asp.id
-                  ? 'bg-sky-500/25 text-sky-300 border border-sky-400/50 shadow-sm'
+                  ? 'bg-sky-500/25 text-sky-300 border border-sky-400/50'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -205,117 +227,109 @@ export const ProgramMonitor: React.FC = React.memo(() => {
         </div>
       </div>
 
-      {/* Main Viewport Area with DropZone Integration */}
-      <DropZoneOverlay className="flex-1 relative flex items-center justify-center p-3 min-h-0 overflow-hidden bg-black/40">
-        {/* Dynamic Aspect Container */}
+      {/* Main Viewport Area */}
+      <DropZoneOverlay className="flex-1 relative flex items-center justify-center p-2 min-h-0 overflow-hidden bg-black/50">
         <div
-          className={`relative rounded-xl overflow-hidden border border-white/10 bg-[#000000] shadow-[0_0_50px_rgba(0,0,0,0.9)] flex items-center justify-center transition-all duration-200 ${
+          className={`relative rounded-lg overflow-hidden border border-white/10 bg-[#000000] shadow-2xl flex items-center justify-center transition-all duration-200 ${
             activeAspect === '9:16'
               ? 'aspect-[9/16] h-full max-h-[480px]'
               : activeAspect === '1:1'
               ? 'aspect-square h-full max-h-[420px]'
-              : 'aspect-video w-full max-w-[850px] max-h-full'
+              : 'aspect-video w-full max-w-[880px] max-h-full'
           }`}
         >
-          {/* Active Canvas */}
           <canvas
             ref={canvasRef}
             className="w-full h-full object-contain block"
           />
 
-          {/* Title Overlay Demonstration */}
-          <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center text-center p-6">
-            <h1 className="text-xl md:text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-indigo-300 to-amber-300 drop-shadow-[0_2px_15px_rgba(0,0,0,0.9)]">
-              DEEP SPACE SUITE
+          {/* Live Keyframe-Driven Title Overlay */}
+          <div
+            style={{
+              transform: `translate(${titleTransform.posX}px, ${titleTransform.posY}px) scale(${titleTransform.scale}) rotate(${titleTransform.rot}deg)`,
+              opacity: titleTransform.opacity,
+            }}
+            className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center text-center p-4 transition-transform duration-75"
+          >
+            <h1 className="text-lg md:text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-sky-400 via-indigo-300 to-amber-300 drop-shadow-[0_2px_15px_rgba(0,0,0,0.9)]">
+              {activeCsv?.title || 'DEEP SPACE SUITE'}
             </h1>
-            <p className="text-[11px] font-mono text-sky-200/80 tracking-wider mt-1 drop-shadow">
-              COSMIC NIX v5.0 • MULTI-LAYER COMPOSITOR
+            <p className="text-[10px] font-mono text-sky-200/80 tracking-wider mt-0.5 drop-shadow">
+              {activeCsv?.subtitle || 'COSMIC NIX v5.0 • MULTI-LAYER COMPOSITOR'}
             </p>
           </div>
 
           {/* Live In-Viewport Timecode HUD */}
-          <div className="absolute bottom-2.5 left-3 font-mono text-[11px] font-bold text-sky-400 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/10 shadow-lg pointer-events-none">
-            {formatSMPTETimecode(currentTime, fps)}
+          <div className="absolute bottom-1.5 left-2 font-mono text-[9px] font-bold text-sky-400 bg-black/75 px-1.5 py-0.5 rounded border border-white/10 pointer-events-none">
+            {formatSMPTETimecode(currentTime, fps)} ({playheadFrame}f)
           </div>
         </div>
       </DropZoneOverlay>
 
-      {/* Touch-First Transport Controls Bar (Min 44px Touch Targets) */}
-      <div className="h-14 bg-[#0d0f15] border-t border-[#242933] px-4 flex items-center justify-between shrink-0 select-none">
-        {/* Left: SMPTE Timecode Readout */}
-        <div className="flex items-center gap-2">
-          <div className="bg-[#05070a] px-3.5 py-1.5 rounded-xl border border-sky-500/30 font-mono text-sm font-bold text-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.2)]">
+      {/* Compact 30px Studio Transport Bar */}
+      <div className="h-[30px] bg-[#0b0e15] border-t border-[#1e2330] px-2.5 flex items-center justify-between shrink-0 select-none text-[10px]">
+        <div className="flex items-center gap-1.5 font-mono">
+          <span className="text-sky-400 font-bold">
             {formatSMPTETimecode(currentTime, fps)}
-          </div>
-          <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
-            Frame {playheadFrame}
           </span>
+          <span className="text-slate-500 text-[9px]">| {playheadFrame}f @{fps}fps</span>
         </div>
 
-        {/* Center: Transport Playback Controls (Min 44px Buttons) */}
-        <div className="flex items-center gap-1.5">
-          {/* Step to Start (⏮) */}
+        <div className="flex items-center gap-1">
           <button
             onClick={handleStepToStart}
             aria-label="Step to Start"
-            title="Step to Start (Home)"
-            className="touch-target w-11 h-11 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+            title="First Frame (Home)"
+            className="w-6 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
           >
-            <i className="fa-solid fa-backward-step text-sm"></i>
+            <i className="fa-solid fa-backward-step text-[9px]"></i>
           </button>
 
-          {/* Jump -1 Frame (◀) */}
           <button
             onClick={handlePrevFrame}
             aria-label="Previous Frame"
-            title="Step Back 1 Frame (◀)"
-            className="touch-target w-11 h-11 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+            title="Previous Frame (PageUp)"
+            className="w-6 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
           >
-            <i className="fa-solid fa-backward text-xs"></i>
+            <i className="fa-solid fa-backward text-[9px]"></i>
           </button>
 
-          {/* Play / Pause Toggle (▶ / ⏸) */}
           <button
             onClick={handleTogglePlay}
             aria-label={isPlaying ? 'Pause' : 'Play'}
-            title="Play/Pause (Space)"
-            className="touch-target w-12 h-12 rounded-xl bg-gradient-to-r from-sky-400 to-indigo-500 text-slate-950 font-black text-base shadow-[0_0_20px_rgba(56,189,248,0.5)] hover:brightness-110 active:scale-95 transition-all"
+            title="Play / Pause (Space)"
+            className="w-7 h-5 rounded bg-gradient-to-r from-sky-400 to-indigo-500 text-slate-950 font-black text-[10px] flex items-center justify-center cursor-pointer shadow-sm"
           >
             <i className={`fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'}`}></i>
           </button>
 
-          {/* Jump +1 Frame (▶) */}
           <button
             onClick={handleNextFrame}
             aria-label="Next Frame"
-            title="Step Forward 1 Frame (▶)"
-            className="touch-target w-11 h-11 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+            title="Next Frame (PageDown)"
+            className="w-6 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
           >
-            <i className="fa-solid fa-forward text-xs"></i>
+            <i className="fa-solid fa-forward text-[9px]"></i>
           </button>
 
-          {/* Step to End (⏭) */}
           <button
             onClick={handleStepToEnd}
             aria-label="Step to End"
-            title="Step to End (End)"
-            className="touch-target w-11 h-11 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
+            title="Last Frame (End)"
+            className="w-6 h-5 rounded bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
           >
-            <i className="fa-solid fa-forward-step text-sm"></i>
+            <i className="fa-solid fa-forward-step text-[9px]"></i>
           </button>
         </div>
 
-        {/* Right: Instant Split / Razor Action */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleRazorCut}
-            title="Razor Split Clip at Current Playhead (B)"
-            className="touch-target px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300 hover:bg-amber-500/25 transition-all flex items-center gap-2 text-xs font-bold shadow-sm"
-          >
-            <i className="fa-solid fa-scissors"></i>
-            <span className="hidden md:inline">Split (B)</span>
-          </button>
-        </div>
+        <button
+          onClick={handleRazorCut}
+          title="Split Selected Layer at Playhead (Ctrl+Shift+D)"
+          className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-amber-300 hover:bg-amber-500/25 font-semibold text-[9px] flex items-center gap-1 cursor-pointer"
+        >
+          <i className="fa-solid fa-scissors text-[8px]"></i>
+          <span>Split Layer</span>
+        </button>
       </div>
     </div>
   );

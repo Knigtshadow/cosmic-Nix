@@ -1,12 +1,12 @@
 import React from 'react';
 import { useStudioStore, StudioWorkspaceMode, AspectRatioPreset } from '@/store/useStudioStore.ts';
 
-/* ── Global Header Bar (Clean, Uncluttered, Spaced Studio Shell) ──────────
-   Clean UI/UX:
+/* ── Global Header Bar (Ultra-Compact 34px Studio Shell) ─────────────────
+   Refined Pro Desktop Proportions:
+   - 34px height with crisp 10px typography and micro-icons
    - Left: Sleek Cosmic Nix emblem & Studio branding
    - Center: Dedicated Dual-Workspace Toggle [ Crimson Timeline ] | [ Cosmos Nodes ]
-   - Right: Compact Aspect Ratio Switcher, Tutorial Help (?), Render CTA, Window controls
-   - Unsandwiched: Comfortable 58px height with clean breathing room and zero overlapping.
+   - Right: Aspect Ratio Switcher, Settings (⚙), Tutorial (?), Export CTA, Window controls
    ────────────────────────────────────────────────────────────────────────── */
 
 export const GlobalHeaderBar: React.FC = React.memo(() => {
@@ -18,12 +18,27 @@ export const GlobalHeaderBar: React.FC = React.memo(() => {
     setShowRenderModal,
     setShowTutorial,
     setTutorialStep,
+    setShowSettingsModal,
+    setShowPrototypeTester,
+    prototypes,
   } = useStudioStore();
+
+  const routedCount = prototypes.filter((p) => p.status === 'routed').length;
 
   const modes: { id: StudioWorkspaceMode; label: string; icon: string }[] = [
     { id: 'crimson', label: 'Crimson Timeline', icon: 'fa-solid fa-film' },
     { id: 'cosmos', label: 'Cosmos Nodes', icon: 'fa-solid fa-atom' },
   ];
+
+  const handleMinimize = () => {
+    (window as unknown as { electronAPI?: { minimize: () => void } }).electronAPI?.minimize();
+  };
+  const handleMaximize = () => {
+    (window as unknown as { electronAPI?: { maximize: () => void } }).electronAPI?.maximize();
+  };
+  const handleClose = () => {
+    (window as unknown as { electronAPI?: { close: () => void } }).electronAPI?.close();
+  };
 
   const aspects: { id: AspectRatioPreset; label: string }[] = [
     { id: '16:9', label: '16:9' },
@@ -34,35 +49,28 @@ export const GlobalHeaderBar: React.FC = React.memo(() => {
   return (
     <header
       data-tauri-drag-region
-      className="h-[58px] bg-[#0d0f15]/95 backdrop-blur-md border-b border-white/[0.08] flex items-center justify-between px-4 z-50 shrink-0 select-none shadow-sm"
+      className="h-[34px] bg-[#0b0d13]/95 backdrop-blur-md border-b border-white/[0.07] flex items-center justify-between px-2.5 z-50 shrink-0 select-none"
     >
-      {/* Left Zone: Sleek Studio Identity */}
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500/20 to-sky-500/20 border border-indigo-400/30 flex items-center justify-center text-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.3)]">
-            <i className="fa-solid fa-meteor text-sm"></i>
-          </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5 leading-none">
-              <span className="text-white font-black tracking-wider text-sm font-sans">
-                COSMIC NIX
-              </span>
-              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                v5.0
-              </span>
-            </div>
-            <span className="text-[9px] font-mono text-slate-400 tracking-wider">
-              STUDIO EDITION
-            </span>
-          </div>
+      {/* Left Zone: Compact Studio Identity */}
+      <div className="flex items-center gap-2 shrink-0">
+        <div className="w-5 h-5 rounded bg-gradient-to-br from-indigo-500/25 to-sky-500/25 border border-indigo-400/30 flex items-center justify-center text-sky-400">
+          <i className="fa-solid fa-meteor text-[10px]"></i>
+        </div>
+        <div className="flex items-center gap-1.5 leading-none">
+          <span className="text-white font-bold tracking-wider text-[11px] font-sans">
+            COSMIC NIX
+          </span>
+          <span className="text-[8px] font-mono font-bold px-1 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            v5.0
+          </span>
         </div>
       </div>
 
-      {/* Center Zone: Clean Dual Workspace Switcher (Never Sandwiched) */}
-      <div className="flex items-center justify-center flex-1 max-w-md mx-4">
+      {/* Center Zone: Compact Dual/Triple Workspace Switcher */}
+      <div className="flex items-center justify-center flex-1 max-w-sm mx-3">
         <div
           data-tour="workspace-toggle"
-          className="flex items-center bg-[#07090e] p-1 rounded-xl border border-white/10 shadow-inner w-full max-w-xs justify-between"
+          className="flex items-center bg-[#06080c] p-0.5 rounded-md border border-white/10 w-full max-w-[270px] justify-between"
         >
           {modes.map((m) => {
             const active = workspaceMode === m.id;
@@ -70,13 +78,13 @@ export const GlobalHeaderBar: React.FC = React.memo(() => {
               <button
                 key={m.id}
                 onClick={() => setWorkspaceMode(m.id)}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer ${
+                className={`flex-1 py-0.5 px-2 rounded text-[10px] font-semibold transition-all duration-150 flex items-center justify-center gap-1 cursor-pointer ${
                   active
-                    ? 'bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-[0_0_15px_rgba(99,102,241,0.45)] font-bold'
+                    ? 'bg-gradient-to-r from-indigo-500 to-sky-500 text-white shadow-[0_0_8px_rgba(99,102,241,0.35)] font-bold'
                     : 'text-slate-400 hover:text-white hover:bg-white/5'
                 }`}
               >
-                <i className={`${m.icon} text-xs`}></i>
+                <i className={`${m.icon} text-[9px]`}></i>
                 <span className="truncate">{m.label}</span>
               </button>
             );
@@ -84,19 +92,18 @@ export const GlobalHeaderBar: React.FC = React.memo(() => {
         </div>
       </div>
 
-      {/* Right Zone: Clean Aspect Controls, Help, Render CTA & Window Controls */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        {/* Aspect Ratio Switcher */}
-        <div className="hidden sm:flex items-center bg-[#07090e] p-0.5 rounded-lg border border-white/10">
+      {/* Right Zone: Aspect Controls, Settings, Help, Export CTA & Window Controls */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        <div className="hidden sm:flex items-center bg-[#06080c] p-0.5 rounded border border-white/10">
           {aspects.map((asp) => {
             const active = activeAspect === asp.id;
             return (
               <button
                 key={asp.id}
                 onClick={() => setActiveAspect(asp.id)}
-                className={`px-2 py-1 text-[10px] font-mono font-bold rounded transition-all cursor-pointer ${
+                className={`px-1.5 py-0.5 text-[8px] font-mono font-bold rounded transition-all cursor-pointer ${
                   active
-                    ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40 shadow-sm'
+                    ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -106,7 +113,28 @@ export const GlobalHeaderBar: React.FC = React.memo(() => {
           })}
         </div>
 
-        {/* Persistent Help Button (?) */}
+        <button
+          onClick={() => setShowPrototypeTester(true)}
+          title="Open Prototype Tester Lab & Auto-Router to Main Project"
+          aria-label="Open Prototype Tester Lab"
+          className="px-2 h-6 rounded bg-emerald-500/15 border border-emerald-400/40 hover:bg-emerald-500/25 text-emerald-300 hover:text-white font-semibold text-[10px] flex items-center gap-1 cursor-pointer transition-all"
+        >
+          <i className="fa-solid fa-flask-vial text-[9px] text-emerald-400"></i>
+          <span className="hidden sm:inline">Prototype Lab</span>
+          <span className="px-1 rounded bg-emerald-500/25 text-[8px] font-mono text-emerald-200">
+            {routedCount}/{prototypes.length}
+          </span>
+        </button>
+
+        <button
+          onClick={() => setShowSettingsModal(true)}
+          title="Studio & Layout Settings (⚙)"
+          aria-label="Open Studio Settings"
+          className="w-6 h-6 rounded bg-white/5 border border-white/10 hover:border-indigo-400/50 text-slate-300 hover:text-white text-[10px] flex items-center justify-center cursor-pointer"
+        >
+          <i className="fa-solid fa-gear text-[10px]"></i>
+        </button>
+
         <button
           onClick={() => {
             setTutorialStep(0);
@@ -114,40 +142,41 @@ export const GlobalHeaderBar: React.FC = React.memo(() => {
           }}
           title="Interactive Onboarding Tutorial (?)"
           aria-label="Open Guided Tutorial"
-          className="w-8 h-8 rounded-lg bg-white/5 border border-white/10 hover:border-sky-400/60 hover:bg-sky-500/10 text-sky-300 hover:text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center cursor-pointer"
+          className="w-6 h-6 rounded bg-white/5 border border-white/10 hover:border-sky-400/50 text-sky-300 hover:text-white font-bold text-[10px] flex items-center justify-center cursor-pointer"
         >
           <span>?</span>
         </button>
 
-        {/* Render Suite Modal CTA */}
         <button
           onClick={() => setShowRenderModal(true)}
-          className="bg-gradient-to-r from-[#38bdf8] to-[#818cf8] text-slate-950 font-bold px-3 py-1.5 rounded-lg hover:brightness-110 transition-all shadow-[0_0_12px_rgba(56,189,248,0.3)] flex items-center gap-1.5 cursor-pointer text-xs"
+          className="bg-gradient-to-r from-[#38bdf8] to-[#818cf8] text-slate-950 font-bold px-2 py-0.5 rounded hover:brightness-110 transition-all flex items-center gap-1 cursor-pointer text-[10px]"
         >
-          <i className="fa-solid fa-bolt text-xs"></i>
+          <i className="fa-solid fa-bolt text-[9px]"></i>
           <span className="hidden md:inline">Export</span>
         </button>
 
-        {/* Frameless Desktop Window Controls */}
-        <div className="flex items-center gap-1 pl-1.5 border-l border-white/10 text-slate-400">
+        <div className="flex items-center gap-0.5 pl-1 border-l border-white/10 text-slate-400">
           <button
+            onClick={handleMinimize}
             title="Minimize"
             aria-label="Minimize"
-            className="w-7 h-7 rounded hover:bg-white/10 hover:text-white flex items-center justify-center text-xs transition-colors"
+            className="w-5 h-5 rounded hover:bg-white/10 hover:text-white flex items-center justify-center text-[9px] cursor-pointer"
           >
             ─
           </button>
           <button
+            onClick={handleMaximize}
             title="Maximize"
             aria-label="Maximize"
-            className="w-7 h-7 rounded hover:bg-white/10 hover:text-white flex items-center justify-center text-xs transition-colors"
+            className="w-5 h-5 rounded hover:bg-white/10 hover:text-white flex items-center justify-center text-[9px] cursor-pointer"
           >
             □
           </button>
           <button
+            onClick={handleClose}
             title="Close"
             aria-label="Close"
-            className="w-7 h-7 rounded hover:bg-red-500/80 hover:text-white flex items-center justify-center text-xs transition-colors"
+            className="w-5 h-5 rounded hover:bg-red-500/80 hover:text-white flex items-center justify-center text-[9px] cursor-pointer"
           >
             ✕
           </button>

@@ -6643,7 +6643,9 @@ if __name__ == '__main__':
     print(f"\nPress Ctrl+C to stop the server")
     print("=" * 70 + "\n")
 
-    # ── Register AE Integration routes (App Integration Update) ──────────────
+    # ── Register AE Integration & Prototype Tester routes ────────────────────
     register_ae_routes(app)
+    from prototype_router import register_prototype_routes
+    register_prototype_routes(app)
 
     app.run(host=SERVER_HOST, port=SERVER_PORT, debug=DEBUG)

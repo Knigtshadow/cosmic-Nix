@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 import { useLayerPropertyStore } from '@/stores/layerPropertyStore.ts';
 import { useWorkspaceStore } from '@/stores/workspaceStore.ts';
+import {
+  ImplementationPrototype,
+  createInitialPrototypes,
+  computeBeatMarkersPreview,
+  computeShotCutPreview,
+  computeSpeedRampKeyframes,
+  runLocalVerificationChecks,
+} from '@/engines/prototypeRouterEngine.ts';
 
 /* ── Cosmic Nix — Creative Studio Phoenix v5.0 ────────────────────────────
    Unified Bi-Directional DAG + PDG State Store (HMR-Safe)
@@ -46,6 +54,18 @@ export interface TrackPropertyKeyframe {
   property: string; // 'positionX' | 'positionY' | 'scale' | 'rotation' | 'opacity'
   frame: number;
   value: number;
+  interp?: 'linear' | 'easyEase' | 'easeIn' | 'easeOut' | 'hold' | 'bezier';
+  influenceIn?: number;
+  influenceOut?: number;
+  speedIn?: number;
+  speedOut?: number;
+}
+
+export interface CompMarkerItem {
+  id: string;
+  frame: number;
+  label: string;
+  color: string;
 }
 
 export interface CsvLocalizationRow {
@@ -73,6 +93,13 @@ export interface StudioLayerItem {
   inPoint: number;
   outPoint: number;
   csvLinked?: boolean;
+  shy?: boolean;
+  motionBlur?: boolean;
+  effectsEnabled?: boolean;
+  audioEnabled?: boolean;
+  blendMode?: 'Normal' | 'Add' | 'Screen' | 'Multiply' | 'Overlay' | 'Difference';
+  trackMatte?: 'None' | 'Alpha' | 'Alpha Inverted' | 'Luma' | 'Luma Inverted';
+  stretchPercent?: number;
 }
 
 export interface CosmosNodePort {
@@ -150,14 +177,37 @@ export interface StudioStoreState {
   setHighlightedNodeId: (nodeId: string | null) => void;
   jumpToNodeInCosmos: (layerId: number) => void;
 
+  // Cosmos Canvas Navigation & Viewport (Pan & Zoom)
+  cosmosPan: { x: number; y: number };
+  setCosmosPan: (pan: { x: number; y: number } | ((prev: { x: number; y: number }) => { x: number; y: number })) => void;
+  cosmosZoom: number;
+  setCosmosZoom: (zoom: number | ((prev: number) => number)) => void;
+  resetCosmosView: () => void;
+
+  // Settings & Layout Preferences
+  showSettingsModal: boolean;
+  setShowSettingsModal: (show: boolean) => void;
+  showMicroLodBadges: boolean;
+  setShowMicroLodBadges: (show: boolean) => void;
+  starfieldDensity: 'high' | 'low' | 'off';
+  setStarfieldDensity: (density: 'high' | 'low' | 'off') => void;
+  snapToGrid: boolean;
+  setSnapToGrid: (snap: boolean) => void;
+
   // 8 Synchronized Layers
   layers: StudioLayerItem[];
   selectedLayerId: number;
   setSelectedLayerId: (id: number) => void;
-  toggleLayerFlag: (id: number, flag: 'visible' | 'solo' | 'locked' | 'is3D') => void;
+  addNewLayer: (type?: StudioLayerItem['type'], name?: string) => void;
+  deleteLayer: (id?: number) => void;
+  toggleLayerFlag: (id: number, flag: 'visible' | 'solo' | 'locked' | 'is3D' | 'shy' | 'motionBlur' | 'effectsEnabled' | 'audioEnabled') => void;
   setLayerParent: (id: number, parentId: number | null) => void;
   reorderLayers: (fromIndex: number, toIndex: number) => void;
   updateLayerTrim: (id: number, inPoint: number, outPoint: number) => void;
+  cycleLayerColor: (id: number) => void;
+  setLayerBlendMode: (id: number, blendMode: NonNullable<StudioLayerItem['blendMode']>) => void;
+  setLayerTrackMatte: (id: number, trackMatte: NonNullable<StudioLayerItem['trackMatte']>) => void;
+  setLayerStretch: (id: number, stretchPercent: number) => void;
 
   // Per-Layer Modifier Order Pipeline (MET vs. TME)
   modifierPipelines: Record<number, ModifierStageName[]>;
@@ -224,8 +274,36 @@ export interface StudioStoreState {
   splitClip: (clipId?: string, frame?: number) => void;
   trimClipLeft: (clipId: string, deltaFrames: number) => void;
   trimClipRight: (clipId: string, deltaFrames: number) => void;
+  moveClip: (clipId: string, newStartFrame: number) => void;
   deleteClip: (clipId: string, ripple?: boolean) => void;
   setPlayhead: (frame: number) => void;
+  splitLayerAtPlayhead: (layerId?: number) => void;
+  duplicateLayer: (layerId?: number) => void;
+
+  // After Effects Work Area (B / N), Markers (*), Master Switches & Graph Editor
+  workAreaStartFrame: number;
+  workAreaEndFrame: number;
+  setWorkArea: (startFrame: number, endFrame: number) => void;
+  trimCompToWorkArea: () => void;
+  liftWorkArea: () => void;
+  extractWorkArea: () => void;
+  compMarkers: CompMarkerItem[];
+  addCompMarker: (frame?: number, label?: string) => void;
+  removeCompMarker: (id: string) => void;
+  hideShyLayers: boolean;
+  toggleHideShyLayers: () => void;
+  motionBlurMaster: boolean;
+  toggleMotionBlurMaster: () => void;
+  graphEditorOpen: boolean;
+  setGraphEditorOpen: (open: boolean) => void;
+  graphEditorType: 'value' | 'speed';
+  setGraphEditorType: (type: 'value' | 'speed') => void;
+  layerSearchQuery: string;
+  setLayerSearchQuery: (query: string) => void;
+  showModesColumn: boolean;
+  toggleShowModesColumn: () => void;
+  showParentColumn: boolean;
+  toggleShowParentColumn: () => void;
 
   // Accordion Timeline Layers & Inline Keyframe Lanes
   expandedLayerIds: number[];
@@ -233,7 +311,33 @@ export interface StudioStoreState {
   trackKeyframes: Record<number, TrackPropertyKeyframe[]>;
   toggleKeyframeAtPlayhead: (layerId: number, property: string) => void;
   updateKeyframeFrame: (layerId: number, kfId: string, newFrame: number) => void;
+  updateTrackKeyframeValue: (layerId: number, kfId: string, newValue: number) => void;
+  setKeyframeInterpolation: (
+    layerId: number,
+    kfId: string,
+    interp: NonNullable<TrackPropertyKeyframe['interp']>
+  ) => void;
+  setPropertyValueAtPlayhead: (layerId: number, property: string, value: number) => void;
+  jumpToNearestKeyframe: (direction: 'prev' | 'next') => void;
   deleteKeyframe: (layerId: number, kfId: string) => void;
+
+  // Prototype Tester & Auto-Router to Main Project
+  showPrototypeTester: boolean;
+  setShowPrototypeTester: (show: boolean) => void;
+  prototypes: ImplementationPrototype[];
+  selectedPrototypeId: string;
+  setSelectedPrototypeId: (id: string) => void;
+  updatePrototypeSensitivity: (id: string, sensitivity: number) => void;
+  stageCustomPrototype: (
+    title: string,
+    aeSymbol: string,
+    description: string,
+    markerFrame: number,
+    keyframeValue: number
+  ) => void;
+  runPrototypeTests: (id: string) => Promise<boolean>;
+  approveAndRoutePrototype: (id: string) => Promise<boolean>;
+  rollbackPrototype: (id: string) => void;
 }
 
 const INITIAL_CLIPS: StudioClip[] = [
@@ -249,25 +353,25 @@ const INITIAL_CLIPS: StudioClip[] = [
 
 const INITIAL_TRACK_KEYFRAMES: Record<number, TrackPropertyKeyframe[]> = {
   3: [
-    { id: 'kf-3-px-1', layerId: 3, property: 'positionX', frame: 0, value: 0 },
-    { id: 'kf-3-px-2', layerId: 3, property: 'positionX', frame: 90, value: 45 },
-    { id: 'kf-3-px-3', layerId: 3, property: 'positionX', frame: 180, value: 0 },
-    { id: 'kf-3-sc-1', layerId: 3, property: 'scale', frame: 0, value: 80 },
-    { id: 'kf-3-sc-2', layerId: 3, property: 'scale', frame: 120, value: 110 },
-    { id: 'kf-3-op-1', layerId: 3, property: 'opacity', frame: 0, value: 0 },
-    { id: 'kf-3-op-2', layerId: 3, property: 'opacity', frame: 30, value: 100 },
+    { id: 'kf-3-px-1', layerId: 3, property: 'positionX', frame: 0, value: 0, interp: 'easyEase', influenceIn: 33.3, influenceOut: 33.3, speedIn: 0, speedOut: 0 },
+    { id: 'kf-3-px-2', layerId: 3, property: 'positionX', frame: 90, value: 65, interp: 'easyEase', influenceIn: 45, influenceOut: 45, speedIn: 0, speedOut: 0 },
+    { id: 'kf-3-px-3', layerId: 3, property: 'positionX', frame: 180, value: 0, interp: 'easyEase', influenceIn: 33.3, influenceOut: 33.3, speedIn: 0, speedOut: 0 },
+    { id: 'kf-3-sc-1', layerId: 3, property: 'scale', frame: 0, value: 80, interp: 'easeOut', influenceIn: 16.7, influenceOut: 40, speedIn: 0, speedOut: 0 },
+    { id: 'kf-3-sc-2', layerId: 3, property: 'scale', frame: 120, value: 112, interp: 'easyEase', influenceIn: 35, influenceOut: 35, speedIn: 0, speedOut: 0 },
+    { id: 'kf-3-op-1', layerId: 3, property: 'opacity', frame: 0, value: 0, interp: 'linear' },
+    { id: 'kf-3-op-2', layerId: 3, property: 'opacity', frame: 30, value: 100, interp: 'easyEase', influenceIn: 33.3, influenceOut: 33.3 },
   ],
   4: [
-    { id: 'kf-4-rt-1', layerId: 4, property: 'rotation', frame: 0, value: 0 },
-    { id: 'kf-4-rt-2', layerId: 4, property: 'rotation', frame: 150, value: 180 },
-    { id: 'kf-4-rt-3', layerId: 4, property: 'rotation', frame: 300, value: 360 },
-    { id: 'kf-4-sc-1', layerId: 4, property: 'scale', frame: 0, value: 95 },
-    { id: 'kf-4-sc-2', layerId: 4, property: 'scale', frame: 150, value: 105 },
+    { id: 'kf-4-rt-1', layerId: 4, property: 'rotation', frame: 0, value: 0, interp: 'linear' },
+    { id: 'kf-4-rt-2', layerId: 4, property: 'rotation', frame: 150, value: 180, interp: 'easyEase', influenceIn: 33.3, influenceOut: 33.3 },
+    { id: 'kf-4-rt-3', layerId: 4, property: 'rotation', frame: 300, value: 360, interp: 'linear' },
+    { id: 'kf-4-sc-1', layerId: 4, property: 'scale', frame: 0, value: 95, interp: 'easyEase' },
+    { id: 'kf-4-sc-2', layerId: 4, property: 'scale', frame: 150, value: 108, interp: 'easyEase' },
   ],
   6: [
-    { id: 'kf-6-op-1', layerId: 6, property: 'opacity', frame: 0, value: 100 },
-    { id: 'kf-6-sc-1', layerId: 6, property: 'scale', frame: 0, value: 100 },
-    { id: 'kf-6-sc-2', layerId: 6, property: 'scale', frame: 240, value: 108 },
+    { id: 'kf-6-op-1', layerId: 6, property: 'opacity', frame: 0, value: 100, interp: 'hold' },
+    { id: 'kf-6-sc-1', layerId: 6, property: 'scale', frame: 0, value: 100, interp: 'linear' },
+    { id: 'kf-6-sc-2', layerId: 6, property: 'scale', frame: 240, value: 108, interp: 'easyEase' },
   ],
 };
 
@@ -745,6 +849,27 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
   semanticZoom: 85,
   setSemanticZoom: (zoom) => set({ semanticZoom: Math.max(20, Math.min(180, zoom)) }),
 
+  cosmosPan: { x: 40, y: 30 },
+  setCosmosPan: (pan) =>
+    set((s) => ({
+      cosmosPan: typeof pan === 'function' ? pan(s.cosmosPan) : pan,
+    })),
+  cosmosZoom: 0.85,
+  setCosmosZoom: (zoom) =>
+    set((s) => ({
+      cosmosZoom: Math.max(0.2, Math.min(2.5, typeof zoom === 'function' ? zoom(s.cosmosZoom) : zoom)),
+    })),
+  resetCosmosView: () => set({ cosmosPan: { x: 40, y: 30 }, cosmosZoom: 0.85 }),
+
+  showSettingsModal: false,
+  setShowSettingsModal: (show) => set({ showSettingsModal: show }),
+  showMicroLodBadges: false,
+  setShowMicroLodBadges: (show) => set({ showMicroLodBadges: show }),
+  starfieldDensity: 'high',
+  setStarfieldDensity: (density) => set({ starfieldDensity: density }),
+  snapToGrid: false,
+  setSnapToGrid: (snap) => set({ snapToGrid: snap }),
+
   highlightedNodeId: 'textNode',
   setHighlightedNodeId: (nodeId) => set({ highlightedNodeId: nodeId }),
 
@@ -770,15 +895,158 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     useWorkspaceStore.getState().setSelectedLayerId(id);
   },
 
+  addNewLayer: (type = 'adjustment', customName) => {
+    const s = get();
+    const newId = Math.max(...s.layers.map((l) => l.id), 0) + 1;
+    const palette = ['#38bdf8', '#818cf8', '#f59e0b', '#10b981', '#ef4444', '#e879f9', '#2dd4bf', '#64748b'];
+    const assignedColor = palette[newId % palette.length];
+    const layerName = customName || `${type.charAt(0).toUpperCase() + type.slice(1)} Layer ${newId}`;
+
+    const newLayer: StudioLayerItem = {
+      id: newId,
+      name: layerName,
+      type,
+      color: assignedColor,
+      visible: true,
+      solo: false,
+      locked: false,
+      is3D: false,
+      continuouslyRasterizeTME: false,
+      parentId: null,
+      nodeId: `node_${newId}`,
+      inPoint: 0.0,
+      outPoint: 10.0,
+    };
+
+    const newClip: StudioClip = {
+      id: `clip-${newId}-${Date.now()}`,
+      trackId: newId,
+      name: layerName,
+      startFrame: 0,
+      durationFrames: Math.round(10 * s.fps),
+      inPoint: 0,
+      outPoint: Math.round(10 * s.fps),
+      color: assignedColor,
+      type: type === 'video' ? 'video' : type === 'audio' ? 'audio' : 'text',
+    };
+
+    const nextLayers = [newLayer, ...s.layers];
+    set({
+      layers: nextLayers,
+      selectedLayerId: newId,
+      clips: [...s.clips, newClip],
+      modifierPipelines: {
+        ...s.modifierPipelines,
+        [newId]: ['Source', 'Masks', 'Effects', 'Transform'],
+      },
+    });
+
+    useWorkspaceStore.getState().setLayersList(
+      nextLayers.map((l) => ({
+        id: l.id,
+        name: l.name,
+        type: l.type,
+        active: l.visible,
+        is3D: l.is3D,
+      }))
+    );
+  },
+
+  deleteLayer: (id) => {
+    const s = get();
+    const targetId = id ?? s.selectedLayerId;
+    if (s.layers.length <= 1) return; // Prevent deleting the last remaining layer
+
+    const nextLayers = s.layers.filter((l) => l.id !== targetId);
+    const nextSelectedId = nextLayers[0]?.id || 1;
+
+    set({
+      layers: nextLayers,
+      selectedLayerId: nextSelectedId,
+      clips: s.clips.filter((c) => c.trackId !== targetId),
+    });
+
+    useWorkspaceStore.getState().setLayersList(
+      nextLayers.map((l) => ({
+        id: l.id,
+        name: l.name,
+        type: l.type,
+        active: l.visible,
+        is3D: l.is3D,
+      }))
+    );
+  },
+
   toggleLayerFlag: (id, flag) =>
     set((s) => ({
-      layers: s.layers.map((l) => (l.id === id ? { ...l, [flag]: !l[flag] } : l)),
+      layers: s.layers.map((l) => {
+        if (l.id !== id) return l;
+        const currentVal = l[flag] ?? (flag === 'effectsEnabled' || flag === 'audioEnabled' ? true : false);
+        return { ...l, [flag]: !currentVal };
+      }),
     })),
 
   setLayerParent: (id, parentId) =>
     set((s) => ({
       layers: s.layers.map((l) => (l.id === id ? { ...l, parentId } : l)),
     })),
+
+  cycleLayerColor: (id) =>
+    set((s) => {
+      const palette = ['#38bdf8', '#818cf8', '#f59e0b', '#10b981', '#ef4444', '#e879f9', '#2dd4bf', '#64748b'];
+      return {
+        layers: s.layers.map((l) => {
+          if (l.id !== id) return l;
+          const idx = palette.indexOf(l.color);
+          const nextColor = palette[(idx + 1) % palette.length];
+          return { ...l, color: nextColor };
+        }),
+        clips: s.clips.map((c) => {
+          if (c.trackId !== id) return c;
+          const idx = palette.indexOf(c.color);
+          const nextColor = palette[(idx + 1) % palette.length];
+          return { ...c, color: nextColor };
+        }),
+      };
+    }),
+
+  setLayerBlendMode: (id, blendMode) =>
+    set((s) => ({
+      layers: s.layers.map((l) => (l.id === id ? { ...l, blendMode } : l)),
+    })),
+
+  setLayerTrackMatte: (id, trackMatte) =>
+    set((s) => ({
+      layers: s.layers.map((l) => (l.id === id ? { ...l, trackMatte } : l)),
+    })),
+
+  setLayerStretch: (id, stretchPercent) =>
+    set((s) => {
+      const clamped = Math.max(10, Math.min(500, Math.round(stretchPercent)));
+      const targetLayer = s.layers.find((l) => l.id === id);
+      const oldStretch = targetLayer?.stretchPercent || 100;
+      const ratio = clamped / oldStretch;
+
+      return {
+        layers: s.layers.map((l) => (l.id === id ? { ...l, stretchPercent: clamped } : l)),
+        clips: s.clips.map((c) =>
+          c.trackId === id
+            ? {
+                ...c,
+                durationFrames: Math.max(5, Math.round(c.durationFrames * ratio)),
+                outPoint: c.inPoint + Math.max(5, Math.round(c.durationFrames * ratio)),
+              }
+            : c
+        ),
+        trackKeyframes: {
+          ...s.trackKeyframes,
+          [id]: (s.trackKeyframes[id] || []).map((kf) => ({
+            ...kf,
+            frame: Math.max(0, Math.round(kf.frame * ratio)),
+          })),
+        },
+      };
+    }),
 
   reorderLayers: (fromIndex, toIndex) =>
     set((s) => {
@@ -1097,6 +1365,14 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     }));
   },
 
+  moveClip: (clipId, newStartFrame) => {
+    set((s) => ({
+      clips: s.clips.map((c) =>
+        c.id === clipId ? { ...c, startFrame: Math.max(0, Math.round(newStartFrame)) } : c
+      ),
+    }));
+  },
+
   deleteClip: (clipId, ripple = false) => {
     const s = get();
     const clip = s.clips.find((c) => c.id === clipId);
@@ -1124,6 +1400,263 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
     useWorkspaceStore.getState().setCurrentTime(clampedFrame / fps);
   },
 
+  splitLayerAtPlayhead: (layerId) => {
+    const s = get();
+    const targetLayerId = layerId ?? s.selectedLayerId;
+    const targetFrame = s.playheadFrame;
+    const targetClip = s.clips.find(
+      (c) =>
+        c.trackId === targetLayerId &&
+        targetFrame > c.startFrame &&
+        targetFrame < c.startFrame + c.durationFrames
+    );
+    if (!targetClip) {
+      s.splitClip(undefined, targetFrame);
+      return;
+    }
+
+    const sourceLayer = s.layers.find((l) => l.id === targetLayerId);
+    if (!sourceLayer) return;
+
+    const newLayerId = Math.max(...s.layers.map((l) => l.id), 0) + 1;
+    const splitOffset = targetFrame - targetClip.startFrame;
+
+    const lowerClip: StudioClip = {
+      ...targetClip,
+      durationFrames: splitOffset,
+      outPoint: targetClip.inPoint + splitOffset,
+    };
+
+    const upperClip: StudioClip = {
+      ...targetClip,
+      id: `clip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      trackId: newLayerId,
+      name: `${targetClip.name} 2`,
+      startFrame: targetFrame,
+      durationFrames: targetClip.durationFrames - splitOffset,
+      inPoint: targetClip.inPoint + splitOffset,
+      outPoint: targetClip.outPoint,
+    };
+
+    const newLayer: StudioLayerItem = {
+      ...sourceLayer,
+      id: newLayerId,
+      name: `${sourceLayer.name.replace(/\s*\(Split\)$/, '')} 2`,
+      inPoint: Number((targetFrame / s.fps).toFixed(2)),
+    };
+
+    const layerIndex = s.layers.findIndex((l) => l.id === targetLayerId);
+    const nextLayers = [...s.layers];
+    // After Effects SplitLayerGrowsUpwardsPref: insert split part directly above
+    nextLayers.splice(Math.max(0, layerIndex), 0, newLayer);
+
+    const existingKfs = s.trackKeyframes[targetLayerId] || [];
+    const copiedKfs: TrackPropertyKeyframe[] = existingKfs.map((kf, idx) => ({
+      ...kf,
+      id: `kf-${newLayerId}-${kf.property}-${Date.now()}-${idx}`,
+      layerId: newLayerId,
+    }));
+
+    set({
+      layers: nextLayers,
+      selectedLayerId: newLayerId,
+      clips: s.clips.map((c) => (c.id === targetClip.id ? lowerClip : c)).concat(upperClip),
+      trackKeyframes: {
+        ...s.trackKeyframes,
+        [newLayerId]: copiedKfs,
+      },
+      modifierPipelines: {
+        ...s.modifierPipelines,
+        [newLayerId]: [...(s.modifierPipelines[targetLayerId] || ['Source', 'Masks', 'Effects', 'Transform'])],
+      },
+    });
+  },
+
+  duplicateLayer: (layerId) => {
+    const s = get();
+    const targetLayerId = layerId ?? s.selectedLayerId;
+    const sourceLayer = s.layers.find((l) => l.id === targetLayerId);
+    if (!sourceLayer) return;
+
+    const newLayerId = Math.max(...s.layers.map((l) => l.id), 0) + 1;
+    const newLayer: StudioLayerItem = {
+      ...sourceLayer,
+      id: newLayerId,
+      name: `${sourceLayer.name} Copy`,
+    };
+
+    const layerIndex = s.layers.findIndex((l) => l.id === targetLayerId);
+    const nextLayers = [...s.layers];
+    nextLayers.splice(Math.max(0, layerIndex), 0, newLayer);
+
+    const newClips = s.clips
+      .filter((c) => c.trackId === targetLayerId)
+      .map((c) => ({
+        ...c,
+        id: `clip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        trackId: newLayerId,
+        name: `${c.name} Copy`,
+      }));
+
+    const existingKfs = s.trackKeyframes[targetLayerId] || [];
+    const copiedKfs: TrackPropertyKeyframe[] = existingKfs.map((kf, idx) => ({
+      ...kf,
+      id: `kf-${newLayerId}-${kf.property}-${Date.now()}-${idx}`,
+      layerId: newLayerId,
+    }));
+
+    set({
+      layers: nextLayers,
+      selectedLayerId: newLayerId,
+      clips: [...s.clips, ...newClips],
+      trackKeyframes: {
+        ...s.trackKeyframes,
+        [newLayerId]: copiedKfs,
+      },
+      modifierPipelines: {
+        ...s.modifierPipelines,
+        [newLayerId]: [...(s.modifierPipelines[targetLayerId] || ['Source', 'Masks', 'Effects', 'Transform'])],
+      },
+    });
+  },
+
+  // After Effects Work Area (B / N), Markers (*), Master Switches & Graph Editor
+  workAreaStartFrame: 0,
+  workAreaEndFrame: 300,
+  setWorkArea: (startFrame, endFrame) => {
+    const st = Math.max(0, Math.round(Math.min(startFrame, endFrame - 5)));
+    const en = Math.max(st + 5, Math.round(endFrame));
+    set({ workAreaStartFrame: st, workAreaEndFrame: en });
+  },
+
+  trimCompToWorkArea: () => {
+    const s = get();
+    const st = s.workAreaStartFrame;
+    const en = s.workAreaEndFrame;
+    const newDurationFrames = Math.max(15, en - st);
+    const newDurationSec = Number((newDurationFrames / s.fps).toFixed(2));
+
+    const updatedClips = s.clips
+      .map((c) => {
+        const clipEnd = c.startFrame + c.durationFrames;
+        const clampedStart = Math.max(st, c.startFrame) - st;
+        const clampedEnd = Math.min(en, clipEnd) - st;
+        const dur = Math.max(5, clampedEnd - clampedStart);
+        return {
+          ...c,
+          startFrame: Math.max(0, clampedStart),
+          durationFrames: dur,
+          outPoint: c.inPoint + dur,
+        };
+      });
+
+    const updatedKfs: Record<number, TrackPropertyKeyframe[]> = {};
+    for (const [lid, list] of Object.entries(s.trackKeyframes)) {
+      updatedKfs[Number(lid)] = list.map((kf) => ({
+        ...kf,
+        frame: Math.max(0, Math.min(newDurationFrames, kf.frame - st)),
+      }));
+    }
+
+    useWorkspaceStore.getState().setDuration(newDurationSec);
+    set({
+      clips: updatedClips,
+      trackKeyframes: updatedKfs,
+      workAreaStartFrame: 0,
+      workAreaEndFrame: newDurationFrames,
+      playheadFrame: Math.max(0, Math.min(newDurationFrames, s.playheadFrame - st)),
+    });
+  },
+
+  liftWorkArea: () => {
+    const s = get();
+    const st = s.workAreaStartFrame;
+    const en = s.workAreaEndFrame;
+    const nextClips: StudioClip[] = [];
+
+    for (const c of s.clips) {
+      const cEnd = c.startFrame + c.durationFrames;
+      if (cEnd <= st || c.startFrame >= en) {
+        nextClips.push(c);
+      } else if (c.startFrame < st && cEnd > en) {
+        nextClips.push({
+          ...c,
+          durationFrames: st - c.startFrame,
+          outPoint: c.inPoint + (st - c.startFrame),
+        });
+        nextClips.push({
+          ...c,
+          id: `clip-lift-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          startFrame: en,
+          durationFrames: cEnd - en,
+          inPoint: c.inPoint + (en - c.startFrame),
+        });
+      } else if (c.startFrame < st) {
+        nextClips.push({
+          ...c,
+          durationFrames: Math.max(5, st - c.startFrame),
+        });
+      } else if (cEnd > en) {
+        nextClips.push({
+          ...c,
+          startFrame: en,
+          durationFrames: Math.max(5, cEnd - en),
+        });
+      }
+    }
+    set({ clips: nextClips });
+  },
+
+  extractWorkArea: () => {
+    const s = get();
+    const st = s.workAreaStartFrame;
+    const en = s.workAreaEndFrame;
+    const gap = Math.max(0, en - st);
+    s.liftWorkArea();
+    const afterLift = get().clips.map((c) =>
+      c.startFrame >= en ? { ...c, startFrame: Math.max(st, c.startFrame - gap) } : c
+    );
+    set({ clips: afterLift });
+  },
+
+  compMarkers: [
+    { id: 'mk-1', frame: 30, label: 'Intro Reveal', color: '#38bdf8' },
+    { id: 'mk-2', frame: 120, label: 'Hero Orbit Peak', color: '#f59e0b' },
+    { id: 'mk-3', frame: 240, label: 'Outro Resolve', color: '#10b981' },
+  ],
+  addCompMarker: (frame, label) => {
+    const s = get();
+    const f = frame ?? s.playheadFrame;
+    const newMk: CompMarkerItem = {
+      id: `mk-${Date.now()}`,
+      frame: f,
+      label: label || `M${s.compMarkers.length + 1}`,
+      color: '#38bdf8',
+    };
+    set({ compMarkers: [...s.compMarkers.filter((m) => m.frame !== f), newMk] });
+  },
+  removeCompMarker: (id) =>
+    set((s) => ({ compMarkers: s.compMarkers.filter((m) => m.id !== id) })),
+
+  hideShyLayers: false,
+  toggleHideShyLayers: () => set((s) => ({ hideShyLayers: !s.hideShyLayers })),
+
+  motionBlurMaster: true,
+  toggleMotionBlurMaster: () => set((s) => ({ motionBlurMaster: !s.motionBlurMaster })),
+
+  graphEditorOpen: false,
+  setGraphEditorOpen: (open) => set({ graphEditorOpen: open }),
+  graphEditorType: 'value',
+  setGraphEditorType: (type) => set({ graphEditorType: type }),
+
+  layerSearchQuery: '',
+  setLayerSearchQuery: (query) => set({ layerSearchQuery: query }),
+
+  showModesColumn: true,
+  toggleShowModesColumn: () => set((s) => ({ showModesColumn: !s.showModesColumn })),
+  showParentColumn: true,
+  toggleShowParentColumn: () => set((s) => ({ showParentColumn: !s.showParentColumn })),
+
   // Accordion Timeline & Keyframe Lanes
   expandedLayerIds: [3],
   toggleLayerExpanded: (layerId) =>
@@ -1149,12 +1682,19 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
         },
       });
     } else {
+      const propExisting = existingList.filter((k) => k.property === property);
+      const lastVal = propExisting.length > 0 ? propExisting[propExisting.length - 1].value : 100;
       const newKf: TrackPropertyKeyframe = {
         id: `kf-${layerId}-${property}-${Date.now()}`,
         layerId,
         property,
         frame: currentFrame,
-        value: 100,
+        value: lastVal,
+        interp: 'easyEase',
+        influenceIn: 33.3,
+        influenceOut: 33.3,
+        speedIn: 0,
+        speedOut: 0,
       };
       set({
         trackKeyframes: {
@@ -1175,6 +1715,92 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
       },
     })),
 
+  updateTrackKeyframeValue: (layerId, kfId, newValue) =>
+    set((s) => ({
+      trackKeyframes: {
+        ...s.trackKeyframes,
+        [layerId]: (s.trackKeyframes[layerId] || []).map((kf) =>
+          kf.id === kfId ? { ...kf, value: Math.round(newValue * 10) / 10 } : kf
+        ),
+      },
+    })),
+
+  setKeyframeInterpolation: (layerId, kfId, interp) =>
+    set((s) => ({
+      trackKeyframes: {
+        ...s.trackKeyframes,
+        [layerId]: (s.trackKeyframes[layerId] || []).map((kf) => {
+          if (kf.id !== kfId) return kf;
+          const infIn = interp === 'easyEase' || interp === 'easeIn' ? 33.3 : interp === 'hold' ? 0.1 : 16.7;
+          const infOut = interp === 'easyEase' || interp === 'easeOut' ? 33.3 : interp === 'hold' ? 0.1 : 16.7;
+          return {
+            ...kf,
+            interp,
+            influenceIn: infIn,
+            influenceOut: infOut,
+          };
+        }),
+      },
+    })),
+
+  setPropertyValueAtPlayhead: (layerId, property, value) => {
+    const s = get();
+    const currentFrame = s.playheadFrame;
+    const existingList = s.trackKeyframes[layerId] || [];
+    const foundIndex = existingList.findIndex(
+      (kf) => kf.property === property && Math.abs(kf.frame - currentFrame) <= 2
+    );
+    if (foundIndex >= 0) {
+      set({
+        trackKeyframes: {
+          ...s.trackKeyframes,
+          [layerId]: existingList.map((kf, idx) =>
+            idx === foundIndex ? { ...kf, value: Math.round(value * 10) / 10 } : kf
+          ),
+        },
+      });
+    } else {
+      const newKf: TrackPropertyKeyframe = {
+        id: `kf-${layerId}-${property}-${Date.now()}`,
+        layerId,
+        property,
+        frame: currentFrame,
+        value: Math.round(value * 10) / 10,
+        interp: 'easyEase',
+        influenceIn: 33.3,
+        influenceOut: 33.3,
+      };
+      set({
+        trackKeyframes: {
+          ...s.trackKeyframes,
+          [layerId]: [...existingList, newKf].sort((a, b) => a.frame - b.frame),
+        },
+      });
+    }
+  },
+
+  jumpToNearestKeyframe: (direction) => {
+    const s = get();
+    const allFrames = new Set<number>();
+    for (const kfs of Object.values(s.trackKeyframes)) {
+      for (const kf of kfs) {
+        allFrames.add(kf.frame);
+      }
+    }
+    const sorted = Array.from(allFrames).sort((a, b) => a - b);
+    if (sorted.length === 0) return;
+
+    let target = s.playheadFrame;
+    if (direction === 'prev') {
+      const prev = [...sorted].reverse().find((f) => f < s.playheadFrame);
+      target = prev !== undefined ? prev : sorted[0];
+    } else {
+      const next = sorted.find((f) => f > s.playheadFrame);
+      target = next !== undefined ? next : sorted[sorted.length - 1];
+    }
+    s.setPlayhead(target);
+  },
+
   deleteKeyframe: (layerId, kfId) =>
     set((s) => ({
       trackKeyframes: {
@@ -1182,4 +1808,360 @@ export const useStudioStore = create<StudioStoreState>((set, get) => ({
         [layerId]: (s.trackKeyframes[layerId] || []).filter((kf) => kf.id !== kfId),
       },
     })),
+
+  // ── Prototype Tester & Auto-Router to Main Project ────────────────────────
+  showPrototypeTester: false,
+  setShowPrototypeTester: (show) => set({ showPrototypeTester: show }),
+  prototypes: createInitialPrototypes(),
+  selectedPrototypeId: 'proto-beat-markers',
+  setSelectedPrototypeId: (id) => set({ selectedPrototypeId: id }),
+
+  updatePrototypeSensitivity: (id, sensitivity) =>
+    set((s) => {
+      const clamped = Math.max(0.1, Math.min(1.0, sensitivity));
+      const compFrames = s.workAreaEndFrame || 300;
+      return {
+        prototypes: s.prototypes.map((p) => {
+          if (p.id !== id) return p;
+          let stagedMarkers = p.stagedMarkers;
+          let stagedSplits = p.stagedSplits;
+          let stagedKeyframes = p.stagedKeyframes;
+          let previewSummary = p.previewSummary;
+
+          if (id === 'proto-beat-markers') {
+            stagedMarkers = computeBeatMarkersPreview(401, compFrames, clamped);
+            previewSummary = `Detected ${stagedMarkers.length} transient audio beat peaks across ${compFrames} frames (Sensitivity ${Math.round(clamped * 100)}%).`;
+          } else if (id === 'proto-shot-cut') {
+            stagedSplits = computeShotCutPreview('6', '1_DeepSpace_Main.mov', compFrames, clamped);
+            stagedMarkers = stagedSplits.map((sp, i) => ({
+              id: `proto-cut-m-${i}`,
+              frame: sp.frame,
+              label: `Cut ${i + 1} (${Math.round(sp.confidence * 100)}%)`,
+              color: '#f43f5e',
+            }));
+            previewSummary = `Identified ${stagedSplits.length} scene boundary cuts for automatic BEE_Layer split (Sensitivity ${Math.round(clamped * 100)}%).`;
+          } else if (id === 'proto-speed-ramp') {
+            stagedKeyframes = computeSpeedRampKeyframes(clamped);
+            previewSummary = `Staged ${stagedKeyframes.length} Easy-Ease Bezier keyframes with ${Math.round(clamped * 100)}% ramp intensity.`;
+          }
+
+          const checks = runLocalVerificationChecks(id, stagedMarkers, stagedSplits, stagedKeyframes);
+          return {
+            ...p,
+            sensitivity: clamped,
+            stagedMarkers,
+            stagedSplits,
+            stagedKeyframes,
+            previewSummary,
+            checks,
+            status: p.status === 'routed' ? 'routed' : checks.every((c) => c.passed) ? 'verified' : 'failed',
+          };
+        }),
+      };
+    }),
+
+  stageCustomPrototype: (title, aeSymbol, description, markerFrame, keyframeValue) =>
+    set((s) => {
+      const id = `proto-custom-${Date.now()}`;
+      const compFrames = s.workAreaEndFrame || 300;
+      const safeFrame = Math.max(1, Math.min(compFrames - 1, Math.round(markerFrame)));
+      const stagedMarkers = [
+        {
+          id: `${id}-m1`,
+          frame: safeFrame,
+          label: `${title} @ ${safeFrame}f`,
+          color: '#38bdf8',
+        },
+      ];
+      const stagedSplits = [
+        {
+          layerId: String(s.selectedLayerId),
+          layerName: s.layers.find((l) => l.id === s.selectedLayerId)?.name || 'Active Layer',
+          frame: safeFrame,
+          confidence: 0.95,
+        },
+      ];
+      const stagedKeyframes = [
+        {
+          property: 'Scale',
+          frame: safeFrame,
+          value: keyframeValue,
+          interpolation: 'bezier' as const,
+        },
+      ];
+      const checks = runLocalVerificationChecks(id, stagedMarkers, stagedSplits, stagedKeyframes);
+      const customProto: ImplementationPrototype = {
+        id,
+        title: title.trim() || 'Custom Staged AE Prototype',
+        aeSymbol: aeSymbol.trim() || 'Custom_TDB_BEE_Hook',
+        aeSourceBinary: 'User Staged Sandbox -> Main Project',
+        category: 'Custom',
+        description: description.trim() || 'Custom user-staged implementation verified in sandbox before routing.',
+        status: checks.every((c) => c.passed) ? 'verified' : 'staged',
+        sensitivity: 0.8,
+        checks,
+        previewSummary: `Staged custom marker & split @ ${safeFrame}f + Scale=${keyframeValue}% on selected layer.`,
+        stagedMarkers,
+        stagedSplits,
+        stagedKeyframes,
+      };
+      return {
+        prototypes: [customProto, ...s.prototypes],
+        selectedPrototypeId: id,
+      };
+    }),
+
+  runPrototypeTests: async (id) => {
+    const s = get();
+    const target = s.prototypes.find((p) => p.id === id);
+    if (!target) return false;
+
+    const localChecks = runLocalVerificationChecks(
+      id,
+      target.stagedMarkers,
+      target.stagedSplits,
+      target.stagedKeyframes
+    );
+    let allPassed = localChecks.every((c) => c.passed);
+
+    // Sync verification telemetry with Flask backend (/api/prototypes/test) if reachable
+    try {
+      const res = await fetch('/api/prototypes/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prototypeId: id,
+          payload: {
+            fps: s.fps,
+            durationFrames: s.workAreaEndFrame || 300,
+            stagedMarkers: target.stagedMarkers,
+            stagedSplits: target.stagedSplits,
+            stagedKeyframes: target.stagedKeyframes,
+          },
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (typeof data.passed === 'boolean') {
+          allPassed = allPassed && data.passed;
+        }
+      }
+    } catch {
+      // Offline / Vite standalone fallback uses deterministic local C++ bridge checks
+    }
+
+    set((state) => ({
+      prototypes: state.prototypes.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              checks: localChecks,
+              status: p.status === 'routed' ? 'routed' : allPassed ? 'verified' : 'failed',
+            }
+          : p
+      ),
+    }));
+    return allPassed;
+  },
+
+  approveAndRoutePrototype: async (id) => {
+    const s = get();
+    const proto = s.prototypes.find((p) => p.id === id);
+    if (!proto) return false;
+
+    // 1. Always run verification checks before routing to Main Project
+    const passed = await get().runPrototypeTests(id);
+    if (!passed) return false;
+
+    // 2. Notify backend auto-router (/api/prototypes/approve)
+    try {
+      await fetch('/api/prototypes/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prototypeId: proto.id,
+          title: proto.title,
+          aeModule: proto.aeSourceBinary,
+          summary: proto.previewSummary,
+          payload: {
+            fps: s.fps,
+            durationFrames: s.workAreaEndFrame || 300,
+            stagedMarkers: proto.stagedMarkers,
+            stagedSplits: proto.stagedSplits,
+            stagedKeyframes: proto.stagedKeyframes,
+          },
+        }),
+      });
+    } catch {
+      // Non-blocking if backend is offline
+    }
+
+    // 3. Automatically route approved prototype state into the live Main Project!
+    set((state) => {
+      let nextMarkers = [...state.compMarkers];
+      let nextClips = [...state.clips];
+      let nextKeyframes = { ...state.trackKeyframes };
+      let nextLayers = [...state.layers];
+      let nextExpanded = [...state.expandedLayerIds];
+
+      // Route staged markers into Main Project Composition Ruler
+      if (proto.stagedMarkers.length > 0) {
+        const filtered = nextMarkers.filter((m) => !m.id.startsWith(`routed-${id}-`));
+        const routedMarkers: CompMarkerItem[] = proto.stagedMarkers.map((sm, idx) => ({
+          id: `routed-${id}-${idx}`,
+          frame: sm.frame,
+          label: sm.label,
+          color: sm.color,
+        }));
+        nextMarkers = [...filtered, ...routedMarkers].sort((a, b) => a.frame - b.frame);
+      }
+
+      // Route AI Shot-Cut splits into BEE_Layer clips on Track 6 (or target layer)
+      if (proto.id === 'proto-shot-cut' || proto.stagedSplits.length > 0) {
+        const splitFrames = proto.stagedSplits.map((sp) => sp.frame).sort((a, b) => a - b);
+        const targetTrackId = proto.id === 'proto-shot-cut' ? 6 : state.selectedLayerId;
+        for (const splitFrame of splitFrames) {
+          const updatedClips: StudioClip[] = [];
+          for (const clip of nextClips) {
+            const clipEnd = clip.startFrame + clip.durationFrames;
+            if (clip.trackId === targetTrackId && splitFrame > clip.startFrame + 2 && splitFrame < clipEnd - 2) {
+              const firstDur = splitFrame - clip.startFrame;
+              const secondDur = clip.durationFrames - firstDur;
+              updatedClips.push({
+                ...clip,
+                durationFrames: firstDur,
+                outPoint: clip.inPoint + firstDur,
+              });
+              updatedClips.push({
+                ...clip,
+                id: `routed-${id}-clip-${splitFrame}-${Math.random().toString(36).slice(2, 6)}`,
+                name: `${clip.name} [Cut @${splitFrame}f]`,
+                startFrame: splitFrame,
+                durationFrames: secondDur,
+                inPoint: clip.inPoint + firstDur,
+              });
+            } else {
+              updatedClips.push(clip);
+            }
+          }
+          nextClips = updatedClips;
+        }
+      }
+
+      // Route Speed-Ramp / Custom TDB Bezier Keyframes into active layer
+      if (proto.stagedKeyframes.length > 0) {
+        const targetLayerId = state.selectedLayerId || 3;
+        const existing = (nextKeyframes[targetLayerId] || []).filter(
+          (k) => !k.id.startsWith(`routed-${id}-`)
+        );
+        const mappedKfs: TrackPropertyKeyframe[] = proto.stagedKeyframes.map((sk, idx) => {
+          const propKey =
+            sk.property === 'Scale'
+              ? 'scale'
+              : sk.property === 'Position X'
+              ? 'positionX'
+              : sk.property === 'Opacity'
+              ? 'opacity'
+              : 'rotation';
+          return {
+            id: `routed-${id}-kf-${idx}`,
+            layerId: targetLayerId,
+            property: propKey,
+            frame: sk.frame,
+            value: sk.value,
+            interp: sk.interpolation === 'bezier' ? 'easyEase' : sk.interpolation,
+            influenceIn: 40,
+            influenceOut: 40,
+            speedIn: 0,
+            speedOut: 0,
+          };
+        });
+        nextKeyframes[targetLayerId] = [...existing, ...mappedKfs].sort((a, b) => a.frame - b.frame);
+        if (!nextExpanded.includes(targetLayerId)) {
+          nextExpanded.push(targetLayerId);
+        }
+      }
+
+      // Route "Sort Layers by In Point.jsx" into Main Project layer stack
+      if (proto.id === 'proto-sort-inpoint') {
+        nextLayers = [...nextLayers].sort((a, b) => {
+          const minClipA = Math.min(
+            ...nextClips.filter((c) => c.trackId === a.id).map((c) => c.startFrame),
+            Math.round(a.inPoint * state.fps)
+          );
+          const minClipB = Math.min(
+            ...nextClips.filter((c) => c.trackId === b.id).map((c) => c.startFrame),
+            Math.round(b.inPoint * state.fps)
+          );
+          return minClipA - minClipB;
+        });
+      }
+
+      // Route "Convert Selected Properties to Markers.jsx" from live selected layer keyframes
+      if (proto.id === 'proto-prop-markers') {
+        const targetLayerId = state.selectedLayerId || 3;
+        const layerKfs = nextKeyframes[targetLayerId] || [];
+        const withoutOld = nextMarkers.filter((m) => !m.id.startsWith('routed-proto-prop-markers-'));
+        const generated: CompMarkerItem[] = layerKfs.map((kf, idx) => ({
+          id: `routed-proto-prop-markers-${idx}`,
+          frame: kf.frame,
+          label: `${kf.property}=${kf.value}`,
+          color: '#f59e0b',
+        }));
+        nextMarkers = [...withoutOld, ...generated].sort((a, b) => a.frame - b.frame);
+      }
+
+      const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      return {
+        compMarkers: nextMarkers,
+        clips: nextClips,
+        trackKeyframes: nextKeyframes,
+        layers: nextLayers,
+        expandedLayerIds: nextExpanded,
+        prototypes: state.prototypes.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                status: 'routed',
+                routedAt: `Routed @ ${timestamp}`,
+              }
+            : p
+        ),
+      };
+    });
+
+    return true;
+  },
+
+  rollbackPrototype: (id) => {
+    try {
+      fetch('/api/prototypes/rollback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prototypeId: id }),
+      }).catch(() => {});
+    } catch {
+      // ignore offline
+    }
+
+    set((state) => ({
+      compMarkers: state.compMarkers.filter((m) => !m.id.startsWith(`routed-${id}-`)),
+      trackKeyframes: Object.fromEntries(
+        Object.entries(state.trackKeyframes).map(([lid, kfs]) => [
+          Number(lid),
+          kfs.filter((k) => !k.id.startsWith(`routed-${id}-`)),
+        ])
+      ),
+      prototypes: state.prototypes.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              status: 'verified',
+              routedAt: undefined,
+            }
+          : p
+      ),
+    }));
+  },
 }));

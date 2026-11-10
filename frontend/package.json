@@ -17,16 +17,21 @@
     "desktop:electron": "electron electron/main.cjs",
     "lint": "tsc --noEmit",
     "electron": "electron electron/main.cjs",
-    "build:electron": "electron-builder"
+    "prebuild:electron": "node -e \"const fs = require('fs'); const path = require('path'); const src = path.resolve('../backend/static/vite'); const dst = path.resolve('dist'); fs.cpSync(src, dst, { recursive: true }); console.log('Copied static assets to dist');\"",
+    "build:electron": "electron-builder --win --x64"
   },
   "build": {
     "appId": "com.cosmic.nix",
+    "productName": "Cosmic Nix",
+    "directories": {
+      "output": "release"
+    },
     "files": [
-      "frontend/dist/**",
+      "dist/**",
       "electron/**"
     ],
     "win": {
-      "target": "nsis"
+      "target": "dir"
     }
   },
   "dependencies": {
@@ -40,8 +45,7 @@
     "react-router-dom": "^7.18.4",
     "three": "^0.160.0",
     "xstate": "^5.17.0",
-    "zustand": "^4.5.2",
-    "electron": "^33.0.0"
+    "zustand": "^4.5.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
@@ -53,6 +57,7 @@
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.0",
+    "electron": "^33.4.11",
     "electron-builder": "^24.0.0",
     "jsdom": "^30.1.1",
     "postcss": "^8.4.0",

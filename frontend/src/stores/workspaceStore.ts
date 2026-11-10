@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import defaultLayoutConfig from '@/config/layoutConfig.json';
 
 /* ── Workspace State ───────────────────────────────────────────────
    Controls: active workspace (cosmic/crimson), panel tab selection,
@@ -186,9 +187,9 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         })),
 
       layoutState: {
-        binWidth: 260,
-        propsWidth: 320,
-        timelineHeight: 300,
+        binWidth: defaultLayoutConfig?.layout?.binWidth ?? 215,
+        propsWidth: defaultLayoutConfig?.layout?.propsWidth ?? 265,
+        timelineHeight: defaultLayoutConfig?.layout?.timelineHeight ?? 280,
       },
       setLayoutState: (layout) =>
         set((s) => ({

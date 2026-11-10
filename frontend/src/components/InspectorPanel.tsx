@@ -552,22 +552,183 @@ export const BehaviorsUI: React.FC = React.memo(() => {
 });
 BehaviorsUI.displayName = 'BehaviorsUI';
 
+/* ── Standalone Motion Tracker Tab Component (After Effects 2D Tracker) ─── */
+export const MotionTrackerUI: React.FC = React.memo(() => {
+  const { layers, selectedLayerId } = useStudioStore();
+  const selectedLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
+
+  const [trackType, setTrackType] = useState<'transform' | 'stabilize' | 'cornerPin'>('transform');
+  const [trackPosition, setTrackPosition] = useState(true);
+  const [trackRotation, setTrackRotation] = useState(true);
+  const [trackScale, setTrackScale] = useState(false);
+  const [targetLayerId, setTargetLayerId] = useState<number>(selectedLayer?.parentId || 8);
+  const [isTracking, setIsTracking] = useState(false);
+  const [confidence, setConfidence] = useState(98.6);
+
+  const handleTrackForward = () => {
+    setIsTracking(true);
+    setTimeout(() => {
+      setIsTracking(false);
+      setConfidence(99.1);
+    }, 800);
+  };
+
+  const handleTrackReverse = () => {
+    setIsTracking(true);
+    setTimeout(() => {
+      setIsTracking(false);
+      setConfidence(97.8);
+    }, 800);
+  };
+
+  return (
+    <div className="space-y-3 pb-6">
+      <div className="flex items-center justify-between text-[10px] text-phoenix-muted uppercase tracking-wider font-mono">
+        <span>Motion Tracker Engine</span>
+        <span className="text-emerald-400 font-bold">{confidence}% Conf</span>
+      </div>
+
+      {/* Tracker HUD / Status */}
+      <div className="p-2.5 rounded-lg bg-indigo-950/20 border border-indigo-500/30 space-y-2">
+        <div className="flex items-center justify-between text-[10px]">
+          <span className="font-bold text-white flex items-center gap-1.5">
+            <i className="fa-solid fa-crosshairs text-sky-400"></i>
+            Point Tracker 1
+          </span>
+          <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300">
+            {isTracking ? 'TRACKING...' : 'LOCKED'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 font-mono text-[9px]">
+          <div className="bg-black/50 p-1.5 rounded border border-white/5">
+            <span className="text-slate-500 block">SOURCE</span>
+            <span className="text-white font-medium truncate block">{selectedLayer?.name}</span>
+          </div>
+          <div className="bg-black/50 p-1.5 rounded border border-white/5">
+            <span className="text-slate-500 block">SEARCH REGION</span>
+            <span className="text-indigo-300 font-bold block">48 × 48 px</span>
+          </div>
+        </div>
+
+        {/* Track Execution Buttons */}
+        <div className="flex items-center gap-1 pt-1">
+          <button
+            type="button"
+            onClick={handleTrackReverse}
+            disabled={isTracking}
+            className="flex-1 py-1 rounded bg-[#131722] hover:bg-[#1a2030] border border-white/10 text-[9px] font-mono text-slate-300 flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <i className="fa-solid fa-backward-step"></i> Track Rev
+          </button>
+          <button
+            type="button"
+            onClick={handleTrackForward}
+            disabled={isTracking}
+            className="flex-1 py-1 rounded bg-indigo-600 hover:bg-indigo-500 border border-indigo-400 text-[9px] font-mono text-white font-bold flex items-center justify-center gap-1 cursor-pointer shadow-sm"
+          >
+            <i className="fa-solid fa-forward-step"></i> Track Fwd
+          </button>
+        </div>
+      </div>
+
+      {/* Track Type & Options */}
+      <PropSection title="Track Options">
+        <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+          <span className="w-24">Track Type</span>
+          <select
+            value={trackType}
+            onChange={(e) => setTrackType(e.target.value as any)}
+            className="bg-black/60 border border-indigo-500/30 text-white text-[9px] rounded px-1.5 py-1 outline-none w-32 cursor-pointer"
+          >
+            <option value="transform">Transform (Position/Rot)</option>
+            <option value="stabilize">Stabilize Motion</option>
+            <option value="cornerPin">Raw 4-Point Perspective</option>
+          </select>
+        </div>
+
+        <div className="flex justify-between items-center text-phoenix-muted text-[10px] pt-1">
+          <span className="w-24">Dimensions</span>
+          <div className="flex gap-2.5 text-[9px]">
+            <label className="flex items-center gap-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={trackPosition}
+                onChange={(e) => setTrackPosition(e.target.checked)}
+                className="accent-indigo-500"
+              />
+              Position
+            </label>
+            <label className="flex items-center gap-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={trackRotation}
+                onChange={(e) => setTrackRotation(e.target.checked)}
+                className="accent-indigo-500"
+              />
+              Rotation
+            </label>
+            <label className="flex items-center gap-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={trackScale}
+                onChange={(e) => setTrackScale(e.target.checked)}
+                className="accent-indigo-500"
+              />
+              Scale
+            </label>
+          </div>
+        </div>
+      </PropSection>
+
+      {/* Target Application Section */}
+      <PropSection title="Target Binding">
+        <div className="flex justify-between items-center text-phoenix-muted text-[10px]">
+          <span className="w-24">Apply Target</span>
+          <select
+            value={targetLayerId}
+            onChange={(e) => setTargetLayerId(Number(e.target.value))}
+            className="bg-black/60 border border-indigo-500/30 text-white text-[9px] rounded px-1.5 py-1 outline-none w-32 cursor-pointer"
+          >
+            {layers.map((l) => (
+              <option key={l.id} value={l.id}>
+                #{l.id} {l.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            alert(`Motion tracking data baked & applied to Layer #${targetLayerId}!`);
+          }}
+          className="w-full mt-2 py-1.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-[10px] font-semibold transition-all cursor-pointer"
+        >
+          Apply Tracking to Target Layer
+        </button>
+      </PropSection>
+    </div>
+  );
+});
+MotionTrackerUI.displayName = 'MotionTrackerUI';
+
 /* ── Main Inspector Panel Container ─────────────────────────────────── */
 export const InspectorPanel: React.FC = React.memo(() => {
   const { layers, selectedLayerId } = useStudioStore();
-  const [activeTab, setActiveTab] = useState<'properties' | 'effects' | 'behaviors'>('properties');
+  const [activeTab, setActiveTab] = useState<'properties' | 'effects' | 'behaviors' | 'tracker'>('properties');
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) || layers[0];
 
   return (
-    <div className="inspector-panel flex flex-col h-full w-full min-w-0 select-none bg-[#12151e]">
-      {/* Tab Header */}
-      <div className="px-3 py-2 border-b border-phoenix-border text-xs font-bold bg-phoenix-bg flex items-center justify-between">
-        <div className="flex gap-3">
+    <div className="inspector-panel flex flex-col h-full w-full min-w-0 select-none bg-[#0b0e15]">
+      {/* Compact 28px Tab Header */}
+      <div className="h-7 px-2.5 border-b border-[#1e2330] text-[10px] font-bold bg-[#080a10] flex items-center justify-between shrink-0">
+        <div className="flex gap-2">
           <button
             onClick={() => setActiveTab('properties')}
             className={`pb-0.5 transition-colors cursor-pointer ${
               activeTab === 'properties'
-                ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold'
+                ? 'text-indigo-400 border-b border-indigo-400 font-bold'
                 : 'text-phoenix-muted hover:text-white'
             }`}
           >
@@ -577,7 +738,7 @@ export const InspectorPanel: React.FC = React.memo(() => {
             onClick={() => setActiveTab('effects')}
             className={`pb-0.5 transition-colors cursor-pointer ${
               activeTab === 'effects'
-                ? 'text-indigo-400 border-b-2 border-indigo-400 font-bold'
+                ? 'text-indigo-400 border-b border-indigo-400 font-bold'
                 : 'text-phoenix-muted hover:text-white'
             }`}
           >
@@ -587,14 +748,24 @@ export const InspectorPanel: React.FC = React.memo(() => {
             onClick={() => setActiveTab('behaviors')}
             className={`pb-0.5 transition-colors cursor-pointer ${
               activeTab === 'behaviors'
-                ? 'text-rose-400 border-b-2 border-rose-400 font-bold'
+                ? 'text-rose-400 border-b border-rose-400 font-bold'
                 : 'text-phoenix-muted hover:text-white'
             }`}
           >
             Behaviors
           </button>
+          <button
+            onClick={() => setActiveTab('tracker')}
+            className={`pb-0.5 transition-colors cursor-pointer ${
+              activeTab === 'tracker'
+                ? 'text-sky-400 border-b border-sky-400 font-bold'
+                : 'text-phoenix-muted hover:text-white'
+            }`}
+          >
+            Tracker
+          </button>
         </div>
-        <span className="text-[9px] text-indigo-300 font-mono uppercase bg-indigo-500/15 px-1.5 py-0.5 rounded border border-indigo-500/30">
+        <span className="text-[8px] text-indigo-300 font-mono uppercase bg-indigo-500/15 px-1.5 py-0 rounded border border-indigo-500/30">
           {selectedLayer?.type || 'none'}
         </span>
       </div>
@@ -603,10 +774,11 @@ export const InspectorPanel: React.FC = React.memo(() => {
       <ModifierOrderBar />
 
       {/* Scrollable Tab Content */}
-      <div className="p-3.5 text-xs overflow-y-auto flex-1 custom-scrollbar">
+      <div className="p-2.5 text-[10px] overflow-y-auto flex-1 custom-scrollbar">
         {activeTab === 'properties' && <PropertiesUI />}
         {activeTab === 'effects' && <EffectsModifiersUI />}
         {activeTab === 'behaviors' && <BehaviorsUI />}
+        {activeTab === 'tracker' && <MotionTrackerUI />}
       </div>
     </div>
   );

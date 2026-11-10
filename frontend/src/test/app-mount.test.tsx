@@ -56,6 +56,6 @@ describe('App mount (blank page guard)', () => {
     const { container } = render(React.createElement(App));
     expect(container).toBeTruthy();
     // The shell header must be present — a blank page would have almost no text.
-    expect(container.textContent || '').toContain('CREATIVE STUDIO');
+    expect(container.textContent || '').toContain('COSMIC NIX');
   });
 });

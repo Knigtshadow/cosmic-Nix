@@ -5,6 +5,8 @@ import { GlobalHeaderBar } from '@/components/GlobalHeaderBar.tsx';
 import { CosmicWorkspace } from '@/components/cosmic/CosmicWorkspace.tsx';
 import { CrimsonWorkspace } from '@/components/crimson/CrimsonWorkspace.tsx';
 import { TutorialModal } from '@/components/TutorialModal.tsx';
+import { SettingsModal } from '@/components/SettingsModal.tsx';
+import { PrototypeTesterModal } from '@/components/PrototypeTesterModal.tsx';
 import { RecoveryPrompt } from '@/components/RecoveryPrompt.tsx';
 import { loadFromBackend } from '@/engines/projectEngine.ts';
 import { apiClient } from '@/api/api-client.ts';
@@ -164,11 +166,17 @@ const CosmicApp: React.FC = () => {
       <GlobalHeaderBar />
 
       <div className="flex-1 flex flex-col relative overflow-hidden min-h-0">
-        {workspaceMode === 'cosmos' ? <CosmicWorkspace /> : <CrimsonWorkspace />}
+        {workspaceMode === 'cosmos' ? (
+          <CosmicWorkspace />
+        ) : (
+          <CrimsonWorkspace />
+        )}
       </div>
 
       <RenderSuiteModal />
       <TutorialModal />
+      <SettingsModal />
+      <PrototypeTesterModal />
 
       {showRecovery && (
         <RecoveryPrompt

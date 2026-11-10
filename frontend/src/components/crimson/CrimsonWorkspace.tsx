@@ -5,9 +5,9 @@ import { ProgramMonitor } from '@/components/ProgramMonitor.tsx';
 import { InspectorPanel } from '@/components/InspectorPanel.tsx';
 import { TimelineAndGraphPanel } from '@/components/TimelineAndGraphPanel.tsx';
 
-/* ── Crimson Workspace (NLE Timeline + Touch Ingestion & Program Monitor) ──
+/* ── Crimson Workspace (Compact After Effects NLE + Compositor Layout) ────
    Resizable 3-column upper area (ProjectDataBin | ProgramMonitor | InspectorPanel)
-   + Bottom Accordion Timeline with Keyframe Lanes & Touch Toolbar.
+   + Bottom Authentic After Effects Timeline (`TLW` / `TDB` / `BEE` / `CGraph`).
    ────────────────────────────────────────────────────────────────────────── */
 
 export const CrimsonWorkspace: React.FC = React.memo(() => {
@@ -19,11 +19,11 @@ export const CrimsonWorkspace: React.FC = React.memo(() => {
       if (!isDraggingDivider.current) return;
       const dir = isDraggingDivider.current;
       if (dir === 'bin') {
-        setLayoutState({ binWidth: Math.max(200, Math.min(460, e.clientX)) });
+        setLayoutState({ binWidth: Math.max(175, Math.min(400, e.clientX)) });
       } else if (dir === 'props') {
-        setLayoutState({ propsWidth: Math.max(260, Math.min(500, window.innerWidth - e.clientX)) });
+        setLayoutState({ propsWidth: Math.max(220, Math.min(440, window.innerWidth - e.clientX)) });
       } else if (dir === 'timeline') {
-        setLayoutState({ timelineHeight: Math.max(180, Math.min(560, window.innerHeight - e.clientY)) });
+        setLayoutState({ timelineHeight: Math.max(170, Math.min(540, window.innerHeight - e.clientY)) });
       }
     };
 
@@ -43,10 +43,10 @@ export const CrimsonWorkspace: React.FC = React.memo(() => {
   }, [setLayoutState]);
 
   return (
-    <div className="flex-1 flex flex-col p-2 gap-1.5 overflow-hidden relative select-none bg-phoenix-bg h-full min-h-0">
-      {/* Upper Section: Project & Data Bin | Program Monitor | Reorderable Inspector */}
-      <div className="flex-1 flex gap-1.5 min-h-0 overflow-hidden">
-        {/* Left: Project & Data Bin */}
+    <div className="flex-1 flex flex-col p-1 gap-1 overflow-hidden relative select-none bg-phoenix-bg h-full min-h-0">
+      {/* Upper Section: Project Media | Composition Viewer | Properties Inspector */}
+      <div className="flex-1 flex gap-1 min-h-0 overflow-hidden">
+        {/* Left: Project Media Bin */}
         <div
           className="phoenix-panel flex flex-col shrink-0"
           style={{ width: `${layoutState.binWidth}px` }}
@@ -54,7 +54,6 @@ export const CrimsonWorkspace: React.FC = React.memo(() => {
           <ProjectDataBin />
         </div>
 
-        {/* Left Horizontal Resize Handle */}
         <div
           className="resize-handle-h"
           onMouseDown={() => {
@@ -63,12 +62,11 @@ export const CrimsonWorkspace: React.FC = React.memo(() => {
           }}
         />
 
-        {/* Center: Program Monitor with WebCodecs & Touch Transport */}
+        {/* Center: Composition Viewer */}
         <div className="phoenix-panel flex-1 flex flex-col min-w-0">
           <ProgramMonitor />
         </div>
 
-        {/* Right Horizontal Resize Handle */}
         <div
           className="resize-handle-h"
           onMouseDown={() => {
@@ -95,7 +93,7 @@ export const CrimsonWorkspace: React.FC = React.memo(() => {
         }}
       />
 
-      {/* Bottom: 8-Layer Stack & Simultaneous Dual Value/Speed Graph Timeline */}
+      {/* Bottom: After Effects Timeline (`TLW`) & Graph Editor (`CGraph`) */}
       <div
         className="phoenix-panel flex flex-col shrink-0"
         style={{ height: `${layoutState.timelineHeight}px` }}
