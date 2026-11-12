@@ -49,7 +49,36 @@ backend/add_missing_routes*.py
 backend/fix_*.py
 backend/remove_duplicates.py
 
+# Native engine build output and local Python environments
+backend/engine_cpp/build/
+backend/ai_daemon/.venv/
+
 # Generated static overrides (managed by build)
+backend/static/vite/
 !backend/static/main-*.js
 !backend/static/main-*.css
 !backend/static/index.html
+
+# Native engine module build artifacts and local environments
+backend/engine_cpp/build/
+backend/engine_cpp/node_modules/
+backend/engine_cpp/__pycache__/
+backend/engine_cpp/test/
+backend/ai_daemon/.venv/
+
+# Electron packaging / Vite build outputs
+dist-electron/
+frontend/dist.asar
+frontend/electron/
+frontend/release/
+frontend/test-results/
+
+# Legacy V1 file backup (not part of the new feature)
+frontend/src/components_backup_v1/
+
+# Session / temp directories and stray files
+.worktrees/
+Incoming/
+archive/
+nul
+local-remote.git/

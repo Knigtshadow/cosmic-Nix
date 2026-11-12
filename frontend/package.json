@@ -2,14 +2,46 @@
   "name": "cosmic-nix-frontend",
   "private": true,
   "version": "1.0.0",
+  "description": "Cosmic Nix — GPU-accelerated non-linear video editor with CUDA compositing and PyTorch AI enhancements.",
+  "author": "Cosmic Nix Studio",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview",
-    "tauri": "tauri dev",
-    "tauri:build": "tauri build",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "electron:dev": "concurrently \"vite\" \"wait-on tcp:5173 && electron electron/main.cjs\"",
+    "pack:exe": "npm run build && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.cosmic.nix",
+    "productName": "Cosmic Nix",
+    "icon": "electron/icon.ico",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "../backend/static/vite/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/static/vite",
+        "to": "vite"
+      },
+      {
+        "from": "../backend/engine_cpp/build/Release/cosmic_engine.node",
+        "to": "engine_cpp/build/Release/cosmic_engine.node"
+      },
+      {
+        "from": "../backend/ai_daemon/cosmic_ai_daemon.py",
+        "to": "ai_daemon/cosmic_ai_daemon.py"
+      }
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "electron/icon.ico"
+    }
   },
   "dependencies": {
     "@dnd-kit/core": "^6.1.0",
@@ -28,11 +60,16 @@
     "@tailwindcss/postcss": "^4.3.3",
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.160.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.0",
+    "concurrently": "^10.0.7",
+    "electron": "^45.3.0",
+    "electron-builder": "^26.18.0",
     "postcss": "^8.4.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.6.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0",
+    "wait-on": "^9.5.1"
   }
 }

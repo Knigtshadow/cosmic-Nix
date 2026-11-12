@@ -1,0 +1,24 @@
+{
+  "name": "cosmic-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cosmic Nix native frame engine: Node-API bridge with a CUDA pipeline and CPU fallback",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "gypfile": false,
+  "scripts": {
+    "build": "node-gyp rebuild",
+    "configure": "node-gyp configure",
+    "clean": "node-gyp clean",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "node-addon-api": "^8.3.0"
+  },
+  "devDependencies": {
+    "node-gyp": "^11.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

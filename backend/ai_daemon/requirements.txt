@@ -1,0 +1,13 @@
+# Cosmic Nix AI daemon
+#
+# Install into a dedicated virtual environment (do not pip install globally):
+#   python -m venv .venv
+#   .venv\Scripts\pip install -r requirements.txt
+#
+# The default PyPI torch wheel for Windows is CPU-only. For an NVIDIA GPU install
+# a CUDA build first, e.g. (RTX 50-series / Blackwell needs the cu128+ wheels):
+#   .venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cu128
+pyzmq>=25.1.0
+numpy>=1.24.0
+opencv-python-headless>=4.8.0
+torch>=2.1.0

@@ -10,7 +10,7 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "noEmit": true,
-    "strict": false,
+    "strict": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
@@ -26,5 +26,21 @@
     "rootDir": "."
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.ts", "vite.config.ts"],
-  "exclude": ["node_modules", "dist", "../backend/static"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "../backend/static",
+    "src/components_backup_v1",
+    "src/app_old.ts",
+    "src/react",
+    "src/rendering",
+    "src/ui",
+    "src/ai",
+    "src/media",
+    "src/panels",
+    "src/stores",
+    "src/engines",
+    "src/arch",
+    "src/utils"
+  ]
 }

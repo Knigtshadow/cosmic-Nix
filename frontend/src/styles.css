@@ -1,8 +1,31 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@source "../index.html";
+@source "./**/*.{ts,tsx,js,jsx}";
 
-body { font-family: 'Inter', sans-serif; overflow: hidden; user-select: none; color: #F5F5F7; }
+@theme {
+  --color-brand-blue: #0A84FF;
+  --color-brand-red: #FF453A;
+  --color-brand-green: #28BC4E;
+  --color-brand-orange: #FF9F1C;
+  --color-brand-muted: #86868B;
+  --color-brand-text: #F5F5F7;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html, body, #react-root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #121922;
+    font-family: var(--font-sans);
+    user-select: none;
+    color: #F5F5F7;
+  }
+}
 
 .dot-grid {
   background-color: #000000;
