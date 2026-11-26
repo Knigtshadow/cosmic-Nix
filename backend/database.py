@@ -47,7 +47,8 @@ class Database:
                 fps REAL DEFAULT 30.0,
                 duration REAL DEFAULT 0,
                 settings TEXT DEFAULT '{}',
-                thumbnail_path TEXT DEFAULT ''
+                thumbnail_path TEXT DEFAULT '',
+                cnix_path TEXT DEFAULT ''
             )
             """,
             
@@ -235,8 +236,19 @@ class Database:
             except sqlite3.OperationalError as e:
                 if 'already exists' not in str(e):
                     raise
-        
+         
         self.conn.commit()
+        self._migrate_database()
+    
+    def _migrate_database(self):
+        """Add missing columns to existing tables (backward compatibility)."""
+        # Ensure projects table has cnix_path column for .cnix persistence.
+        self.cursor.execute("PRAGMA table_info(projects)")
+        columns = [row[1] for row in self.cursor.fetchall()]
+        if 'cnix_path' not in columns:
+            self.cursor.execute("ALTER TABLE projects ADD COLUMN cnix_path TEXT DEFAULT ''")
+            self.conn.commit()
+            print("[DB] Migration: added cnix_path to projects")
     
     def execute(self, sql: str, params: tuple = ()) -> sqlite3.Cursor:
         """Execute SQL query"""

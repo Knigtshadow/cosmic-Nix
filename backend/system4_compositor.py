@@ -2269,6 +2269,7 @@ def run_tests():
     import sys
     import tempfile
     import os
+    from database import Database  # local import — avoids a module-level cycle
 
     passed = 0
     failed = 0

@@ -10,13 +10,22 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
     "electron:dev": "concurrently \"vite\" \"wait-on tcp:5173 && electron electron/main.cjs\"",
-    "pack:exe": "npm run build && electron-builder --win portable"
+    "smoke": "electron smoke_test_workstation.cjs",
+    "test:hybrid": "electron ../scripts/verify_hybrid_engine.cjs",
+    "backend:freeze": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/freeze-backend.ps1",
+    "engine:build": "node ../backend/engine_cpp/scripts/build-addon.js --electron && node ../backend/engine_cpp/scripts/build-addon.js --packaged",
+    "sign": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/sign-cosmic-nix.ps1",
+    "verify:release": "powershell -NoProfile -ExecutionPolicy Bypass -File ../scripts/verify-release.ps1",
+    "pack:exe": "npm run build && npm run engine:build && npm run backend:freeze && electron-builder --win portable",
+    "release:win": "npm run pack:exe && npm run sign && npm run verify:release"
   },
   "build": {
     "appId": "com.cosmic.nix",
     "productName": "Cosmic Nix",
     "icon": "electron/icon.ico",
+    "compression": "normal",
     "directories": {
       "output": "release"
     },
@@ -30,8 +39,20 @@
         "to": "vite"
       },
       {
-        "from": "../backend/engine_cpp/build/Release/cosmic_engine.node",
-        "to": "engine_cpp/build/Release/cosmic_engine.node"
+        "from": "../backend/dist/cosmic_backend",
+        "to": "backend"
+      },
+      {
+        "from": "../backend/engine_cpp/build/Release-electron/cosmic_engine.node",
+        "to": "engine_cpp/build/Release-electron/cosmic_engine.node"
+      },
+      {
+        "from": "../backend/engine_cpp/build/Release-packaged/cosmic_engine.node",
+        "to": "engine_cpp/build/Release-packaged/cosmic_engine.node"
+      },
+      {
+        "from": "../backend/engine_cpp/cuda_nvrtc",
+        "to": "cuda_nvrtc"
       },
       {
         "from": "../backend/ai_daemon/cosmic_ai_daemon.py",
@@ -48,7 +69,9 @@
     "@dnd-kit/sortable": "^8.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "gsap": "^3.12.5",
+    "harfbuzzjs": "^1.6.4",
     "interactjs": "^1.10.2",
+    "opentype.js": "^2.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router-dom": "^7.18.4",

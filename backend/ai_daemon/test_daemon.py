@@ -137,6 +137,112 @@ class DaemonTestCase(unittest.TestCase):
             small.stop()
             t.join(timeout=5)
 
+    def test_roto_mask_and_depth_map(self):
+        frame = np.zeros((48, 64, 4), dtype=np.uint8)
+        frame[12:36, 16:48, :3] = [240, 120, 40]
+        frame[:, :, 3] = 255
+
+        roto_resp, roto_img = self.client.request("roto_mask", frame, softness=2.0)
+        self.assertEqual(roto_resp["status"], "success")
+        self.assertEqual(roto_img.shape, (48, 64, 4))
+        self.assertIn("foreground_ratio", roto_resp)
+
+        depth_resp, depth_img = self.client.request("depth_map", frame)
+        self.assertEqual(depth_resp["status"], "success")
+        self.assertEqual(depth_img.shape, (48, 64, 4))
+        self.assertTrue(np.array_equal(depth_img[:, :, 0], depth_img[:, :, 1]))
+
+    def test_shot_detect_and_optical_flow(self):
+        f1 = np.zeros((32, 48, 4), dtype=np.uint8)
+        f1[:, :24, :3] = [20, 40, 220]
+        f1[:, :, 3] = 255
+        f2 = np.zeros((32, 48, 4), dtype=np.uint8)
+        f2[:, 16:40, :3] = [220, 40, 20]
+        f2[:, :, 3] = 255
+
+        cut_resp, cut_img = self.client.request("shot_detect", f1, frame2=f2, threshold=0.25)
+        self.assertEqual(cut_resp["status"], "success")
+        self.assertIsNone(cut_img)
+        self.assertTrue(cut_resp["is_cut"])
+
+        flow_resp, flow_img = self.client.request("optical_flow", f1, frame2=f2)
+        self.assertEqual(flow_resp["status"], "success")
+        self.assertEqual(flow_img.shape, (32, 48, 4))
+        self.assertIn("mean_magnitude", flow_resp)
+
+    def test_transcribe_and_audio_separate_wav(self):
+        import tempfile
+        import wave
+        from pathlib import Path
+
+        sr = 16000
+        t = np.linspace(0.0, 1.0, sr, endpoint=False)
+        tone = np.zeros_like(t)
+        tone[sr // 4 : (3 * sr) // 4] = 0.6 * np.sin(2.0 * np.pi * 440.0 * t[sr // 4 : (3 * sr) // 4])
+        pcm = np.clip(np.round(tone * 32767.0), -32768, 32767).astype(np.int16)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = Path(tmp) / "sample.wav"
+            with wave.open(str(wav_path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(pcm.tobytes())
+
+            tr_resp, _ = self.client.request("transcribe", media_path=str(wav_path))
+            self.assertEqual(tr_resp["status"], "success")
+            self.assertGreaterEqual(len(tr_resp["segments"]), 1)
+
+            sep_resp, _ = self.client.request("audio_separate", media_path=str(wav_path), output_dir=tmp)
+            self.assertEqual(sep_resp["status"], "success")
+            self.assertTrue(Path(sep_resp["vocals_path"]).is_file())
+            self.assertTrue(Path(sep_resp["accompaniment_path"]).is_file())
+
+    def test_named_model_caching_and_path_confinement(self):
+        import tempfile
+        from pathlib import Path
+        import torch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            class HalfConst(torch.nn.Module):
+                def forward(self, x):
+                    return torch.full((1, 1, x.shape[2], x.shape[3]), 0.5, dtype=x.dtype, device=x.device)
+
+            torch.jit.script(HalfConst()).save(str(Path(tmp) / "roto_seg.pt"))
+            daemon = AIDaemon(Config(endpoint="tcp://127.0.0.1:*", device="cpu", warmup=False, models_dir=tmp))
+            endpoint = daemon.bind()
+            t = threading.Thread(target=daemon.serve_forever, daemon=True)
+            t.start()
+            client = AIDaemonClient(endpoint, timeout_ms=20000)
+            try:
+                frame = self.gradient(24, 32, 4)
+                resp, out = client.request("roto_mask", frame, softness=0.0)
+                self.assertEqual(resp["method"], "model:roto_seg")
+                self.assertEqual(out.shape, (24, 32, 4))
+                self.assertIn("roto_seg", client.status()["models_loaded"])
+                with self.assertRaisesRegex(DaemonError, "models directory"):
+                    client.request("roto_mask", frame, model=str(Path(tmp).parent / "escape.pt"))
+            finally:
+                client.close()
+                daemon.stop()
+                t.join(timeout=5)
+
+    def test_client_convenience_helpers(self):
+        f1 = self.gradient(24, 32, 4)
+        f2 = np.roll(f1, 4, axis=1)
+        roto = self.client.roto_mask(f1, softness=1.0)
+        self.assertEqual(roto.shape, (24, 32, 4))
+        depth = self.client.depth_map(f1)
+        self.assertEqual(depth.shape, (24, 32, 4))
+        shot = self.client.shot_detect(f1, f2, threshold=0.5)
+        self.assertIn("score", shot)
+        flow_meta, flow_img = self.client.optical_flow(f1, f2)
+        self.assertIn("mean_magnitude", flow_meta)
+        self.assertEqual(flow_img.shape, (24, 32, 4))
+        inv = self.client.list_models()
+        self.assertEqual(inv["status"], "success")
+        self.assertGreaterEqual(len(inv["models"]), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

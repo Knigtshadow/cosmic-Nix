@@ -1,0 +1,12 @@
+Adobe After Effects v26.5 Windows 64 render log for project “project_20261119_060754_539.aep”
+
+Rendering started on 11/19/2026 at 6:09:07 AM
+
+  11/19/2026 6:09:07 AM: Starting composition “E2E_AE_Verify”.
+
+  Render Settings: Best Settings  Quality: Best  Resolution: Full  Size: 320 x 180  Proxy Use: Use No Proxies  Effects: Current Settings  Disk Cache: Read Only  Color Depth: Current Settings  Frame Blending: On for Checked Layers  Field Render: Off  Pulldown: Off  Motion Blur: On for Checked Layers     Solos: Current Settings     Time Span: Custom  Start: 0:00:00:01  End: 0:00:00:05  Duration: 0:00:00:05  Frame Rate: 30.00 (comp)  Guide Layers: All Off  Skip Existing Files: Off    Output Module: H.264 - Match Render Settings - 15 Mbps  Output To: D:\AI projects\Applications\Cosmic_Nix\backend\renders\ae_mfr_e2e_1795061274.mp4  Format: H.264  Output Info: VBR, Target 15 Mbps  Include: Project Link  Output Audio: On (if comp has audio)  Channels: RGB  Depth: Millions of Colors  Color: Premultiplied  Resize: -  Crop: -  Final Size: 320 x 180  Profile: -  Embed Profile:      Post-Render Action: None             0:00:00:01 (1): 0 Seconds  0:00:00:02 (2): 0 Seconds  0:00:00:03 (3): 0 Seconds  0:00:00:04 (4): 0 Seconds  11/19/2026 6:09:07 AM: Finished composition “E2E_AE_Verify”.
+
+
+  Total Time Elapsed: 0 Seconds
+Log closed on 11/19/2026 at 6:09:07 AM
+

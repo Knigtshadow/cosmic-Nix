@@ -34,7 +34,7 @@ export interface CachedFrameEntry {
   width: number;
   height: number;
   frameNumber: number;
-  backend: 'CUDA' | 'CPU' | 'Fallback';
+  backend: 'CUDA' | 'GPU' | 'CPU' | 'Fallback';
   rawBackend: string;
   sharedMemoryActive: boolean;
   timestamp: number;
@@ -146,6 +146,18 @@ export class LRUFrameCache {
     this.cache.clear();
   }
 
+  public has(hash: string): boolean {
+    return this.cache.has(hash);
+  }
+
+  public getCachedFrameNumbers(): number[] {
+    const out: number[] = [];
+    for (const entry of this.cache.values()) {
+      out.push(entry.frameNumber);
+    }
+    return out;
+  }
+
   public getStats(): Omit<DAGCacheStats, 'partialColorOnlyExecutions'> {
     return {
       size: this.cache.size,
@@ -158,6 +170,16 @@ export class LRUFrameCache {
 }
 
 export interface DAGEvaluationCallbacks {
+  /**
+   * Zero-readback fast GPU path: rasterizes composition and executes shaders directly on GPU
+   * returning an upright `ImageBitmap` without CPU pixel readback.
+   */
+  executeDirectGpuFrame?: () => Promise<{
+    bitmap: ImageBitmap;
+    backend: 'CUDA' | 'GPU' | 'CPU' | 'Fallback';
+    rawBackend: string;
+    sharedMemoryActive: boolean;
+  } | null>;
   /**
    * Executes upstream nodes: SourceDecode -> Transform -> Blur
    * Returns the rasterized RGBA pixel buffer prior to AI enhance / Color node.
@@ -172,7 +194,7 @@ export interface DAGEvaluationCallbacks {
     height: number
   ) => Promise<{
     gradedPixels: Uint8ClampedArray;
-    backend: 'CUDA' | 'CPU' | 'Fallback';
+    backend: 'CUDA' | 'GPU' | 'CPU' | 'Fallback';
     rawBackend: string;
     sharedMemoryActive: boolean;
   }>;
@@ -183,7 +205,7 @@ export interface DAGEvaluationResult {
   width: number;
   height: number;
   frameNumber: number;
-  backend: 'CUDA' | 'CPU' | 'Fallback';
+  backend: 'CUDA' | 'GPU' | 'CPU' | 'Fallback';
   rawBackend: string;
   sharedMemoryActive: boolean;
   cacheHit: boolean;
@@ -202,7 +224,7 @@ export interface DAGEvaluationResult {
  *   [source_decode] -> [transform] -> [blur] -> [ai_enhance] -> [color] -> [composite_out]
  */
 export class DAGScheduler {
-  private static lruCache = new LRUFrameCache(60);
+  private static lruCache = new LRUFrameCache(300);
   private static lastGraph: DAGGraphSnapshot | null = null;
   private static lastPreBlurHash: string | null = null;
   private static lastPreBlurPixels: Uint8ClampedArray | null = null;
@@ -234,15 +256,17 @@ export class DAGScheduler {
         : '0100';
       const kfSig = c.keyframes ? JSON.stringify(c.keyframes) : '';
       const exprSig = c.expressions ? JSON.stringify(c.expressions) : '';
+      const fxSig = c.effects ? JSON.stringify(c.effects) : '';
       const textSig = c.textConfig ? JSON.stringify(c.textConfig) : '';
+      const shapeSig = c.shapeConfig ? JSON.stringify(c.shapeConfig) : '';
       const maskSig = c.masks ? JSON.stringify(c.masks) : '';
       parts.push(
-        `${c.id}|${c.trackId}|${c.type}|${c.startFrame}|${c.durationFrames}|${c.inPoint ?? 0}|${c.sourceUrl || ''}|` +
+        `${c.id}|${c.trackId}|${c.type}|${c.startFrame}|${c.durationFrames}|${c.inPoint ?? 0}|ts:${c.timeStretch ?? 100}|${c.sourceUrl || ''}|` +
           `${quantize(px, 1)},${quantize(py, 1)},${quantize(pz, 1)}|` +
           `${quantize(rx, 1)},${quantize(ry, 1)},${quantize(rz, 1)}|` +
           `${quantize(sx, 2)},${quantize(sy, 2)},${quantize(sz, 2)}|` +
           `${quantize(c.transform.opacity, 2)}|` +
-          `${c.blendMode || 'source-over'}|v${trackVisible}|p:${c.parentId || ''}|tm:${c.trackMatteMode || 'none'}:${c.trackMatteLayerId || ''}|sw:${sw}|kf:${kfSig}|ex:${exprSig}|tx:${textSig}|mk:${maskSig}`
+          `${c.blendMode || 'source-over'}|v${trackVisible}|p:${c.parentId || ''}|tm:${c.trackMatteMode || 'none'}:${c.trackMatteLayerId || ''}|sw:${sw}|kf:${kfSig}|ex:${exprSig}|fx:${fxSig}|tx:${textSig}|sh:${shapeSig}|mk:${maskSig}`
       );
     }
     return fnv1aHash(parts.join('~'));
@@ -288,14 +312,21 @@ export class DAGScheduler {
     const aiHash = fnv1aHash(aiRaw);
     const aiDirty = blurDirty || !prev || prev.aiHash !== aiHash;
 
-    // 5. Color Node Hash (depends on ai_enhance)
+    // 5. Color Node Hash (depends on ai_enhance + active compute backend)
+    const lutSig = nodeParams.lut3d
+      ? `${nodeParams.lut3d.title}:${nodeParams.lut3d.size}:${quantize(nodeParams.lut3d.intensity, 2)}`
+      : 'none';
+    const backendMode = useStudioStore.getState().renderBackend ?? 'auto';
     const colorRaw =
-      `clr|${aiHash}|` +
+      `clr|${aiHash}|bk:${backendMode}|` +
       `exp:${quantize(nodeParams.exposure, 3)}|` +
       `con:${quantize(nodeParams.contrast, 3)}|` +
       `sat:${quantize(nodeParams.saturation, 3)}|` +
       `vig:${quantize(nodeParams.vignette, 3)}|` +
-      `grn:${quantize(nodeParams.grain, 3)}`;
+      `grn:${quantize(nodeParams.grain, 3)}|` +
+      `glw:${quantize(nodeParams.glowIntensity ?? 0, 2)}|` +
+      `aces:${nodeParams.toneMapAces ? 1 : 0}|` +
+      `lut:${lutSig}`;
     const colorHash = fnv1aHash(colorRaw);
     const colorDirty = aiDirty || !prev || prev.colorHash !== colorHash;
 
@@ -380,7 +411,7 @@ export class DAGScheduler {
       surfaceHeight
     );
 
-    // 1. Check LRU Frame Cache for an exact compositeHash hit
+    // 1. Check Tier-1 RAM LRU Frame Cache for an exact compositeHash hit
     const cached = this.lruCache.get(snapshot.compositeHash);
     if (cached) {
       this.lastGraph = snapshot;
@@ -401,6 +432,87 @@ export class DAGScheduler {
         aiLatencyMs: cached.aiLatencyMs,
         aiOffline: cached.aiOffline,
       };
+    }
+
+    const aiActiveFastCheck = Boolean(nodeParams.aiSuperResolution || nodeParams.aiDenoise);
+    if (!aiActiveFastCheck && callbacks.executeDirectGpuFrame) {
+      const directGpu = await callbacks.executeDirectGpuFrame();
+      if (directGpu) {
+        const entry: CachedFrameEntry = {
+          hash: snapshot.compositeHash,
+          bitmap: directGpu.bitmap,
+          width: targetWidth,
+          height: targetHeight,
+          frameNumber: currentFrame,
+          backend: directGpu.backend,
+          rawBackend: directGpu.rawBackend,
+          sharedMemoryActive: directGpu.sharedMemoryActive,
+          timestamp: performance.now(),
+          aiActive: false,
+          aiLatencyMs: 0,
+          aiOffline: false,
+        };
+        this.lruCache.set(snapshot.compositeHash, entry);
+        this.lastGraph = snapshot;
+        return {
+          bitmap: directGpu.bitmap,
+          width: targetWidth,
+          height: targetHeight,
+          frameNumber: currentFrame,
+          backend: directGpu.backend,
+          rawBackend: directGpu.rawBackend,
+          sharedMemoryActive: directGpu.sharedMemoryActive,
+          cacheHit: false,
+          dirtyNodes: snapshot.dirtyNodeIds,
+          compositeHash: snapshot.compositeHash,
+          cacheStats: this.getStats(),
+          aiActive: false,
+          aiLatencyMs: 0,
+          aiOffline: false,
+        };
+      }
+    }
+
+    // 1B. Check Tier-2 Compressed NVMe Disk Cache on RAM miss
+    const cacheApi = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    if (cacheApi?.getDiskCacheFrame) {
+      try {
+        const diskHit = await cacheApi.getDiskCacheFrame(snapshot.compositeHash);
+        if (diskHit.hit && diskHit.buffer && diskHit.width && diskHit.height) {
+          const restored = new Uint8ClampedArray(diskHit.buffer.byteLength);
+          restored.set(diskHit.buffer);
+          const diskImg = new ImageData(restored, diskHit.width, diskHit.height);
+          const diskBitmap = await createImageBitmap(diskImg);
+          const promoted: CachedFrameEntry = {
+            hash: snapshot.compositeHash,
+            bitmap: diskBitmap,
+            width: targetWidth,
+            height: targetHeight,
+            frameNumber: currentFrame,
+            backend: 'CPU',
+            rawBackend: 'nvme-disk-cache',
+            sharedMemoryActive: false,
+            timestamp: performance.now(),
+          };
+          this.lruCache.set(snapshot.compositeHash, promoted);
+          this.lastGraph = snapshot;
+          return {
+            bitmap: diskBitmap,
+            width: targetWidth,
+            height: targetHeight,
+            frameNumber: currentFrame,
+            backend: 'CPU',
+            rawBackend: 'nvme-disk-cache',
+            sharedMemoryActive: false,
+            cacheHit: true,
+            dirtyNodes: [],
+            compositeHash: snapshot.compositeHash,
+            cacheStats: this.getStats(),
+          };
+        }
+      } catch (_) {
+        // Ignore disk cache read errors
+      }
     }
 
     // 2. Partial DAG Execution:
@@ -575,6 +687,9 @@ export class DAGScheduler {
     this.lruCache.set(snapshot.compositeHash, entry);
     this.lastGraph = snapshot;
 
+    // Persist asynchronously to Tier-2 compressed NVMe disk cache
+    cacheApi?.putDiskCacheFrame?.(snapshot.compositeHash, currentWidth, currentHeight, clampedData).catch(() => {});
+
     return {
       bitmap,
       width: targetWidth,
@@ -596,6 +711,38 @@ export class DAGScheduler {
 
   public static ownsBitmap(bitmap: ImageBitmap | null | undefined): boolean {
     return this.lruCache.ownsBitmap(bitmap);
+  }
+
+  public static hasCachedFrame(
+    frame: number,
+    clips: Clip[],
+    nodeParams: StudioNodeParams,
+    surfaceWidth: number,
+    surfaceHeight: number
+  ): boolean {
+    const snap = this.buildGraphSnapshot(frame, clips, nodeParams, surfaceWidth, surfaceHeight);
+    return this.lruCache.has(snap.compositeHash);
+  }
+
+  public static getCachedFrameRanges(durationFrames: number): Array<[number, number]> {
+    const nums = [...new Set(this.lruCache.getCachedFrameNumbers())]
+      .filter((f) => f >= 0 && f <= durationFrames)
+      .sort((a, b) => a - b);
+    if (nums.length === 0) return [];
+    const ranges: Array<[number, number]> = [];
+    let start = nums[0];
+    let end = nums[0];
+    for (let i = 1; i < nums.length; i++) {
+      if (nums[i] <= end + 1) {
+        end = nums[i];
+      } else {
+        ranges.push([start, end]);
+        start = nums[i];
+        end = nums[i];
+      }
+    }
+    ranges.push([start, end]);
+    return ranges;
   }
 
   public static getStats(): DAGCacheStats {

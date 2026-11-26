@@ -1,0 +1,19 @@
+{
+  "installed": {
+    "aex_0017f0e05f70": {
+      "id": "aex_0017f0e05f70",
+      "name": "Deep Glow 2",
+      "filename": "DeepGlow2.aex",
+      "kind": "aex",
+      "path": "E:\\Adobe Apps\\Adobe After Effects 2026\\Support Files\\Plug-ins\\DeepGlow2.aex",
+      "relativePath": "DeepGlow2.aex",
+      "sizeKB": 4405.0,
+      "installed": true,
+      "category": "Stylize",
+      "vendor": "Plugin Everything",
+      "cosmicEngine": "webgl2",
+      "gpuAccelerated": true,
+      "matchName": "ADBE Glo2"
+    }
+  }
+}

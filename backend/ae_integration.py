@@ -23,13 +23,15 @@ from pathlib import Path
 from typing import Optional, Dict, List, Any
 from datetime import datetime
 
-from flask import jsonify, request
+from flask import jsonify, request, send_file
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
 AE_INSTALL   = Path(r"E:/Adobe Apps/Adobe After Effects 2026")
 AE_AERENDER = AE_INSTALL / "Support Files" / "aerender.exe"
 AE_AFTERFX  = AE_INSTALL / "Support Files" / "AfterFX.exe"
 AE_SUPPORT  = AE_INSTALL / "Support Files"
+RENDER_OUTPUT_DIR = Path(__file__).resolve().parent / "renders"
+RENDER_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # JSX + render pipeline (existing module)
 from ae_render_pipeline import (
@@ -38,13 +40,25 @@ from ae_render_pipeline import (
     render_timeline,
     save_jsx,
     check_ae_installation,
+    cached_templates,
+    probe_templates,
+    resolve_templates,
+    RS_TEMPLATES,
+    OM_TEMPLATES,
+    DEFAULT_RS,
+    DEFAULT_OM,
     AE_EFFECT_MAP,
     AE_BLEND_MAP,
     AERenderResult,
 )
 
 # ML engine (existing module)
-from ml_engine import MLEngine, AE_MODEL_METADATA
+from ml_engine import MLEngine
+
+try:  # AE-flavoured model catalogue was merged into OPEN_MODEL_METADATA
+    from ml_engine import AE_MODEL_METADATA
+except ImportError:  # pragma: no cover - current ml_engine
+    from ml_engine import OPEN_MODEL_METADATA as AE_MODEL_METADATA
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -352,6 +366,42 @@ class RenderJobManager:
 
 _render_job_manager = RenderJobManager()
 
+from ae_job_store import AeJobStore, verify_output_with_ffprobe
+from system18_gpu_acceleration import detect_gpu as _detect_gpu_hardware
+
+_ae_job_store = AeJobStore(
+    db_path=Path(__file__).resolve().parent / "ae_jobs.sqlite3",
+    render_runner=render_with_ae,
+)
+
+
+def _get_gpu_info() -> Dict[str, Any]:
+    """Return real GPU capabilities & telemetry for AE capabilities checks."""
+    return _detect_gpu_hardware()
+
+
+def _inventory_dlls(support_path: Optional[str]) -> Dict[str, Any]:
+    """Summarize Adobe After Effects Support Files DLLs by subsystem prefix."""
+    p = Path(support_path) if support_path else AE_SUPPORT
+    if not p.is_dir():
+        return {"total_dlls": 0, "by_prefix": {}}
+    prefixes = {"AE": 0, "dva": 0, "GPU": 0, "mc_": 0, "other": 0}
+    total = 0
+    for dll in p.glob("*.dll"):
+        total += 1
+        name = dll.name
+        if name.startswith("AE"):
+            prefixes["AE"] += 1
+        elif name.lower().startswith("dva"):
+            prefixes["dva"] += 1
+        elif "GPU" in name or "gpu" in name:
+            prefixes["GPU"] += 1
+        elif name.startswith("mc_"):
+            prefixes["mc_"] += 1
+        else:
+            prefixes["other"] += 1
+    return {"total_dlls": total, "by_prefix": prefixes}
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # MAIN INTEGRATION FUNCTIONS
@@ -435,10 +485,11 @@ def get_ae_capabilities() -> Dict[str, Any]:
 
 def build_ae_project_jsx(
     project_data: Dict,
-    output_module_template: str = "Best Render Settings",
-    render_template: str = "Main Render Queue",
+    output_module_template: str = DEFAULT_OM,
+    render_template: str = DEFAULT_RS,
 ) -> str:
     """Generate a complete AE project JSX from project/timeline data."""
+    resolved = resolve_templates(render_template, output_module_template)
     return build_jsx_from_timeline(
         project_name=project_data.get("project_name", "Project"),
         width=project_data.get("width", 1920),
@@ -447,9 +498,25 @@ def build_ae_project_jsx(
         duration_sec=project_data.get("duration", 10),
         bg_color=project_data.get("background_color", [0, 0, 0]),
         tracks=project_data.get("tracks", []),
-        output_module_template=output_module_template,
-        render_template=render_template,
+        output_module_template=resolved["output_modules"],
+        render_template=resolved["render_settings"],
     )
+
+
+def _rs_template(payload: Dict) -> str:
+    """Resolve the request's render-settings template to one AE really has."""
+    return resolve_templates(
+        payload.get("render_template"),
+        payload.get("output_template"),
+    )["render_settings"]
+
+
+def _om_template(payload: Dict) -> str:
+    """Resolve the request's output-module template to one AE really has."""
+    return resolve_templates(
+        payload.get("render_template"),
+        payload.get("output_template"),
+    )["output_modules"]
 
 
 def execute_ae_render(
@@ -553,8 +620,8 @@ def register_ae_routes(app):
                     duration_sec=timeline.get("duration_sec", timeline.get("duration", 10)),
                     bg_color=timeline.get("background_color", [0, 0, 0]),
                     tracks=timeline.get("tracks", timeline.get("layers", [])),
-                    output_module_template=data.get("output_template", "Best Render Settings"),
-                    render_template=data.get("render_template", "Main Render Queue"),
+                    output_module_template=_om_template(data),
+                    render_template=_rs_template(data),
                 )
             elif project:
                 jsx = build_jsx_from_timeline(
@@ -565,8 +632,8 @@ def register_ae_routes(app):
                     duration_sec=project.get("duration_sec", project.get("duration", 10)),
                     bg_color=project.get("background_color", [0, 0, 0]),
                     tracks=project.get("tracks", project.get("layers", [])),
-                    output_module_template=data.get("output_template", "Best Render Settings"),
-                    render_template=data.get("render_template", "Main Render Queue"),
+                    output_module_template=_om_template(data),
+                    render_template=_rs_template(data),
                 )
             else:
                 return jsonify({"error": "Missing 'project' or 'timeline' in request body"}), 400
@@ -580,32 +647,46 @@ def register_ae_routes(app):
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
-    def _build_aerender_cli(jsx_path, output_path="output.mp4", comp_name="",
-                             start_frame=1, end_frame=150, frame_increment=None,
-                             rs_template="Best Render Settings", om_template="Lossless",
-                             mfr=True, mfr_cpu_percent=80, sound="OFF",
-                             close="SAVE_CHANGES", continue_on_missing=False):
-        """Build an aerender.exe CLI command (mirrors build_render_cli route)."""
-        cmd = [str(AE_AERENDER)]
-        cmd += ["-project", jsx_path]
+    def _build_aerender_cli(project_path, output_path="output.mp4", comp_name="",
+                             start_frame=0, end_frame=None, frame_increment=None,
+                             rs_template=None, om_template=None,
+                             mfr=True, mfr_cpu_percent=80,
+                             close="DO_NOT_SAVE_CHANGES", continue_on_missing=False,
+                             job_dir=None):
+        """Build an ``aerender.exe`` command for a saved ``.aep`` project.
+
+        Two rules are load-bearing on AE 26.5 (AE_BACKEND_RESEARCH_REPORT §2):
+
+        * never pass ``-port`` — it silently kills the render,
+        * never pass ``.jsx`` — aerender cannot execute scripts; build the
+          project with ``AfterFX.exe -noui -r`` first.
+
+        Frame numbers are 0-based in, 1-based out (aerender is 1-based).
+        """
+        resolved = resolve_templates(rs_template, om_template)
+        log_dir = Path(job_dir) if job_dir else Path.cwd()
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_path = (log_dir / f"aerender_{int(time.time())}.log").resolve()
+
+        cmd = [str(AE_AERENDER), "-project", str(project_path)]
         if comp_name:
             cmd += ["-comp", comp_name]
-        cmd += ["-output", output_path]
-        cmd += ["-s", str(start_frame)]
-        cmd += ["-e", str(end_frame)]
+        cmd += ["-output", str(output_path)]
+        cmd += ["-s", str(int(start_frame) + 1)]
+        if end_frame is not None:
+            cmd += ["-e", str(int(end_frame) + 1)]
         if frame_increment and frame_increment > 1:
             cmd += ["-i", str(frame_increment)]
-        cmd += ["-RStemplate", rs_template]
-        cmd += ["-OMtemplate", om_template]
+        cmd += ["-RStemplate", resolved["render_settings"]]
+        cmd += ["-OMtemplate", resolved["output_modules"]]
         if mfr:
             cmd += ["-mfr", "ON", str(mfr_cpu_percent)]
         cmd += ["-mem_usage", "60", "85"]
-        cmd += ["-log", f"render_{int(time.time())}.log"]
-        cmd += ["-sound", sound]
+        cmd += ["-log", str(log_path)]
         cmd += ["-close", close]
         if continue_on_missing:
             cmd += ["-continueOnMissingFootage"]
-        return " ".join(cmd)
+        return " ".join(f'"{c}"' if " " in str(c) else str(c) for c in cmd)
 
     @app.route("/api/ae/project/generate-render-jsx", methods=["POST"])
     def generate_render_jsx():
@@ -621,8 +702,8 @@ def register_ae_routes(app):
                 duration_sec=project.get("duration", 10),
                 bg_color=project.get("background_color", [0, 0, 0]),
                 tracks=project.get("tracks", []),
-                output_module_template=data.get("output_template", "Lossless"),
-                render_template=data.get("render_template", "Main Render Queue"),
+                output_module_template=_om_template(data),
+                render_template=_rs_template(data),
             )
             return jsonify({
                 "success": True,
@@ -634,26 +715,161 @@ def register_ae_routes(app):
 
     @app.route("/api/ae/project/templates", methods=["GET"])
     def list_project_templates_ae():
-        """Return available AE render/output module templates."""
+        """Return the templates AE has, plus where the list came from.
+
+        Never launches AE: reads the probe cache and falls back to the built-in
+        26.5 names. Pass ``?probe=1`` (or POST /api/ae/templates/probe) to ask
+        AE for a fresh inventory.
+        """
         try:
-            # Templates are defined by what AE has installed — return known ones
-            rs_templates = [
-                "Main Render Queue", "Best Render Settings", "Medium Resolution",
-                "Draft Quality", "Lossless",
-            ]
-            om_templates = [
-                "Lossless", "Main Queue", "H.264", "QuickTime",
-                "PNG Sequence", "JPEG Sequence",
-            ]
+            force = str(request.args.get("probe", "")).lower() in ("1", "true", "yes")
+            info = probe_templates(force=True) if force else (cached_templates() or {
+                "render_settings": list(RS_TEMPLATES),
+                "output_modules": list(OM_TEMPLATES),
+                "source": "fallback",
+                "reason": "AE has not been probed yet — POST /api/ae/templates/probe",
+            })
+            resolved = resolve_templates(probe=info)
             return jsonify({
                 "success": True,
-                "render_settings_templates": rs_templates,
-                "output_module_templates": om_templates,
+                "source": info.get("source", "fallback"),
+                "reason": info.get("reason"),
+                "render_settings_templates": info["render_settings"],
+                "output_module_templates": info["output_modules"],
+                "defaults": {
+                    "render_settings": resolved["render_settings"],
+                    "output_module": resolved["output_modules"],
+                },
             })
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
     # ── Render Execution ──────────────────────────────────────────────────────
+
+    @app.route("/api/ae/jobs", methods=["GET"])
+    def list_ae_jobs():
+        """List persisted AE MFR jobs and queue statistics."""
+        try:
+            limit = int(request.args.get("limit", 30))
+            return jsonify({
+                "success": True,
+                "jobs": _ae_job_store.list_jobs(limit=limit),
+                "queue": _ae_job_store.get_queue_stats(),
+            })
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
+
+    @app.route("/api/ae/render/submit", methods=["POST"])
+    def submit_ae_render():
+        """Queue a non-blocking two-phase AE 2026 MFR render (JSX -> .aep -> aerender)."""
+        try:
+            data = request.get_json() or {}
+            src = data.get("timeline") or data.get("project") or {}
+            if not src and not (data.get("aep_path") or data.get("project_path")):
+                return jsonify({"error": "Missing 'timeline', 'project', or 'aep_path'"}), 400
+
+            comp_name = (
+                data.get("comp_name")
+                or src.get("project_name")
+                or "CosmicNixComp"
+            )
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:19]
+            safe_comp = "".join(c if c.isalnum() or c in "-_" else "_" for c in str(comp_name))[:40] or "Comp"
+
+            raw_out = data.get("output_path")
+            if raw_out:
+                out_cand = Path(raw_out)
+                if not out_cand.is_absolute():
+                    out_cand = RENDER_OUTPUT_DIR / out_cand.name
+                output_path = str(out_cand.resolve())
+            else:
+                output_path = str((RENDER_OUTPUT_DIR / f"{safe_comp}_ae_{stamp}.mp4").resolve())
+
+            job_dir = RENDER_OUTPUT_DIR / "ae_jobs" / f"job_{stamp}"
+            job_dir.mkdir(parents=True, exist_ok=True)
+
+            rs_tmpl = _rs_template(data)
+            om_tmpl = _om_template(data)
+            fps = float(src.get("fps") or 30.0)
+            duration_sec = float(src.get("duration_sec") or src.get("duration") or 5.0)
+            total_frames = max(1, int(round(fps * duration_sec)))
+
+            aep_path: Optional[str] = None
+            project_path = data.get("aep_path") or data.get("project_path")
+            if not project_path:
+                jsx_path = job_dir / f"build_{stamp}.jsx"
+                aep_path = str((job_dir / f"project_{stamp}.aep").resolve())
+                jsx = build_jsx_from_timeline(
+                    project_name=str(comp_name),
+                    width=int(src.get("width", 1920)),
+                    height=int(src.get("height", 1080)),
+                    fps=fps,
+                    duration_sec=duration_sec,
+                    bg_color=src.get("background_color", [0, 0, 0]),
+                    tracks=src.get("tracks", src.get("layers", [])),
+                    output_module_template=om_tmpl,
+                    render_template=rs_tmpl,
+                    aep_path=aep_path,
+                )
+                save_jsx(jsx, jsx_path)
+                project_path = str(jsx_path)
+
+            start_frame = int(data.get("start_frame", 0) or 0)
+            end_frame = data.get("end_frame")
+            if end_frame is not None:
+                end_frame = int(end_frame)
+                total_frames = max(1, end_frame - start_frame + 1)
+
+            ae_info = check_ae_installation()
+            if not ae_info.get("ae_installed"):
+                return jsonify({
+                    "success": False,
+                    "error": "Adobe After Effects 2026 is not installed on this host",
+                    "cli_command": _build_aerender_cli(
+                        project_path=aep_path or project_path,
+                        output_path=output_path,
+                        comp_name=comp_name,
+                        start_frame=start_frame,
+                        end_frame=end_frame,
+                        rs_template=rs_tmpl,
+                        om_template=om_tmpl,
+                        job_dir=job_dir,
+                    ),
+                }), 503
+
+            job = _ae_job_store.submit_job(
+                jsx_path=project_path,
+                aep_path=aep_path,
+                output_path=output_path,
+                comp_name=str(comp_name),
+                rs_template=rs_tmpl,
+                om_template=om_tmpl,
+                start_frame=start_frame,
+                end_frame=end_frame,
+                total_frames=total_frames,
+                mfr=bool(data.get("mfr", True)),
+                mfr_cpu_percent=int(data.get("mfr_cpu_percent", 80)),
+                timeout_sec=int(data.get("timeout_sec", 1800)),
+            )
+            return jsonify({
+                "success": True,
+                "job_id": job["id"],
+                "job": job,
+                "status": job["status"],
+            }), 202
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
+
+    @app.route("/api/ae/render/download/<job_id>", methods=["GET"])
+    def download_ae_render(job_id):
+        """Download a completed AE 2026 rendered media file."""
+        job = _ae_job_store.get_job(job_id)
+        if not job:
+            return jsonify({"error": "Job not found"}), 404
+        out_path = job.get("output_path")
+        if not out_path or not Path(out_path).is_file():
+            return jsonify({"error": "Rendered file not found"}), 404
+        return send_file(str(Path(out_path).resolve()), as_attachment=True)
 
     @app.route("/api/ae/render/queue", methods=["POST"])
     def queue_render():
@@ -677,9 +893,9 @@ def register_ae_routes(app):
 
     @app.route("/api/ae/render/status/<job_id>", methods=["GET"])
     def render_status(job_id):
-        """Get render job status."""
+        """Get render job status from persistent AeJobStore or legacy manager."""
         try:
-            job = _render_job_manager.get_job(job_id)
+            job = _ae_job_store.get_job(job_id) or _render_job_manager.get_job(job_id)
             if not job:
                 return jsonify({"error": "Job not found"}), 404
             return jsonify({"success": True, "job": job})
@@ -690,7 +906,7 @@ def register_ae_routes(app):
     def cancel_render(job_id):
         """Cancel a render job."""
         try:
-            cancelled = _render_job_manager.cancel_job(job_id)
+            cancelled = _ae_job_store.cancel_job(job_id) or _render_job_manager.cancel_job(job_id)
             if not cancelled:
                 return jsonify({"error": "Job not found or cannot be cancelled"}), 404
             return jsonify({"success": True, "job_id": job_id, "status": "cancelled"})
@@ -699,20 +915,30 @@ def register_ae_routes(app):
 
     @app.route("/api/ae/render/execute", methods=["POST"])
     def execute_render():
-        """Execute a render: generate JSX + call aerender.exe (or return CLI command)."""
+        """Render a project with After Effects.
+
+        AE 26.5 needs two phases: build the ``.aep`` with ``AfterFX -noui -r``,
+        then render it with ``aerender``. ``aerender`` cannot run ``.jsx``.
+        """
         try:
             data = request.get_json() or {}
-            jsx_path = data.get("jsx_path")
-            output_path = data.get("output_path", "renders/output.mp4")
+            output_path = str(Path(
+                data.get("output_path")
+                or (Path.cwd() / "renders" / f"ae_{int(time.time())}.mp4")
+            ).resolve())
             job_id = data.get("job_id")
-            
-            if not jsx_path:
-                # Generate JSX from project data
-                project = data.get("project", {})
-                timeline = data.get("timeline", {})
-                src = timeline or project
+            job_dir = Path(output_path).parent / "ae_jobs" / f"job_{int(time.time())}"
+            job_dir.mkdir(parents=True, exist_ok=True)
+
+            aep_path: Optional[str] = None
+            project_path = data.get("aep_path") or data.get("project_path")
+            if not project_path:
+                src = data.get("timeline") or data.get("project") or {}
                 if not src:
                     return jsonify({"error": "Missing 'project' or 'timeline' in request body"}), 400
+                stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                jsx_path = job_dir / f"build_{stamp}.jsx"
+                aep_path = str(job_dir / f"project_{stamp}.aep")
                 jsx = build_jsx_from_timeline(
                     project_name=src.get("project_name", "Render"),
                     width=src.get("width", 1920),
@@ -721,115 +947,135 @@ def register_ae_routes(app):
                     duration_sec=src.get("duration_sec", src.get("duration", 10)),
                     bg_color=src.get("background_color", [0, 0, 0]),
                     tracks=src.get("tracks", src.get("layers", [])),
+                    output_module_template=_om_template(data),
+                    render_template=_rs_template(data),
+                    aep_path=aep_path,
                 )
-                jsx_path = f"ae_temp/render_{int(time.time())}.jsx"
                 save_jsx(jsx, jsx_path)
-            
-            # Check if AE is available
+                project_path = str(jsx_path)
+
+            comp_name = (
+                data.get("comp_name")
+                or (data.get("timeline") or {}).get("project_name")
+                or (data.get("project") or {}).get("project_name")
+            )
+
             ae_info = check_ae_installation()
             if not ae_info.get("ae_installed"):
                 return jsonify({
-                    "success": True,
+                    "success": False,
                     "simulated": True,
-                    "message": "AE not available — returning CLI command for manual execution",
-                    "jsx_path": jsx_path,
+                    "message": "After Effects is not installed — command shown for manual execution",
+                    "project_path": project_path,
                     "cli_command": _build_aerender_cli(
-                        jsx_path=jsx_path,
+                        project_path=aep_path or project_path,
                         output_path=output_path,
-                        comp_name=data.get("comp_name"),
+                        comp_name=comp_name,
                         start_frame=data.get("start_frame", 0),
                         end_frame=data.get("end_frame"),
-                        mfr=data.get("mfr", True),
-                        mfr_cpu_percent=data.get("mfr_cpu_percent", 80),
+                        rs_template=_rs_template(data),
+                        om_template=_om_template(data),
+                        job_dir=job_dir,
                     ),
                 }), 200
-            
+
             def progress_callback(progress):
                 if job_id:
                     _render_job_manager.update_progress(job_id, progress)
-            
-            # Write result tracking before render
+
             if job_id:
                 _render_job_manager.update_progress(job_id, {"status": "rendering", "percent": 0})
-            
-            result = render_with_ae(
-                jsx_path=jsx_path,
-                output_path=output_path,
-                comp_name=data.get("comp_name"),
-                start_frame=data.get("start_frame", 0),
-                end_frame=data.get("end_frame"),
-                on_progress=progress_callback,
-                mfr=data.get("mfr", True),
-                mfr_cpu_percent=data.get("mfr_cpu_percent", 80),
-                timeout_sec=data.get("timeout_sec", 3600),
-            )
-            
+
+            with _ae_job_store.exec_lock:
+                result = render_with_ae(
+                    jsx_path=project_path,
+                    output_path=output_path,
+                    comp_name=comp_name,
+                    start_frame=data.get("start_frame", 0),
+                    end_frame=data.get("end_frame"),
+                    aep_path=aep_path,
+                    output_module_template=_om_template(data),
+                    render_template=_rs_template(data),
+                    on_progress=progress_callback,
+                    mfr=data.get("mfr", True),
+                    mfr_cpu_percent=data.get("mfr_cpu_percent", 80),
+                    timeout_sec=data.get("timeout_sec", 3600),
+                )
+
             if job_id:
                 _render_job_manager.complete_job(job_id, result)
-            
+
+            probe = verify_output_with_ffprobe(result.output_path) if result.success and result.output_path else None
             return jsonify({
                 "success": result.success,
                 "output_path": result.output_path,
-                "elapsed_sec": result.elapsed_sec,
+                "project_path": project_path,
+                "elapsed_sec": round(result.elapsed_sec, 2),
                 "error": result.error,
-                "returncode": getattr(result, "returncode", None),
-                "progress": result.progress,
-            })
+                "returncode": result.returncode,
+                "log_path": result.log_path,
+                "templates": result.templates,
+                "warnings": result.warnings,
+                "probe": probe,
+                "build_log": result.build_log[-2000:],
+                "progress": result.progress[-20:],
+            }), (200 if result.success else 500)
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
+    @app.route("/api/ae/templates/probe", methods=["POST"])
+    def run_template_probe():
+        """Force a fresh template probe by launching After Effects once."""
+        try:
+            info = probe_templates(force=True)
+            return jsonify({
+                "success": info.get("source") == "probe",
+                "source": info.get("source"),
+                "reason": info.get("reason"),
+                "render_settings_templates": info["render_settings"],
+                "output_module_templates": info["output_modules"],
+            })
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
     @app.route("/api/ae/render/cli", methods=["POST"])
     def build_render_cli():
-        """Build and return the aerender CLI command without executing."""
+        """Return the exact aerender command without executing it."""
         try:
             data = request.get_json() or {}
-            jsx_path = data.get("jsx_path", "project.jsx")
-            output_path = data.get("output_path", "output.mp4")
-            comp_name = data.get("comp_name", "")
-            start_frame = data.get("start_frame", 1)
-            end_frame = data.get("end_frame", 150)
-            frame_increment = data.get("frame_increment", 1)
-            rs_template = data.get("rs_template", "Best Render Settings")
-            om_template = data.get("om_template", "Lossless")
-            mfr = data.get("mfr", True)
-            mfr_cpu = data.get("mfr_cpu_percent", 80)
-            continue_on_missing = data.get("continue_on_missing_footage", False)
-            sound = data.get("sound", "OFF")
-            close = data.get("close", "SAVE_CHANGES")
-
-            cmd = [str(AE_AERENDER)]
-            cmd += ["-project", jsx_path]
-            if comp_name:
-                cmd += ["-comp", comp_name]
-            cmd += ["-output", output_path]
-            cmd += ["-s", str(start_frame)]
-            cmd += ["-e", str(end_frame)]
-            if frame_increment and frame_increment > 1:
-                cmd += ["-i", str(frame_increment)]
-            cmd += ["-RStemplate", rs_template]
-            cmd += ["-OMtemplate", om_template]
-            if mfr:
-                cmd += ["-mfr", "ON", str(mfr_cpu)]
-            cmd += ["-mem_usage", "60", "85"]
-            cmd += ["-log", f"render_{int(time.time())}.log"]
-            cmd += ["-sound", sound]
-            cmd += ["-close", close]
-            if continue_on_missing:
-                cmd += ["-continueOnMissingFootage"]
-
+            project_path = (
+                data.get("aep_path")
+                or data.get("project_path")
+                or data.get("jsx_path", "project.aep")
+            )
+            if str(project_path).lower().endswith(".jsx"):
+                project_path = str(Path(project_path).with_suffix(".aep"))
+            command = _build_aerender_cli(
+                project_path=project_path,
+                output_path=data.get("output_path", "output.mp4"),
+                comp_name=data.get("comp_name", ""),
+                start_frame=data.get("start_frame", 0),
+                end_frame=data.get("end_frame"),
+                frame_increment=data.get("frame_increment", 1),
+                rs_template=data.get("rs_template"),
+                om_template=data.get("om_template"),
+                mfr=data.get("mfr", True),
+                mfr_cpu_percent=data.get("mfr_cpu_percent", 80),
+                continue_on_missing=data.get("continue_on_missing_footage", False),
+                job_dir=data.get("job_dir"),
+            )
             return jsonify({
                 "success": True,
-                "command": " ".join(cmd),
-                "args": cmd,
+                "command": command,
                 "aerender_path": str(AE_AERENDER),
+                "note": "aerender needs a saved .aep; build one with AfterFX -noui -r <build.jsx> first.",
             })
         except Exception as e:
             return jsonify({"error": str(e)}), 500
 
     @app.route("/api/ae/render/templates", methods=["GET"])
     def render_templates():
-        """Return available AE render/output module templates."""
-        return list_project_templates()
+        """Alias of /api/ae/project/templates (was raising NameError)."""
+        return list_project_templates_ae()
 
     # ── ML Models ─────────────────────────────────────────────────────────────
 
@@ -930,12 +1176,12 @@ def register_ae_routes(app):
         try:
             csod_path = AE_SUPPORT / "PTX" / "HLSL" / f"{shader_name}.csod" / "Entrypoints.json"
             if csod_path.exists():
-                data = json.loads(csd_path.read_text(encoding="utf-8"))
+                data = json.loads(csod_path.read_text(encoding="utf-8"))
                 return jsonify({
                     "success": True,
                     "shader": shader_name,
                     "entrypoints": data,
-                    "path": str(csd_path),
+                    "path": str(csod_path),
                 })
             return jsonify({"error": f"No Entrypoints.json for '{shader_name}'"}), 404
         except Exception as e:
@@ -1588,3 +1834,79 @@ eventObj.dispatch();""",
                 ]
             }
         })
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # AFTER EFFECTS 2026 PLUGIN / PRESET SCANNER & INSTALLER ENDPOINTS
+    # ══════════════════════════════════════════════════════════════════════════
+
+    @app.route("/api/ae/plugins/scan", methods=["GET"])
+    def ae_plugins_scan():
+        from ae_plugin_scanner import scan_ae_plugins
+        force = str(request.args.get("force", "")).lower() in ("1", "true", "yes")
+        kind = str(request.args.get("kind", "all")).lower()
+        q = str(request.args.get("q", "")).strip().lower()
+        cat = str(request.args.get("category", "")).strip()
+        limit = max(1, min(2000, int(request.args.get("limit", 1500) or 1500)))
+
+        res = scan_ae_plugins(force=force)
+        filtered = res["plugins"]
+        if kind in ("aex", "ffx", "csod"):
+            filtered = [p for p in filtered if p["kind"] == kind]
+        if cat and cat.lower() != "all":
+            filtered = [p for p in filtered if p["category"].lower() == cat.lower()]
+        if q:
+            filtered = [
+                p for p in filtered
+                if q in p["name"].lower() or q in p["category"].lower() or q in p["vendor"].lower()
+            ]
+        return jsonify({
+            "status": "success",
+            "aeRoot": res["aeRoot"],
+            "aeExists": res["aeExists"],
+            "counts": res["counts"],
+            "categories": res["categories"],
+            "plugins": filtered[:limit],
+        })
+
+    @app.route("/api/ae/plugins/installed", methods=["GET"])
+    def ae_plugins_installed():
+        from ae_plugin_scanner import get_installed_plugins
+        items = get_installed_plugins()
+        return jsonify({"status": "success", "count": len(items), "installed": items})
+
+    @app.route("/api/ae/plugins/install", methods=["POST"])
+    def ae_plugins_install():
+        from ae_plugin_scanner import install_plugins_by_ids
+        data = request.get_json(silent=True) or {}
+        ids = data.get("ids") or ([data["id"]] if data.get("id") else [])
+        if not ids:
+            return jsonify({"status": "error", "message": "Provide id or ids"}), 400
+        out = install_plugins_by_ids([str(x) for x in ids])
+        return jsonify({"status": "success", **out})
+
+    @app.route("/api/ae/plugins/uninstall", methods=["POST"])
+    def ae_plugins_uninstall():
+        from ae_plugin_scanner import uninstall_plugin_by_id
+        data = request.get_json(silent=True) or {}
+        pid = str(data.get("id") or "").strip()
+        if not pid:
+            return jsonify({"status": "error", "message": "Provide plugin id"}), 400
+        out = uninstall_plugin_by_id(pid)
+        return jsonify({"status": "success", **out})
+
+    @app.route("/api/ae/plugins/import-path", methods=["POST"])
+    def ae_plugins_import_path():
+        from ae_plugin_scanner import import_custom_plugin_path
+        data = request.get_json(silent=True) or {}
+        raw_path = str(data.get("path") or "").strip()
+        if not raw_path:
+            return jsonify({"status": "error", "message": "Provide path to .aex, .ffx, or folder"}), 400
+        try:
+            out = import_custom_plugin_path(raw_path)
+            return jsonify({"status": "success", **out})
+        except FileNotFoundError as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 404
+        except ValueError as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 400
+        except Exception as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 500

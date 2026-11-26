@@ -67,7 +67,7 @@ export async function probeMediaMetadata(
   const meta = await new Promise<MediaSourceMetadata>((resolve) => {
     const video = document.createElement('video');
     video.preload = 'metadata';
-    video.muted = true;
+    video.muted = false;
     const cleanup = () => {
       try {
         video.removeAttribute('src');

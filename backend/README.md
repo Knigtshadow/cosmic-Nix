@@ -19,7 +19,7 @@ Flask-based backend server for the Video Editor AI web application.
 - **Keyframes Manager** - Property animation with position, rotation, scale, opacity, effects
 - **Text Layer Manager** - 3D text with fonts, alignment, animations
 - **Shape Layer Manager** - Custom shapes with fills, strokes, transforms, repeaters
-- **Export Engine** - AE aerender.exe + FFmpeg with MFR, NVENC GPU acceleration
+- **Export Engine** - Standalone C++20/CUDA Frame Server + FFmpeg/NVENC GPU acceleration
 - **Audio Mixer** - Per-track volume, mute/solo, pan, master volume, waveform extraction
 - **Effect Controls** - 27 effects from AE2026 (Transform, Color Correction, Blur/Sharpen, Keying, Distortion, Generative, Stylize, Utility)
 - **User Authentication** - Registration, login, session management, role-based access

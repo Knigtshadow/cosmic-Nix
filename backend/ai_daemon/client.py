@@ -41,16 +41,25 @@ class AIDaemonClient:
                 self._socket.close(linger=0)
                 self._socket = None
 
-    def request(self, task: str, frame: Optional[np.ndarray] = None, **params: Any) -> Tuple[Dict[str, Any], Optional[np.ndarray]]:
+    def request(
+        self,
+        task: str,
+        frame: Optional[np.ndarray] = None,
+        frame2: Optional[np.ndarray] = None,
+        **params: Any,
+    ) -> Tuple[Dict[str, Any], Optional[np.ndarray]]:
         """Sends one request; returns (response header, frame or None). Raises DaemonError on failure."""
         header: Dict[str, Any] = {"task": task, **params}
         parts = []
-        if frame is not None:
-            if frame.dtype != np.uint8 or frame.ndim != 3 or frame.shape[2] not in (3, 4):
+        for idx, frm in enumerate((frame, frame2)):
+            if frm is None:
+                continue
+            if frm.dtype != np.uint8 or frm.ndim != 3 or frm.shape[2] not in (3, 4):
                 raise ValueError("frame must be a uint8 array shaped (height, width, 3|4)")
-            frame = np.ascontiguousarray(frame)
-            header.update(height=frame.shape[0], width=frame.shape[1], channels=frame.shape[2])
-            parts.append(frame)
+            arr = np.ascontiguousarray(frm)
+            if idx == 0:
+                header.update(height=arr.shape[0], width=arr.shape[1], channels=arr.shape[2])
+            parts.append(arr)
 
         with self._lock:
             if self._socket is None:
@@ -77,6 +86,9 @@ class AIDaemonClient:
     def status(self) -> Dict[str, Any]:
         return self.request("status")[0]
 
+    def list_models(self) -> Dict[str, Any]:
+        return self.request("list_models")[0]
+
     def super_resolution(self, frame: np.ndarray, scale: int = 2, **params: Any) -> np.ndarray:
         out = self.request("super_resolution", frame, scale=scale, **params)[1]
         assert out is not None
@@ -86,3 +98,40 @@ class AIDaemonClient:
         out = self.request("denoise", frame, strength=strength)[1]
         assert out is not None
         return out
+
+    def roto_mask(self, frame: np.ndarray, softness: float = 3.0, **params: Any) -> np.ndarray:
+        out = self.request("roto_mask", frame, softness=softness, **params)[1]
+        assert out is not None
+        return out
+
+    def depth_map(self, frame: np.ndarray, **params: Any) -> np.ndarray:
+        out = self.request("depth_map", frame, **params)[1]
+        assert out is not None
+        return out
+
+    def shot_detect(
+        self,
+        frame1: Optional[np.ndarray] = None,
+        frame2: Optional[np.ndarray] = None,
+        *,
+        media_path: Optional[str] = None,
+        threshold: float = 0.35,
+        **params: Any,
+    ) -> Dict[str, Any]:
+        if media_path is not None:
+            return self.request("shot_detect", media_path=media_path, threshold=threshold, **params)[0]
+        return self.request("shot_detect", frame1, frame2=frame2, threshold=threshold, **params)[0]
+
+    def optical_flow(self, frame1: np.ndarray, frame2: np.ndarray) -> Tuple[Dict[str, Any], np.ndarray]:
+        resp, out = self.request("optical_flow", frame1, frame2=frame2)
+        assert out is not None
+        return resp, out
+
+    def transcribe(self, media_path: str, language: str = "en") -> Dict[str, Any]:
+        return self.request("transcribe", media_path=media_path, language=language)[0]
+
+    def audio_separate(self, media_path: str, output_dir: Optional[str] = None) -> Dict[str, Any]:
+        params: Dict[str, Any] = {"media_path": media_path}
+        if output_dir is not None:
+            params["output_dir"] = output_dir
+        return self.request("audio_separate", **params)[0]

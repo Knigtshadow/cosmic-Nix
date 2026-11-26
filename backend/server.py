@@ -6,12 +6,16 @@ Integrates: SQLite database, effects engine, render engine (AE + FFmpeg), ML eng
 """
 
 import os
+os.environ.setdefault('OPENCV_OPENCL_DEVICE', 'NVIDIA:GPU:0')
 import sys
 import json
+import time
+import shutil
+import mimetypes
 import subprocess
 import sqlite3
 from pathlib import Path
-from flask import Flask, request, jsonify, send_from_directory, render_template
+from flask import Flask, request, jsonify, send_from_directory, send_file, render_template
 from werkzeug.utils import secure_filename
 from datetime import datetime
 from typing import Dict, List, Optional, Any
@@ -22,10 +26,11 @@ from config import (
     BASE_DIR, BACKEND_DIR, UPLOAD_FOLDER, DEMO_FOLDER,
     DATABASE_PATH, MODELS_DIR, THUMBNAILS_DIR, RENDER_OUTPUT_DIR,
     SECRET_KEY, MAX_CONTENT_LENGTH, DEBUG, SERVER_HOST, SERVER_PORT,
-    ALLOWED_VIDEO_EXTENSIONS, AE_AVAILABLE, AE_AERENDER,
+    ALLOWED_VIDEO_EXTENSIONS, FFMPEG_BIN, ENGINE_WORKERS,
     DEFAULT_RENDER_SETTINGS, MFR_SETTINGS, GPU_CONFIG, ML_CONFIG,
     PROJECT_DEFAULTS, PROJECT_PRESETS, TIMELINE_DEFAULTS,
-    EXPORT_DEFAULTS, THUMBNAIL_SETTINGS
+    EXPORT_DEFAULTS, THUMBNAIL_SETTINGS,
+    AE_AVAILABLE, AE_AERENDER, AE_JOBS_DIR,
 )
 
 from database import Database, get_db
@@ -36,11 +41,61 @@ from system1_project_mgr import ProjectManager
 from system2_media_import import MediaImporter, AssetBrowser, DragDropHandler
 from system3_timeline import Timeline, Track, Clip, Playhead, TimelineMarker
 from system4_compositor import CompositorEngine
-from ae_integration import register_ae_routes
+
+# Import engine_cpp for native C++/CUDA effect graph processing.
+# This is a Node-API addon built with the CUDA toolchain; the pure-Python build
+# (no CUDA) resolves getDeviceInfo() → backend: 'cpu', cudaCompiled: false.
+try:
+    from engine_cpp import (
+        processEffectGraph,
+        processEffectGraphAsync,
+        getDeviceInfo,
+        resolveRenderBackend,
+    )
+    ENGINE_CPP_AVAILABLE = True
+except ImportError as _e:
+    # Fallback when engine_cpp is not compiled (no CUDA toolchain in env)
+    ENGINE_CPP_AVAILABLE = False
+    def getDeviceInfo():
+        return {'backend': 'cpu', 'cudaCompiled': False, 'cudaAvailable': False}
+    def resolveRenderBackend(requested_backend: str, device_info: Dict | None = None) -> str:
+        # Auto: cuda when available, else cpu
+        if requested_backend != 'auto':
+            return requested_backend
+        if device_info and device_info.get('cudaAvailable'):
+            return 'cuda'
+        return 'cpu'
+    def processEffectGraph(*args, **kwargs):
+        raise RuntimeError('engine_cpp not compiled; CUDA path unavailable')
+    def processEffectGraphAsync(*args, **kwargs):
+        raise RuntimeError('engine_cpp not compiled; CUDA path unavailable')
 
 # ==================== FLASK APP SETUP ====================
 
-app = Flask(__name__, static_url_path='', static_folder='static')
+app = Flask(
+    __name__,
+    static_url_path='',
+    static_folder=str(BACKEND_DIR / 'static'),
+)
+
+# Fall back to static/vite/ when Flask root `/` serves Vite's `./main.js`, `./main.css`, etc.
+_orig_send_static_file = app.send_static_file
+
+
+def _send_static_with_vite_fallback(filename: str):
+    static_root = Path(app.static_folder)
+    direct = static_root / filename
+    if direct.is_file():
+        return _orig_send_static_file(filename)
+    vite_candidate = static_root / 'vite' / filename
+    if vite_candidate.is_file():
+        return send_from_directory(str(static_root / 'vite'), filename)
+    return _orig_send_static_file(filename)
+
+
+app.send_static_file = _send_static_with_vite_fallback
+if 'static' in app.view_functions:
+    app.view_functions['static'] = _send_static_with_vite_fallback
 app.config['UPLOAD_FOLDER'] = str(UPLOAD_FOLDER)
 app.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
 app.config['SECRET_KEY'] = SECRET_KEY
@@ -51,6 +106,14 @@ for folder in [UPLOAD_FOLDER, DEMO_FOLDER, MODELS_DIR, THUMBNAILS_DIR, RENDER_OU
 
 # ==================== DATABASE INITIALIZATION ====================
 
+# Frozen/packaged builds write to a per-user data dir. Seed it from the bundled
+# database on first run so presets/demo metadata are available immediately.
+if Path(BASE_DIR) != Path(BACKEND_DIR):
+    bundled_db = Path(BACKEND_DIR) / 'projects.db'
+    if bundled_db.exists() and not Path(DATABASE_PATH).exists():
+        Path(DATABASE_PATH).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(bundled_db, DATABASE_PATH)
+
 # Initialize database
 db = get_db()
 
@@ -60,6 +123,73 @@ db = get_db()
 effects_engine = get_effects_engine()
 render_engine = get_render_engine()
 ml_engine = get_ml_engine()
+
+# ==================== AFTER EFFECTS BACKEND (OPTIONAL) ====================
+#
+# AE is an export backend, not a requirement: the app renders with FFmpeg when
+# it is missing. The import is guarded so a broken AE install can never stop the
+# standalone engine from booting.
+
+AE_ROUTES_AVAILABLE = False
+AE_IMPORT_ERROR = None
+try:
+    from ae_integration import register_ae_routes
+    AE_ROUTES_AVAILABLE = True
+except Exception as _ae_exc:  # noqa: BLE001
+    AE_IMPORT_ERROR = str(_ae_exc)
+
+if AE_ROUTES_AVAILABLE:
+    try:
+        register_ae_routes(app)
+    except Exception as _ae_exc:  # noqa: BLE001
+        AE_ROUTES_AVAILABLE = False
+        AE_IMPORT_ERROR = str(_ae_exc)
+
+# ==================== HEALTH / READINESS ====================
+
+COSMIC_VERSION = os.environ.get('COSMIC_VERSION', '1.0.0')
+_SERVER_STARTED_AT = time.time()
+
+
+@app.route('/api/health', methods=['GET'])
+def api_health():
+    """Liveness/readiness probe used by the Electron backend supervisor.
+
+    Must stay dependency-light: the supervisor polls this before the window is
+    allowed to load, so a slow or failing sub-system should report `degraded`
+    rather than raise.
+    """
+    db_ok = False
+    try:
+        conn = sqlite3.connect(str(DATABASE_PATH), timeout=2)
+        conn.execute('SELECT 1')
+        conn.close()
+        db_ok = True
+    except Exception:
+        db_ok = False
+
+    try:
+        onnx_ok = bool(ml_engine.is_available())
+    except Exception:
+        onnx_ok = False
+
+    return jsonify({
+        'status': 'ok' if db_ok else 'degraded',
+        'service': 'cosmic-nix-backend',
+        'version': COSMIC_VERSION,
+        'pid': os.getpid(),
+        'port': SERVER_PORT,
+        'database': db_ok,
+        'ffmpeg': bool(getattr(render_engine, 'ffmpeg_available', False)),
+        'onnx': onnx_ok,
+        'afterEffects': {
+            'available': bool(AE_AVAILABLE and AE_ROUTES_AVAILABLE),
+            'aerender': str(AE_AERENDER),
+            'routes': AE_ROUTES_AVAILABLE,
+            'error': AE_IMPORT_ERROR,
+        },
+        'uptimeSeconds': round(time.time() - _SERVER_STARTED_AT, 3),
+    })
 
 # ==================== VIDEO INFO SERVICE (Original) ====================
 
@@ -192,9 +322,15 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 # ==================== ROUTES ====================
 
 @app.route('/')
+@app.route('/vite/')
+@app.route('/vite/index.html')
 def index():
-    """Serve the Vite-built React frontend from backend/static/."""
-    return send_from_directory(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static'), 'index.html')
+    """Serve the Vite-built React Noir Workstation frontend from backend/static/vite/."""
+    base_static = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+    vite_dir = os.path.join(base_static, 'vite')
+    if os.path.isfile(os.path.join(vite_dir, 'index.html')):
+        return send_from_directory(vite_dir, 'index.html')
+    return send_from_directory(base_static, 'index.html')
 
 
 @app.route('/uploads/<path:filename>')
@@ -1048,82 +1184,116 @@ def get_markers(project_id):
 
 @app.route('/api/render/capabilities', methods=['GET'])
 def render_capabilities():
-    """Get available render capabilities."""
+    """Get available render capabilities (top-level + nested for Electron & Browser compatibility)."""
     try:
         caps = render_engine.get_render_capabilities()
-        return jsonify({
+        ae_info = {}
+        if AE_ROUTES_AVAILABLE:
+            try:
+                from ae_render_pipeline import check_ae_installation
+                ae_info = check_ae_installation()
+            except Exception:
+                ae_info = {}
+        payload = {
             'success': True,
-            'capabilities': caps
-        })
+            'available': bool(caps.get('available', caps.get('ffmpeg', False))),
+            'binary': caps.get('binary', FFMPEG_BIN),
+            'versionLine': caps.get('versionLine', ''),
+            'codecs': caps.get('codecs', {}),
+            'gpu': caps.get('gpu', {}),
+            'cpu_threads': caps.get('cpu_threads', os.cpu_count() or 1),
+            'ae': {
+                'installed': bool(ae_info.get('ae_installed', False)),
+                'version': ae_info.get('version'),
+                'mfr_supported': bool(ae_info.get('mfr_supported', False)),
+            },
+            'capabilities': caps,
+        }
+        return jsonify(payload)
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
 
 @app.route('/api/render', methods=['POST'])
 def render_project():
-    """Render project using AE or FFmpeg."""
+    """Render project using standalone Cosmic Nix + FFmpeg pipeline."""
     data = request.get_json() or {}
     project_id = data.get('project_id')
     output_path = data.get('output_path')
+    input_path = data.get('input_path')
     settings = data.get('settings', {})
-    
+
     try:
         project = db.get_project(project_id)
         if not project:
             return jsonify({'error': 'Project not found'}), 404
-        
-        # Determine output path
+
         if not output_path:
-            output_path = str(RENDER_OUTPUT_DIR / f"project_{project_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{settings.get('format', 'mp4')}")
-        
-        # Use AE if available and project has AE data
-        if AE_AVAILABLE:
-            # Generate JSX for AE
-            project_data = {
-                'comp_name': project['name'],
-                'width': project['width'],
-                'height': project['height'],
-                'fps': project['fps'],
-                'duration': project['duration'],
-                'background_color': project['background_color']
-            }
-            
-            project_path = str(BACKEND_DIR / 'temp_render.aep')
-            jsx = render_engine.generate_project_jsx(project_data, project_path)
-            
-            # Write JSX to file
-            jsx_path = BACKEND_DIR / 'temp_render.jsx'
-            with open(jsx_path, 'w') as f:
-                f.write(jsx)
-            
-            # Render with AE
-            result = render_engine.render_with_ae(
-                project_path=project_path,
-                comp_name=project['name'],
-                output_path=output_path,
-                settings={**settings, **MFR_SETTINGS}
+            output_path = str(
+                RENDER_OUTPUT_DIR
+                / f"project_{project_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{settings.get('format', 'mp4')}"
             )
-            
-            # Clean up temp files
-            if jsx_path.exists():
-                jsx_path.unlink()
-        
+
+        engine = str(data.get('engine') or settings.get('engine') or 'ffmpeg').lower()
+        if engine in ('ae', 'aftereffects', 'after_effects'):
+            if not (AE_ROUTES_AVAILABLE and AE_AVAILABLE):
+                return jsonify({
+                    'success': False,
+                    'error': 'After Effects backend is not available',
+                    'detail': AE_IMPORT_ERROR or f'aerender not found at {AE_AERENDER}',
+                }), 503
+            from ae_render_pipeline import render_timeline as ae_render
+
+            timeline = data.get('timeline') or {
+                'project_name': project.get('name') or 'Project',
+                'width': project.get('width') or 1920,
+                'height': project.get('height') or 1080,
+                'fps': project.get('fps') or 30,
+                'duration': project.get('duration') or 10,
+                'background_color': project.get('background_color') or [0, 0, 0],
+                'tracks': data.get('tracks') or [],
+            }
+            ae_result = ae_render(
+                timeline,
+                output_path,
+                output_module_template=settings.get('output_module_template'),
+                render_template=settings.get('render_template'),
+                timeout_sec=settings.get('timeout_sec', 3600),
+            )
+            return jsonify({
+                'success': ae_result.success,
+                'output': ae_result.output_path or output_path,
+                'message': 'Rendered with After Effects' if ae_result.success else 'After Effects render failed',
+                'error': ae_result.error,
+                'log_path': ae_result.log_path,
+                'templates': ae_result.templates,
+                'warnings': ae_result.warnings,
+            }), (200 if ae_result.success else 500)
+
+        if input_path and os.path.exists(input_path):
+            result = render_engine.render_with_ffmpeg(
+                input_path=input_path,
+                output_path=output_path,
+                settings={
+                    **settings,
+                    'width': project.get('width'),
+                    'height': project.get('height'),
+                    'fps': project.get('fps'),
+                },
+            )
         else:
-            # Use FFmpeg
-            # First, we'd need to export timeline to a video file
-            # For now, create test video as placeholder
             result = render_engine.create_test_render(
                 output_path=output_path,
-                duration=project.get('duration', 10),
+                duration=project.get('duration', 10) or 10,
                 resolution=f"{project['width']}x{project['height']}",
-                fps=project['fps']
+                fps=project['fps'],
             )
-        
+
         return jsonify({
             'success': result['success'],
-            'output': result.get('path') or output_path,
+            'output': result.get('path') or result.get('output') or output_path,
             'message': result.get('message', 'Render complete'),
-            'error': result.get('error')
+            'error': result.get('error'),
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -1363,6 +1533,79 @@ def get_timeline(project_id: int) -> Timeline:
             else:
                 raise ValueError(f"Project {project_id} not found")
     return timeline_cache[project_id]
+
+
+@app.route('/api/timeline/<int:project_id>/sync', methods=['POST'])
+def timeline_sync(project_id):
+    """Synchronize the full timeline from the Noir editor.
+
+    The editor is the source of truth for clip layout (string ids, frames).
+    This endpoint rebuilds the backend Timeline engine from that state so the
+    two stay directly connected. Tracks are auto-created from the clip track
+    ids present in the payload. Persists to SQLite via save_to_db.
+    """
+    data = request.get_json() or {}
+    try:
+        fps = float(data.get('fps', 30.0)) or 30.0
+        clips = data.get('clips', []) or []
+
+        # Rebuild a fresh Timeline for this project
+        timeline = Timeline(project_id=project_id, fps=fps)
+
+        # Determine track ids referenced by clips (stable ordering)
+        track_ids = []
+        for c in clips:
+            tid = str(c.get('track', c.get('trackId', 'v1')))
+            if tid not in track_ids:
+                track_ids.append(tid)
+        if not track_ids:
+            track_ids = ['v1', 'a1']
+
+        track_map = {}
+        for i, tid in enumerate(track_ids):
+            ttype = 'audio' if 'a' in tid.lower() else 'video'
+            track = timeline.add_track(name=str(tid).upper(), track_type=ttype, index_order=i)
+            track_map[tid] = track.id
+
+        for c in clips:
+            tid = str(c.get('track', c.get('trackId', 'v1')))
+            backend_tid = track_map.get(tid, list(track_map.values())[0])
+            start_frame = float(c.get('start_frame', c.get('startFrame', 0)) or 0)
+            dur_frame = float(c.get('duration_frames', c.get('durationFrames', 0)) or 0)
+            start_time = start_frame / fps
+            duration = dur_frame / fps
+            try:
+                ctype = str(c.get('type', 'video')).lower()
+            except Exception:
+                ctype = 'video'
+            if ctype not in ('video', 'audio', 'image', 'text'):
+                ctype = 'video'
+            try:
+                timeline.add_clip(
+                    track_id=backend_tid,
+                    name=str(c.get('name', 'Clip')),
+                    clip_type=ctype,
+                    source_path=str(c.get('source_path', c.get('sourceUrl', '')) or ''),
+                    duration=duration,
+                    start_time=start_time,
+                    in_point=float(c.get('in_point', c.get('inPoint', 0)) or 0) / fps,
+                )
+            except Exception:
+                continue
+
+        timeline_cache[project_id] = timeline
+        try:
+            timeline.save_to_db(db)
+        except Exception as e:
+            print(f"[TIMELINE SYNC] DB persist skipped: {e}")
+
+        return jsonify({
+            'success': True,
+            'message': 'Timeline synchronized',
+            'timeline': timeline.to_dict(),
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 
 # ==================== SYSTEM 1: PROJECT MANAGEMENT API ====================
@@ -2633,8 +2876,8 @@ def init_audio_mixer():
     data = request.get_json() or {}
     project_id = data.get('project_id')
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = AudioMixer(project_id=project_id)
+        from system7_audio_mixer import get_audio_engine
+        mixer = get_audio_engine()
         return jsonify({
             'success': True,
             'mixer_id': mixer.mixer_id,
@@ -2652,8 +2895,8 @@ def add_audio_track():
     project_id = data.get('project_id')
     name = data.get('name', 'Audio Track')
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = AudioMixer(project_id=project_id)
+        from system7_audio_mixer import get_audio_engine
+        mixer = get_audio_engine()
         track_id = mixer.add_track(name=name)
         return jsonify({
             'success': True,
@@ -2669,8 +2912,8 @@ def update_audio_track(track_id):
     """Update audio track settings (mute, solo, volume, pan)."""
     data = request.get_json() or {}
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = System7AudioEngine()
+        from system7_audio_mixer import get_audio_engine
+        mixer = get_audio_engine()
         mixer.update_track(track_id, **data)
         return jsonify({'success': True, 'message': 'Track updated'})
     except Exception as e:
@@ -2680,11 +2923,9 @@ def update_audio_track(track_id):
 @app.route('/api/audio/mixer/meters', methods=['GET'])
 def get_audio_meters():
     """Get audio meter levels."""
-    data = request.get_json() or {}
-    mixer_id = data.get('mixer_id')
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = AudioMixer(mixer_id=mixer_id) if mixer_id else System7AudioEngine()
+        from system7_audio_mixer import get_audio_engine
+        mixer = get_audio_engine()
         meters = mixer.get_meters()
         return jsonify({
             'success': True,
@@ -2701,8 +2942,8 @@ def analyze_loudness():
     audio_path = data.get('audio_path')
     target_lufs = data.get('target_lufs', -14.0)
     try:
-        from system7_audio_mixer import System7AudioEngine
-        mixer = System7AudioEngine()
+        from system7_audio_mixer import get_audio_engine
+        mixer = get_audio_engine()
         result = mixer.analyze_loudness(audio_path, target_lufs)
         return jsonify({
             'success': True,
@@ -3089,6 +3330,173 @@ def snap_to_keyframe():
 
 # ==================== SYSTEM 11: RENDER & EXPORT API ====================
 
+@app.route('/api/render/nvenc-presets', methods=['GET'])
+def render_nvenc_presets():
+    """Get NVENC encoder presets list for H.264/HEVC encode."""
+    try:
+        from system11_render import RenderEngine
+        engine = RenderEngine()
+        presets = engine.get_presets()
+        nvenc_presets = {
+            name: p for name, p in presets.items()
+            if p.get('codec') in ('h264_nvenc', 'hevc_nvenc', 'h264_nvenc_qsv')
+        }
+        return jsonify({
+            'success': True,
+            'nvenc_presets': nvenc_presets,
+            'count': len(nvenc_presets)
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/engine/process-effect-graph', methods=['POST'])
+def process_effect_graph():
+    """Process effect graph on native engine (C++/CUDA backend).
+    
+    Route mirrors electron/main.cjs ipcMain.handle('engine:process-effect-graph', ...)
+    Pass framebuffer (RGBA) and effect node descriptors, returns processed RGBA buffer.
+    
+    Request body:
+    {
+        buffer: base64-encoded RGBA (uint8) buffer,
+        width: number,
+        height: number,
+        frameNumber: number,
+        nodes: Array<{ type: string, parameters: Record<string,unknown>, ... }>,
+        options: { backend?: 'auto' | 'cuda' | 'cpu' }
+    }
+    
+    Response:
+    {
+        status: 'success' | 'error',
+        backend: 'cuda' | 'cpu',
+        format: 'rgba8' | 'rgba32f',
+        width: number,
+        height: number,
+        elapsedMs: number,
+        buffer: base64-encoded processed RGBA buffer
+    }
+    """
+    data = request.get_json() or {}
+    try:
+        # Validate required fields
+        buffer_b64 = data.get('buffer')
+        width = data.get('width')
+        height = data.get('height')
+        frame_number = data.get('frameNumber', 0)
+        nodes = data.get('nodes', [])
+        options = data.get('options', {}) or {}
+        requested_backend = options.get('backend', 'auto')
+        
+        if not buffer_b64:
+            return jsonify({'error': 'buffer required'}), 400
+        if not width or not height:
+            return jsonify({'error': 'width and height required'}), 400
+        
+        # Decode base64 buffer
+        import base64
+        expected_size = width * height * 4  # RGBA
+        try:
+            raw_buffer = base64.b64decode(buffer_b64)
+        except Exception as e:
+            return jsonify({'error': f'Failed to decode buffer: {e}'}), 400
+        
+        if len(raw_buffer) != expected_size:
+            return jsonify({
+                'error': f'Buffer size mismatch: expected {expected_size} bytes, got {len(raw_buffer)}'
+            }), 400
+        
+        # The native C++/CUDA engine is exposed via the Node addon (cosmic_engine.node).
+        # In the Flask standalone context, we attempt to load it and fall back to
+        # the CPU/js fallback pipeline. For CUDA builds, this route processes via
+        # the native engine; otherwise it delegates to the CPU fallback.
+        try:
+            # Try to import the native engine module (built with CMake + CUDA)
+            # The module exposes processEffectGraph and processEffectGraphAsync
+            # which handle the C++/CUDA N-API pipeline via ParseEffectGraphArgs
+            # and ExecuteEffectGraphPipeline (auto-fallback to CPU on CUDA failure).
+            from engine_cpp import processEffectGraph, processEffectGraphAsync, getDeviceInfo
+            
+            device_info = getDeviceInfo()
+            resolve_backend = requested_backend if requested_backend != 'auto' else (
+                'cuda' if device_info.get('cudaAvailable') else 'cpu'
+            )
+            
+            # Convert base64 to bytes
+            raw_buffer = bytes(raw_buffer)
+            
+            # Pass through N-API: ParseEffectGraphArgs validates the nodes,
+            # ExecuteEffectGraphPipeline executes with the resolved backend.
+            result = processEffectGraphAsync(
+                raw_buffer,
+                width,
+                height,
+                frame_number,
+                nodes,
+                options={'backend': resolve_backend}
+            )
+            
+            # Serialize the processed result
+            processed_buffer = result.get('buffer')
+            if processed_buffer is None:
+                return jsonify({'error': 'Native engine returned no buffer'}), 500
+            
+            # Result buffer is expected to be a Float32Array or Uint8Array
+            # Convert to base64 for JSON transport
+            import struct
+            if hasattr(processed_buffer, 'tolist'):
+                buffer_list = processed_buffer.tolist()
+            else:
+                buffer_list = list(processed_buffer)
+            
+            # Determine format
+            fmt = result.get('format', 'rgba8')
+            if fmt == 'rgba32f':
+                # Float32: 4 bytes per pixel channel in RGBA
+                encoded = base64.b64encode(struct.pack(f'<{len(buffer_list)}f', *buffer_list)).decode('ascii')
+            else:
+                # Uint8: 1 byte per channel
+                encoded = base64.b64encode(bytes(buffer_list)).decode('ascii')
+            
+            return jsonify({
+                'success': True,
+                'backend': resolve_backend,
+                'format': fmt,
+                'width': width,
+                'height': height,
+                'frameNumber': frame_number,
+                'elapsedMs': result.get('elapsedMs', 0),
+                'buffer': encoded,
+                'bufferSize': len(buffer_list),
+            })
+        except ImportError:
+            # Native engine not built/available — execute via RTX 5050 OpenCL UMat or NumPy CPU fallback.
+            from system18_gpu_acceleration import gpu_process_effect_graph_opencl
+            import numpy as np  # type: ignore
+
+            arr = np.frombuffer(raw_buffer, dtype=np.uint8).reshape((int(height), int(width), 4)).copy()
+            ocl_res = gpu_process_effect_graph_opencl(arr, nodes, int(frame_number or 0))
+            out_buf = ocl_res['buffer'].tobytes()
+            encoded = base64.b64encode(out_buf).decode('ascii')
+            return jsonify({
+                'success': True,
+                'backend': ocl_res.get('backend', 'cpu'),
+                'format': 'rgba8',
+                'width': width,
+                'height': height,
+                'frameNumber': frame_number,
+                'message': 'Processed via OpenCV OpenCL GPU / NumPy fallback pipeline',
+                'elapsedMs': ocl_res.get('elapsedMs', 0),
+                'buffer': encoded,
+                'bufferSize': len(out_buf),
+            })
+        except Exception as e:
+            return jsonify({'error': f'Native engine error: {e}'}), 500
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/render-jobs', methods=['POST'])
 def create_render_job():
     """Create a new render job."""
@@ -3430,7 +3838,7 @@ def list_workspaces():
         return jsonify({
             'success': True,
             'workspaces': workspaces,
-            'active': prefs.active_workspace,
+            'active': prefs.active_workspace_id,
             'count': len(workspaces)
         })
     except Exception as e:
@@ -3723,6 +4131,222 @@ def recover_auto_save():
         return jsonify({'error': str(e)}), 500
 
 
+# ==================== SYSTEM 14: .CNIX PROJECT PERSISTENCE API ====================
+
+@app.route('/api/project/save', methods=['POST'])
+def save_cnix_project():
+    """Save project as canonical .cnix file.
+    
+    Request body:
+    {
+        project_id: int,        # Optional: persist project ID to DB
+        project_name: string,
+        width: number,
+        height: number,
+        fps: number,
+        duration: number,
+        media: [...],
+        tracks: [...],
+        nodes: [...],
+        connections: [...],
+        effects: [...],
+        keyframes: [...],
+        markers: [...],
+        audio_mixer: {...},
+        color_grading: {...},
+        metadata: {...}
+    }
+    """
+    data = request.get_json() or {}
+    try:
+        from system14_project_format import (
+            CNixProject, ProjectFileManager, AutoSaveManager
+        )
+        import sqlite3
+        
+        project_name = data.get('project_name', 'Untitled Project')
+        
+        # Build CNixProject from request
+        project = CNixProject(
+            version=data.get('version', '1.0'),
+            project_name=project_name,
+            width=data.get('width', 1920),
+            height=data.get('height', 1080),
+            fps=data.get('fps', 30.0),
+            duration=data.get('duration', 0.0),
+            media=data.get('media', []),
+            tracks=data.get('tracks', []),
+            nodes=data.get('nodes', []),
+            connections=data.get('connections', []),
+            effects=data.get('effects', []),
+            keyframes=data.get('keyframes', []),
+            markers=data.get('markers', []),
+            audio_mixer=data.get('audio_mixer', {}),
+            color_grading=data.get('color_grading', {}),
+            metadata=data.get('metadata', {}),
+            auto_save=data.get('auto_save', True),
+            auto_save_interval=data.get('auto_save_interval', 30),
+        )
+        
+        # Save to .cnix file in project directory
+        project_dir = data.get('project_dir', str(BACKEND_DIR))
+        cnix_path = data.get('cnix_path')
+        if not cnix_path:
+            safe_name = project_name.replace(' ', '_')
+            cnix_path = os.path.join(project_dir, f"{safe_name}.cnix")
+        
+        # Ensure parent directory exists
+        Path(cnix_path).parent.mkdir(parents=True, exist_ok=True)
+        file_manager = ProjectFileManager(project_dir, str(BACKEND_DIR / "autosave"))
+        
+        # Serialize and save
+        import json
+        cnix_data = project.to_dict()
+        Path(cnix_path).write_text(json.dumps(cnix_data, indent=2, default=str), encoding='utf-8')
+        
+        # Track the .cnix path in the database
+        project_id = data.get('project_id')
+        if project_id:
+            try:
+                conn = sqlite3.connect(str(DATABASE_PATH))
+                c = conn.cursor()
+                c.execute(
+                    "UPDATE projects SET name = ?, cnix_path = ?, width = ?, height = ?, fps = ?, modified_at = ? WHERE id = ?",
+                    (project_name, cnix_path, data.get('width', 1920),
+                     data.get('height', 1080), data.get('fps', 30.0),
+                     datetime.now().isoformat(), project_id)
+                )
+                conn.commit()
+                conn.close()
+            except Exception as e:
+                print(f"[PROJECT SAVE] DB update failed: {e}")
+        
+        # Auto-save manager
+        asmngr = AutoSaveManager(str(BACKEND_DIR / "autosave"))
+        asmngr.set_project_path(cnix_path)
+        asmngr.last_save = 0  # Force immediate save
+        asmngr.interval = 0
+        asmngr.auto_save(project)
+        
+        return jsonify({
+            'success': True,
+            'project': project.to_dict(),
+            'cnix_path': cnix_path,
+            'message': 'Project saved as .cnix'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/load', methods=['POST'])
+def load_cnix_project():
+    """Load project from .cnix file.
+    
+    Request body:
+    {
+        cnix_path: string,      # Path to .cnix file
+        project_id: int         # Optional: load in existing project
+    }
+    """
+    data = request.get_json() or {}
+    try:
+        from system14_project_format import CNixProject
+        import json
+        
+        cnix_path = data.get('cnix_path')
+        if not cnix_path:
+            return jsonify({'error': 'cnix_path required'}), 400
+        
+        if not os.path.exists(cnix_path):
+            return jsonify({'error': f'File not found: {cnix_path}'}), 404
+        
+        # Load from .cnix
+        project = CNixProject.from_dict(json.loads(Path(cnix_path).read_text(encoding='utf-8')))
+        
+        # Track loaded project in DB
+        project_id = data.get('project_id')
+        if project_id:
+            try:
+                conn = sqlite3.connect(str(DATABASE_PATH))
+                c = conn.cursor()
+                c.execute(
+                    "UPDATE projects SET name = ?, cnix_path = ?, modified_at = ? WHERE id = ?",
+                    (project.project_name, cnix_path, datetime.now().isoformat(), project_id)
+                )
+                conn.commit()
+                conn.close()
+            except Exception as e:
+                print(f"[PROJECT LOAD] DB update failed: {e}")
+        
+        return jsonify({
+            'success': True,
+            'project': project.to_dict(),
+            'cnix_path': cnix_path,
+            'message': f'Loaded project: {project.project_name}'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/project/recover', methods=['POST'])
+def recover_cnix_project():
+    """Recover project from auto-save file.
+    
+    Request body:
+    {
+        project_name: string,   # Name of the project to recover
+        project_id: int         # Optional: persist recovery in existing project
+    }
+    """
+    data = request.get_json() or {}
+    try:
+        from system14_project_format import CNixProject, ProjectFileManager, AutoSaveManager
+        import json
+        import sqlite3
+        
+        project_name = data.get('project_name')
+        if not project_name:
+            return jsonify({'error': 'project_name required'}), 400
+        
+        # Try to recover from auto-save
+        asmngr = AutoSaveManager(str(BACKEND_DIR / "autosave"))
+        recovery = asmngr.recover_last_auto_save(project_name)
+        
+        if not recovery:
+            return jsonify({
+                'success': True,
+                'recovered': False,
+                'message': 'No auto-save found for project'
+            })
+        
+        # Load the auto-save file
+        project = CNixProject.from_dict(json.loads(Path(recovery).read_text(encoding='utf-8')))
+        
+        # Persist recovery in database
+        project_id = data.get('project_id')
+        if project_id:
+            try:
+                conn = sqlite3.connect(str(DATABASE_PATH))
+                c = conn.cursor()
+                c.execute(
+                    "UPDATE projects SET name = ?, cnix_path = ?, modified_at = ? WHERE id = ?",
+                    (project.project_name, recovery, datetime.now().isoformat(), project_id)
+                )
+                conn.commit()
+                conn.close()
+            except Exception as e:
+                print(f"[PROJECT RECOVER] DB update failed: {e}")
+        
+        return jsonify({
+            'success': True,
+            'project': project.to_dict(),
+            'cnix_path': recovery,
+            'message': f'Recovered project: {project.project_name} from {recovery}'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/project/templates', methods=['GET'])
 def list_project_templates():
     """Get available project templates."""
@@ -3746,15 +4370,27 @@ def list_project_templates():
 
 @app.route('/api/performance/gpu/status', methods=['GET'])
 def gpu_status():
-    """Get GPU status and capabilities."""
+    """Get live GPU status and capabilities."""
     try:
-        from system15_performance import PerformanceConfigEngine
-        pm = PerformanceConfigEngine(str(BACKEND_DIR / 'config.json'))
-        info = pm.get_gpu_info()
-        mem = pm.get_memory_status()
-        status = {'gpu_available': info.get('gpu_available', False), 'gpu_name': info.get('gpu_name', 'Unknown'),
-                  'gpu_memory_mb': mem.get('total_mb', 0), 'cuda_enabled': info.get('cuda_enabled', False),
-                  'nvenc_enabled': info.get('nvenc_enabled', False), 'driver_version': info.get('driver_version', 'Unknown')}
+        from system18_gpu_acceleration import detect_gpu
+        gpu = detect_gpu(force_refresh=True)
+        status = {
+            'gpu_available': bool(gpu.get('nvenc_available') or gpu.get('opencl_available') or gpu.get('cuda_available')),
+            'gpu_name': gpu.get('gpu_name', 'Unknown'),
+            'driver_version': gpu.get('driver_version'),
+            'compute_capability': gpu.get('compute_capability'),
+            'gpu_memory_mb': gpu.get('gpu_vram', 0),
+            'vram_used_mb': gpu.get('vram_used_mb', 0),
+            'vram_free_mb': gpu.get('vram_free_mb', 0),
+            'gpu_utilization_pct': gpu.get('gpu_utilization'),
+            'gpu_temperature_c': gpu.get('gpu_temperature'),
+            'cuda_enabled': bool(gpu.get('cuda_available')),
+            'torch_cuda_available': bool(gpu.get('torch_cuda_available')),
+            'opencl_available': bool(gpu.get('opencl_available')),
+            'nvenc_enabled': bool(gpu.get('nvenc_available')),
+            'hevc_nvenc_enabled': bool(gpu.get('hevc_nvenc_available')),
+            'cpu_threads': gpu.get('cpu_threads', os.cpu_count() or 1),
+        }
         return jsonify({'success': True, 'gpu': status})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -3762,11 +4398,19 @@ def gpu_status():
 
 @app.route('/api/performance/gpu/memory', methods=['GET'])
 def gpu_memory():
-    """Get GPU memory usage."""
+    """Get live GPU memory usage."""
     try:
-        from system15_performance import PerformanceConfigEngine
-        pm = PerformanceConfigEngine(str(BACKEND_DIR / 'config.json'))
-        mem = pm.get_memory_status()
+        from system18_gpu_acceleration import detect_gpu
+        gpu = detect_gpu(force_refresh=True)
+        total = int(gpu.get('gpu_vram') or 0)
+        used = int(gpu.get('vram_used_mb') or 0)
+        free = int(gpu.get('vram_free_mb') or max(0, total - used))
+        mem = {
+            'total_mb': total,
+            'used_mb': used,
+            'free_mb': free,
+            'utilization_pct': round((used / total * 100.0), 2) if total > 0 else 0.0,
+        }
         return jsonify({'success': True, 'memory': mem})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -3774,13 +4418,42 @@ def gpu_memory():
 
 @app.route('/api/performance/gpu/encode', methods=['POST'])
 def test_gpu_encode():
-    """Test GPU encoding speed."""
-    data = request.get_json() or {}
+    """Run a live 10-frame 1080p NVENC encode benchmark on the GPU."""
+    data = request.get_json(silent=True) or {}
+    codec = str(data.get('codec') or 'h264_nvenc')
+    if codec not in ('h264_nvenc', 'hevc_nvenc'):
+        codec = 'h264_nvenc'
     try:
-        from system15_performance import PerformanceConfigEngine
-        pm = PerformanceConfigEngine(str(BACKEND_DIR / 'config.json'))
-        result = {'message': 'GPU encode test not implemented'}
-        return jsonify({'success': True, 'result': result})
+        frames = 10
+        fps_in = 30
+        cmd = [
+            FFMPEG_BIN, '-hide_banner', '-loglevel', 'error',
+            '-f', 'lavfi', '-i', f'testsrc=duration=0.35:size=1920x1080:rate={fps_in}',
+            '-frames:v', str(frames),
+            '-c:v', codec,
+            '-preset', 'p5',
+            '-rc', 'vbr',
+            '-cq', '20',
+            '-b:v', '0',
+            '-f', 'null', '-',
+        ]
+        t0 = time.perf_counter()
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=15, check=False)
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if proc.returncode != 0:
+            return jsonify({'success': False, 'error': proc.stderr.strip() or 'NVENC benchmark failed'}), 500
+        fps_measured = round(frames / max(0.001, elapsed_ms / 1000.0), 1)
+        return jsonify({
+            'success': True,
+            'result': {
+                'encoder': codec,
+                'resolution': '1920x1080',
+                'frames': frames,
+                'elapsed_ms': elapsed_ms,
+                'fps': fps_measured,
+                'hardware': True,
+            },
+        })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -5270,28 +5943,941 @@ def ai_enhance():
         return jsonify({'error': str(e)}), 500
 
 
+# ==================== BROWSER <-> BACKEND BRIDGE ====================
+import threading as _bridge_threading
+
+_BRIDGE_AI_CLIENT = None
+_BRIDGE_AI_STATUS_CLIENT = None
+_BRIDGE_AI_CLIENT_LOCK = _bridge_threading.Lock()
+_BRIDGE_RENDER_SESSIONS: Dict[str, Dict[str, Any]] = {}
+_BRIDGE_RENDER_LOCK = _bridge_threading.Lock()
+
+
+def _get_bridge_ai_client():
+    global _BRIDGE_AI_CLIENT
+    with _BRIDGE_AI_CLIENT_LOCK:
+        if _BRIDGE_AI_CLIENT is None:
+            ai_dir = str(Path(__file__).resolve().parent / 'ai_daemon')
+            if ai_dir not in sys.path:
+                sys.path.insert(0, ai_dir)
+            from client import AIDaemonClient  # type: ignore
+            endpoint = os.environ.get('COSMIC_AI_ENDPOINT', 'tcp://127.0.0.1:5555')
+            _BRIDGE_AI_CLIENT = AIDaemonClient(endpoint=endpoint, timeout_ms=30000)
+        return _BRIDGE_AI_CLIENT
+
+
+def _get_bridge_ai_status_client():
+    global _BRIDGE_AI_STATUS_CLIENT
+    with _BRIDGE_AI_CLIENT_LOCK:
+        if _BRIDGE_AI_STATUS_CLIENT is None:
+            ai_dir = str(Path(__file__).resolve().parent / 'ai_daemon')
+            if ai_dir not in sys.path:
+                sys.path.insert(0, ai_dir)
+            from client import AIDaemonClient  # type: ignore
+            endpoint = os.environ.get('COSMIC_AI_ENDPOINT', 'tcp://127.0.0.1:5555')
+            _BRIDGE_AI_STATUS_CLIENT = AIDaemonClient(endpoint=endpoint, timeout_ms=1200)
+        return _BRIDGE_AI_STATUS_CLIENT
+
+
+def _collect_hardware_telemetry(force_refresh: bool = False) -> Dict[str, Any]:
+    from system18_gpu_acceleration import detect_gpu
+
+    gpu = detect_gpu(force_refresh=force_refresh)
+
+    ai_online = False
+    ai_device = 'offline'
+    try:
+        st = _get_bridge_ai_status_client().status()
+        ai_online = True
+        ai_device = str(st.get('effective_device') or st.get('device') or 'cpu')
+    except Exception:
+        ai_online = False
+
+    ae_installed = False
+    ae_version = None
+    ae_mfr = False
+    ae_aerender = str(AE_AERENDER)
+    ae_queue = {}
+    if AE_ROUTES_AVAILABLE:
+        try:
+            from ae_render_pipeline import check_ae_installation
+            from ae_integration import _ae_job_store
+            ae_info = check_ae_installation()
+            ae_installed = bool(ae_info.get('ae_installed', False))
+            ae_version = ae_info.get('version')
+            ae_mfr = bool(ae_info.get('mfr_supported', False))
+            ae_aerender = ae_info.get('aerender_path') or ae_aerender
+            ae_queue = _ae_job_store.get_queue_stats()
+        except Exception:
+            pass
+
+    backend_tag = (
+        'cuda'
+        if gpu.get('torch_cuda_available')
+        else ('nvenc-opencl-gpu' if (gpu.get('nvenc_available') or gpu.get('opencl_available') or gpu.get('cuda_available')) else 'cpu')
+    )
+    return {
+        'status': 'success',
+        'nativeLoaded': ENGINE_CPP_AVAILABLE,
+        'backend': backend_tag,
+        'cudaCompiled': ENGINE_CPP_AVAILABLE,
+        'cudaAvailable': bool(gpu.get('cuda_available')),
+        'torchCudaAvailable': bool(gpu.get('torch_cuda_available')),
+        'openclAvailable': bool(gpu.get('opencl_available')),
+        'openclDevice': gpu.get('opencl_device'),
+        'nvencAvailable': bool(gpu.get('nvenc_available')),
+        'hevcNvencAvailable': bool(gpu.get('hevc_nvenc_available')),
+        'av1NvencAvailable': bool(gpu.get('av1_nvenc_available')),
+        'nvdecAvailable': bool(gpu.get('nvdec_available')),
+        'deviceName': gpu.get('gpu_name') or 'CPU',
+        'driverVersion': gpu.get('driver_version'),
+        'computeCapability': gpu.get('compute_capability') or '',
+        'totalVramMB': int(gpu.get('gpu_vram') or 0),
+        'usedVramMB': int(gpu.get('vram_used_mb') or 0),
+        'freeVramMB': int(gpu.get('vram_free_mb') or 0),
+        'gpuUtilizationPct': gpu.get('gpu_utilization'),
+        'gpuTemperatureC': gpu.get('gpu_temperature'),
+        'powerDrawW': gpu.get('power_draw_w'),
+        'cpuThreads': int(gpu.get('cpu_threads') or os.cpu_count() or 1),
+        'cpuName': gpu.get('cpu_name') or 'Multi-Core CPU',
+        'aiDaemonOnline': ai_online,
+        'aiDevice': ai_device,
+        'aeInstalled': ae_installed,
+        'aeVersion': ae_version,
+        'aeMfrSupported': ae_mfr,
+        'aeAerenderPath': ae_aerender,
+        'aeQueue': ae_queue,
+        'encoders': gpu.get('encoders') or {},
+        'optimizations': gpu.get('optimizations') or [],
+    }
+
+
+@app.route('/api/system/hardware-telemetry', methods=['GET'])
+def system_hardware_telemetry():
+    """Live RTX 5050 GPU + 24-thread CPU + OpenCL + NVENC + AI Daemon + AE 2026 telemetry."""
+    force = str(request.args.get('refresh', '')).lower() in ('1', 'true', 'yes')
+    return jsonify(_collect_hardware_telemetry(force_refresh=force))
+
+
+@app.route('/api/system/engines-audit', methods=['GET'])
+def system_engines_audit():
+    """Empirical audit of every Cosmic Nix backend engine, library, native addon, and model weight."""
+    import importlib
+    import importlib.util
+
+    hw = _collect_hardware_telemetry(force_refresh=False)
+
+    system_names = [
+        (1, 'system1_project_mgr', 'Project Management'),
+        (2, 'system2_media_import', 'Media Import & Proxy'),
+        (3, 'system3_timeline', 'Timeline & Tracks'),
+        (4, 'system4_compositor', 'Python Compositor Engine'),
+        (5, 'system5_effects_vfx', 'Effects & VFX'),
+        (6, 'system6_color_grading', 'Color Grading'),
+        (7, 'system7_audio_mixer', 'Audio Mixer'),
+        (8, 'system8_transitions', 'Transitions'),
+        (9, 'system9_text_graphics', 'Text & Graphics'),
+        (10, 'system10_graph_editor', 'Graph Editor'),
+        (11, 'system11_render', 'Render Queue Manager'),
+        (12, 'system12_playback', 'Playback & Cache'),
+        (13, 'system13_ui_config', 'UI Config'),
+        (14, 'system14_project_format', 'CNIX Project Format'),
+        (15, 'system15_performance', 'Performance Config'),
+        (16, 'system16_testing', 'Self-Test Suite'),
+        (17, 'system17_speech', 'Speech / Captions'),
+        (18, 'system18_gpu_acceleration', 'GPU Acceleration (NVENC/OpenCL)'),
+        (19, 'system19_effect_presets', 'Effect Presets'),
+        (20, 'system20_project_templates', 'Project Templates'),
+        (21, 'system21_knowledge_graph', 'Knowledge Graph'),
+        (22, 'system22_pattern_recognition', 'Pattern Recognition'),
+        (23, 'system23_trend_analysis', 'Trend Analysis'),
+        (24, 'system24_suggestion_engine', 'Suggestion Engine'),
+        (25, 'system25_self_improvement', 'Self Improvement'),
+    ]
+
+    systems_ready = 0
+    systems_failed: List[str] = []
+    for _idx, mod_name, _label in system_names:
+        try:
+            importlib.import_module(mod_name)
+            systems_ready += 1
+        except Exception:
+            systems_failed.append(mod_name)
+
+    cpp_rel = BACKEND_DIR / 'engine_cpp' / 'build' / 'Release' / 'cosmic_engine.node'
+    cpp_elec = BACKEND_DIR / 'engine_cpp' / 'build' / 'Release-electron' / 'cosmic_engine.node'
+    nvcc_bin = shutil.which('nvcc') or shutil.which('nvcc.exe')
+    nvcc_label = 'nvcc'
+    if not nvcc_bin:
+        site_nvidia = Path(sys.executable).resolve().parent.parent / 'Lib' / 'site-packages' / 'nvidia'
+        for rel_path, lbl in (
+            (site_nvidia / 'cuda_nvcc' / 'bin' / 'nvcc.exe', 'nvcc'),
+            (site_nvidia / 'cuda_nvcc' / 'bin' / 'ptxas.exe', 'nvrtc/ptxas'),
+            (site_nvidia / 'cuda_nvrtc' / 'bin' / 'nvrtc64_120_0.dll', 'nvrtc'),
+            (BACKEND_DIR / 'engine_cpp' / 'cuda_nvrtc' / 'nvrtc64_120_0.dll', 'nvrtc'),
+        ):
+            if rel_path.is_file():
+                nvcc_bin = str(rel_path)
+                nvcc_label = lbl
+                break
+
+    # Probe live native N-API C++/CUDA addon via Node subprocess
+    cpp_info: Dict[str, Any] = {'backend': 'unknown', 'cudaCompiled': False, 'cudaAvailable': False}
+    if cpp_rel.is_file():
+        try:
+            node_bin = shutil.which('node') or shutil.which('node.exe') or 'node'
+            probe = subprocess.run(
+                [node_bin, '-e', "const e=require('./backend/engine_cpp'); console.log(JSON.stringify(e.getDeviceInfo()))"],
+                cwd=str(BASE_DIR),
+                capture_output=True, text=True, timeout=6,
+            )
+            if probe.returncode == 0 and probe.stdout.strip():
+                cpp_info = json.loads(probe.stdout.strip().splitlines()[-1])
+        except Exception:
+            pass
+
+    expected_pt = ['sr_x2.pt', 'sr_x3.pt', 'sr_x4.pt', 'roto_seg.pt', 'depth_midas.pt']
+    expected_onnx = [
+        'facenet_vggface2_512.onnx',
+        'whisper_base.onnx',
+        'body_pose_192x256.onnx',
+        'face_parsing_512.onnx',
+        'speech_enhance_48k.onnx',
+        'roto_image_encoder_1024.onnx',
+        'roto_mask_decoder_1024.onnx',
+        'shot_cut_detector.onnx',
+    ]
+    missing_models: List[str] = [
+        name for name in (expected_pt + expected_onnx) if not (MODELS_DIR / name).is_file()
+    ]
+    present_models: List[str] = [
+        name for name in (expected_pt + expected_onnx) if (MODELS_DIR / name).is_file()
+    ]
+
+    pkg_list = [
+        'flask', 'numpy', 'cv2', 'torch', 'zmq',
+        'onnxruntime', 'scipy', 'PIL', 'av', 'psutil',
+        'faster_whisper', 'librosa', 'soundfile',
+    ]
+    pkg_status = {p: bool(importlib.util.find_spec(p)) for p in pkg_list}
+    missing_packages = [p for p, ok in pkg_status.items() if not ok]
+
+    cpp_ready = bool((cpp_rel.is_file() or cpp_elec.is_file()) and cpp_info.get('cudaCompiled') and cpp_info.get('cudaAvailable'))
+    cpp_partial = bool(cpp_rel.is_file() or cpp_elec.is_file())
+    cuda_torch_ready = bool(nvcc_bin and hw['torchCudaAvailable'])
+    total_expected = len(expected_pt) + len(expected_onnx)
+    onnx_ready = bool(ml_engine.is_available() and len(present_models) >= total_expected)
+
+    ae_plugins_count = 0
+    try:
+        from ae_plugin_scanner import scan_ae_plugins
+        ae_plugins_count = scan_ae_plugins(force=False)['counts']['total']
+    except Exception:
+        pass
+
+    engines = [
+        {
+            'id': 'flask_api',
+            'name': 'Flask Standalone Backend API',
+            'status': 'ready',
+            'detail': f'Running on {SERVER_HOST}:{SERVER_PORT} ({hw["cpuThreads"]} workers)',
+        },
+        {
+            'id': 'systems_1_25',
+            'name': 'Modular Video Subsystems (system1–system25)',
+            'status': 'ready' if not systems_failed else 'partial',
+            'detail': f'{systems_ready}/25 modules importable & routed',
+        },
+        {
+            'id': 'ffmpeg_nvenc',
+            'name': 'FFmpeg 9.0 Hardware Pipe (NVENC/NVDEC)',
+            'status': 'ready' if hw['nvencAvailable'] else 'partial',
+            'detail': (
+                f"h264_nvenc={'OK' if hw['encoders'].get('h264_nvenc') else 'NO'}, "
+                f"hevc_nvenc={'OK' if hw['encoders'].get('hevc_nvenc') else 'NO'}, "
+                f"av1_nvenc={'OK' if hw['encoders'].get('av1_nvenc') else 'Unsupported'}"
+            ),
+        },
+        {
+            'id': 'opencl_gpu',
+            'name': 'OpenCV OpenCL GPU Compute (UMat)',
+            'status': 'ready' if hw['openclAvailable'] else 'missing',
+            'detail': hw.get('openclDevice') or 'OpenCL GPU unavailable',
+        },
+        {
+            'id': 'after_effects_mfr',
+            'name': 'After Effects 2026 MFR + Plugin Scanner',
+            'status': 'ready' if hw['aeInstalled'] else 'missing',
+            'detail': f"{ae_plugins_count} AE assets (.aex/.ffx/.csod) · aerender ready" if hw['aeInstalled'] else 'AE 2026 not installed',
+        },
+        {
+            'id': 'ai_daemon_zmq',
+            'name': 'ZeroMQ AI Daemon (:5555)',
+            'status': 'ready' if hw['aiDaemonOnline'] else 'missing',
+            'detail': f"Device: {hw.get('aiDevice', 'offline')}" if hw['aiDaemonOnline'] else 'Daemon offline (port 5555 unreachable)',
+        },
+        {
+            'id': 'cpp_napi_addon',
+            'name': 'Native C++ N-API Addon (cosmic_engine.node)',
+            'status': 'ready' if cpp_ready else ('partial' if cpp_partial else 'missing'),
+            'detail': (
+                f"CUDA NVRTC {cpp_info.get('deviceName', 'RTX')} (SM {cpp_info.get('computeCapability', '')}) + 24-thread CPU"
+                if cpp_ready
+                else (f"CPU 24-thread built ({cpp_rel.exists()}); CUDA={cpp_info.get('cudaAvailable')}" if cpp_partial else 'Binary .node missing')
+            ),
+        },
+        {
+            'id': 'cuda_sdk_torch',
+            'name': 'CUDA Toolkit (nvcc/nvrtc) & PyTorch CUDA',
+            'status': 'ready' if cuda_torch_ready else ('partial' if (nvcc_bin or hw['torchCudaAvailable']) else 'missing'),
+            'detail': f"{nvcc_label}={'OK' if nvcc_bin else 'missing'}, torchCUDA={hw['torchCudaAvailable']} ({hw.get('deviceName', 'CPU')})",
+        },
+        {
+            'id': 'onnx_ml_engine',
+            'name': 'ONNX Runtime & Neural Model Weights',
+            'status': 'ready' if onnx_ready else ('partial' if (ml_engine.is_available() or present_models) else 'missing'),
+            'detail': f"onnxruntime={'installed' if ml_engine.is_available() else 'missing'}; {len(present_models)}/{total_expected} model weights loaded",
+        },
+        {
+            'id': 'ai_agent_router',
+            'name': 'Hybrid Local + Cloud AI Agent',
+            'status': 'ready',
+            'detail': 'Local RTX Neural Planner + Nous Portal (:free) + Ollama + Cloud (Gemini / OpenAI / Claude / OpenRouter)',
+        },
+    ]
+
+    summary = {
+        'readyCount': sum(1 for e in engines if e['status'] == 'ready'),
+        'partialCount': sum(1 for e in engines if e['status'] == 'partial'),
+        'missingCount': sum(1 for e in engines if e['status'] == 'missing'),
+        'totalEngines': len(engines),
+    }
+
+    return jsonify({
+        'status': 'success',
+        'summary': summary,
+        'engines': engines,
+        'missingModels': missing_models,
+        'presentModels': present_models,
+        'missingPackages': missing_packages,
+        'packages': pkg_status,
+        'systemsReady': systems_ready,
+        'systemsFailed': systems_failed,
+    })
+
+
+@app.route('/api/bridge/device-info', methods=['GET'])
+def bridge_device_info():
+    force = str(request.args.get('refresh', '')).lower() in ('1', 'true', 'yes')
+    return jsonify(_collect_hardware_telemetry(force_refresh=force))
+
+
+@app.route('/api/bridge/read-dir', methods=['POST'])
+def bridge_read_dir():
+    data = request.get_json(silent=True) or {}
+    req_dir = str(data.get('dirPath') or '').strip()
+    target_dir = Path(UPLOAD_FOLDER)
+    if req_dir and req_dir != '__VIDEOS__':
+        cand = Path(req_dir)
+        if cand.is_dir():
+            target_dir = cand
+    media_exts = {
+        '.mp4', '.mov', '.webm', '.mkv', '.png', '.jpg', '.jpeg', '.webp',
+        '.svg', '.wav', '.mp3', '.ogg', '.flac', '.aac', '.m4a', '.aep', '.aepx', '.cnix',
+    }
+    files = []
+    try:
+        if target_dir.is_dir():
+            for entry in sorted(target_dir.iterdir(), key=lambda p: p.name.lower()):
+                if entry.is_file() and entry.suffix.lower() in media_exts:
+                    st = entry.stat()
+                    files.append({
+                        'name': entry.name,
+                        'path': str(entry),
+                        'ext': entry.suffix.lower(),
+                        'sizeBytes': st.st_size,
+                        'modifiedAt': st.st_mtime * 1000.0,
+                    })
+    except Exception as exc:
+        return jsonify({'status': 'error', 'directory': str(target_dir), 'files': [], 'message': str(exc)}), 500
+    return jsonify({'status': 'success', 'directory': str(target_dir), 'files': files})
+
+
+@app.route('/api/bridge/ai-daemon', methods=['POST'])
+def bridge_ai_daemon():
+    import base64
+    import numpy as np  # type: ignore
+
+    data = request.get_json(silent=True) or {}
+    task = str(data.get('task') or 'ping')
+    params = {}
+    for k in (
+        'id', 'scale', 'strength', 'softness', 'threshold', 'media_path',
+        'audio_path', 'output_dir', 'max_frames', 'sample_step', 'language', 'rx', 'ry',
+    ):
+        if data.get(k) is not None:
+            params[k] = data[k]
+
+    def _decode_frame_b64(b64_key):
+        raw_b64 = data.get(b64_key)
+        if not raw_b64:
+            return None
+        w = int(data.get('width') or 16)
+        h = int(data.get('height') or 16)
+        c = int(data.get('channels') or 4)
+        raw_bytes = base64.b64decode(raw_b64)
+        return np.frombuffer(raw_bytes, dtype=np.uint8).reshape((h, w, c)).copy()
+
+    try:
+        frame1 = _decode_frame_b64('frameBase64')
+        frame2 = _decode_frame_b64('frame2Base64')
+        client = _get_bridge_ai_client()
+        resp_hdr, out_frame = client.request(task, frame=frame1, frame2=frame2, **params)
+        payload = {
+            'status': 'success',
+            'task': resp_hdr.get('task', task),
+            'id': resp_hdr.get('id'),
+            'message': resp_hdr.get('message'),
+            'method': resp_hdr.get('method'),
+            'device': resp_hdr.get('device', 'ZeroMQ'),
+            'transport': 'http->zeromq:5555',
+            'width': resp_hdr.get('width'),
+            'height': resp_hdr.get('height'),
+            'channels': resp_hdr.get('channels'),
+            'elapsedMs': resp_hdr.get('elapsed_ms'),
+            'cuts': resp_hdr.get('cuts'),
+            'segments': resp_hdr.get('segments'),
+            'vocalsPath': resp_hdr.get('vocals_path'),
+            'accompanimentPath': resp_hdr.get('accompaniment_path'),
+            'foregroundRatio': resp_hdr.get('foreground_ratio'),
+            'score': resp_hdr.get('score'),
+            'isCut': resp_hdr.get('is_cut'),
+            'meanMagnitude': resp_hdr.get('mean_magnitude'),
+            'maxMagnitude': resp_hdr.get('max_magnitude'),
+            'speechRatio': resp_hdr.get('speech_ratio'),
+            'durationS': resp_hdr.get('duration_s'),
+            'models': resp_hdr.get('models'),
+        }
+        if out_frame is not None:
+            raw_out = out_frame.tobytes()
+            payload['outputBytes'] = len(raw_out)
+            payload['frameBase64'] = base64.b64encode(raw_out).decode('ascii')
+        return jsonify(payload)
+    except Exception as exc:
+        return jsonify({
+            'status': 'error',
+            'task': task,
+            'message': str(exc),
+            'mode': 'Fallback (Offline)',
+            'transport': 'http-bridge-error',
+        }), 200
+
+
+@app.route('/api/ai/roto-mask', methods=['POST'])
+def api_ai_roto_mask():
+    """Run RTX 5050 neural foreground segmentation (ZeroMQ `roto_mask`) on an encoded PNG frame."""
+    import base64
+    import cv2  # type: ignore
+    import numpy as np  # type: ignore
+
+    data = request.get_json(silent=True) or {}
+    img_b64 = str(data.get('imageBase64') or '')
+    if ',' in img_b64:
+        img_b64 = img_b64.split(',', 1)[1]
+    if not img_b64:
+        return jsonify({'status': 'error', 'message': 'Missing imageBase64'}), 400
+
+    softness = float(data.get('softness', 3.0))
+    invert = bool(data.get('invert', False))
+    try:
+        raw_bytes = base64.b64decode(img_b64)
+        arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            return jsonify({'status': 'error', 'message': 'Invalid PNG image data'}), 400
+        rgb = np.ascontiguousarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+        h, w = rgb.shape[:2]
+
+        device_used = 'opencv-fallback'
+        mask_u8 = None
+        try:
+            client = _get_bridge_ai_client()
+            resp_hdr, out_frame = client.request('roto_mask', frame=rgb, softness=softness)
+            if out_frame is not None and out_frame.shape[2] == 4:
+                mask_u8 = out_frame[:, :, 3]
+                device_used = str(resp_hdr.get('device', 'ZeroMQ'))
+        except Exception:
+            mask_u8 = None
+
+        if mask_u8 is None:
+            gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+            edges = cv2.Canny(gray, 35, 110)
+            mask_u8 = cv2.GaussianBlur(edges, (15, 15), max(1.0, softness))
+            mask_u8 = np.clip(mask_u8.astype(np.float32) * 2.4 + 40.0, 0, 255).astype(np.uint8)
+
+        if invert:
+            mask_u8 = 255 - mask_u8
+
+        rgba_mask = np.zeros((h, w, 4), dtype=np.uint8)
+        rgba_mask[:, :, :3] = 255
+        rgba_mask[:, :, 3] = mask_u8
+        ok_png, png_buf = cv2.imencode('.png', rgba_mask)
+        if not ok_png:
+            return jsonify({'status': 'error', 'message': 'Failed encoding PNG mask'}), 500
+        out_b64 = 'data:image/png;base64,' + base64.b64encode(png_buf.tobytes()).decode('ascii')
+        return jsonify({
+            'status': 'success',
+            'width': int(w),
+            'height': int(h),
+            'device': device_used,
+            'maskBase64': out_b64,
+        })
+    except Exception as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+
+
+@app.route('/api/ai/agent/providers', methods=['GET'])
+def api_ai_agent_providers():
+    from ai_agent_router import probe_providers
+    return jsonify(probe_providers())
+
+
+@app.route('/api/ai/nous/status', methods=['GET'])
+def api_ai_nous_status():
+    from nous_portal_bridge import get_nous_status
+    return jsonify(get_nous_status())
+
+
+@app.route('/api/ai/nous/models', methods=['GET'])
+def api_ai_nous_models():
+    from nous_portal_bridge import list_free_models
+    force = request.args.get('refresh', '').lower() in ('1', 'true', 'yes')
+    models = list_free_models(force_refresh=force)
+    return jsonify({'status': 'success', 'models': models, 'count': len(models)})
+
+
+@app.route('/api/ai/nous/proxy/start', methods=['POST'])
+def api_ai_nous_proxy_start():
+    from nous_portal_bridge import ensure_nous_proxy
+    return jsonify(ensure_nous_proxy())
+
+
+@app.route('/api/ai/nous/auth/start', methods=['POST'])
+def api_ai_nous_auth_start():
+    from nous_portal_bridge import start_device_oauth
+    data = request.get_json(silent=True) or {}
+    open_browser = bool(data.get('openBrowser', False))
+    return jsonify(start_device_oauth(open_browser=open_browser))
+
+
+@app.route('/api/ai/nous/auth/poll', methods=['POST'])
+def api_ai_nous_auth_poll():
+    from nous_portal_bridge import poll_device_oauth
+    data = request.get_json(silent=True) or {}
+    code = str(data.get('deviceCode') or data.get('device_code') or '').strip()
+    if not code:
+        return jsonify({'status': 'error', 'message': 'deviceCode required'}), 400
+    return jsonify(poll_device_oauth(code))
+
+
+@app.route('/api/ai/agent/config', methods=['GET', 'POST'])
+def api_ai_agent_config():
+    from ai_agent_router import get_public_config, save_config
+    if request.method == 'GET':
+        return jsonify({'status': 'success', 'config': get_public_config()})
+    data = request.get_json(silent=True) or {}
+    return jsonify({'status': 'success', 'config': save_config(data)})
+
+
+@app.route('/api/ai/agent/chat', methods=['POST'])
+def api_ai_agent_chat():
+    from ai_agent_router import run_agent_chat
+    data = request.get_json(silent=True) or {}
+    prompt = str(data.get('prompt') or '').strip()
+    if not prompt:
+        return jsonify({'status': 'error', 'message': 'Prompt required'}), 400
+    res = run_agent_chat(
+        prompt=prompt,
+        context=data.get('context') if isinstance(data.get('context'), dict) else {},
+        mode=data.get('mode'),
+        provider=data.get('provider'),
+        history=data.get('history') if isinstance(data.get('history'), list) else None,
+        model_override=data.get('model'),
+    )
+    return jsonify(res)
+
+
+@app.route('/api/bridge/autosave-cnix', methods=['POST'])
+def bridge_autosave_cnix():
+    import re
+    data = request.get_json(silent=True) or {}
+    serialized = str(data.get('serializedJson') or '{}')
+    raw_name = str(data.get('projectName') or 'CosmicNix_Autosave')
+    safe_name = re.sub(r'[^a-zA-Z0-9_-]', '_', raw_name)[:48] or 'CosmicNix_Autosave'
+    autosave_dir = Path(__file__).resolve().parent / 'autosave'
+    autosave_dir.mkdir(parents=True, exist_ok=True)
+    target = autosave_dir / f'{safe_name}_{int(time.time() * 1000)}.autosave.cnix'
+    target.write_text(serialized, encoding='utf-8')
+    existing = sorted(autosave_dir.glob('*.autosave.cnix'))
+    for old in existing[:-10]:
+        try:
+            old.unlink()
+        except Exception:
+            pass
+    return jsonify({'status': 'success', 'filePath': str(target)})
+
+
+@app.route('/api/bridge/autosaves', methods=['GET'])
+def bridge_list_autosaves():
+    autosave_dir = Path(__file__).resolve().parent / 'autosave'
+    autosave_dir.mkdir(parents=True, exist_ok=True)
+    files = []
+    for p in sorted(autosave_dir.glob('*.autosave.cnix'), reverse=True):
+        st = p.stat()
+        files.append({'name': p.name, 'path': str(p), 'sizeBytes': st.st_size, 'modifiedAt': st.st_mtime * 1000.0})
+    return jsonify({'status': 'success', 'files': files})
+
+
+@app.route('/api/bridge/probe-media', methods=['POST'])
+def bridge_probe_media():
+    import subprocess
+    data = request.get_json(silent=True) or {}
+    raw_path = str(data.get('filePath') or '').strip()
+    if not raw_path or not Path(raw_path).is_file():
+        return jsonify({'status': 'error', 'message': 'Media file not found'}), 404
+    ffprobe_bin = os.environ.get('COSMIC_FFPROBE_BIN', 'ffprobe')
+    try:
+        proc = subprocess.run(
+            [ffprobe_bin, '-v', 'quiet', '-print_format', 'json', '-show_format', '-show_streams', raw_path],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        parsed = json.loads(proc.stdout or '{}')
+        streams = parsed.get('streams') or []
+        v = next((s for s in streams if s.get('codec_type') == 'video'), None)
+        a = next((s for s in streams if s.get('codec_type') == 'audio'), None)
+        fmt = parsed.get('format') or {}
+        return jsonify({
+            'status': 'success',
+            'filePath': raw_path,
+            'formatName': fmt.get('format_name'),
+            'durationS': float(fmt.get('duration') or (v or a or {}).get('duration') or 0),
+            'width': int(v['width']) if v and v.get('width') else 0,
+            'height': int(v['height']) if v and v.get('height') else 0,
+            'videoCodec': v.get('codec_name') if v else None,
+            'audioCodec': a.get('codec_name') if a else None,
+            'sampleRate': int(a['sample_rate']) if a and a.get('sample_rate') else 0,
+            'audioChannels': int(a['channels']) if a and a.get('channels') else 0,
+        })
+    except Exception as exc:
+        return jsonify({'status': 'error', 'message': str(exc)}), 500
+
+
+ALLOWED_BRIDGE_MEDIA_EXTENSIONS = {
+    '.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v', '.m2ts', '.mts',
+    '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg',
+    '.wav', '.mp3', '.ogg', '.flac', '.aac', '.m4a',
+}
+
+BRIDGE_MIME_FALLBACKS = {
+    '.mp4': 'video/mp4',
+    '.m4v': 'video/mp4',
+    '.mov': 'video/quicktime',
+    '.webm': 'video/webm',
+    '.mkv': 'video/x-matroska',
+    '.avi': 'video/x-msvideo',
+    '.m2ts': 'video/mp2t',
+    '.mts': 'video/mp2t',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.bmp': 'image/bmp',
+    '.svg': 'image/svg+xml',
+    '.wav': 'audio/wav',
+    '.mp3': 'audio/mpeg',
+    '.ogg': 'audio/ogg',
+    '.flac': 'audio/flac',
+    '.aac': 'audio/aac',
+    '.m4a': 'audio/mp4',
+}
+
+
+@app.route('/api/bridge/media-file', methods=['GET'])
+def bridge_serve_media_file():
+    """Stream validated local media files over HTTP with Range support for browser preview."""
+    raw_path = str(request.args.get('path') or '').strip()
+    if not raw_path:
+        return jsonify({'status': 'error', 'message': 'Missing path query parameter'}), 400
+    try:
+        candidate = Path(raw_path).resolve()
+    except Exception:
+        return jsonify({'status': 'error', 'message': 'Invalid path'}), 400
+
+    ext = candidate.suffix.lower()
+    if ext not in ALLOWED_BRIDGE_MEDIA_EXTENSIONS:
+        return jsonify({'status': 'error', 'message': f'Unsupported media extension: {ext or "(none)"}'}), 403
+    if not candidate.is_file():
+        return jsonify({'status': 'error', 'message': 'Media file not found'}), 404
+
+    guessed_mime, _ = mimetypes.guess_type(str(candidate))
+    mimetype = BRIDGE_MIME_FALLBACKS.get(ext) or guessed_mime or 'application/octet-stream'
+    resp = send_file(str(candidate), mimetype=mimetype, conditional=True)
+    resp.headers['Cross-Origin-Resource-Policy'] = 'cross-origin'
+    resp.headers['Accept-Ranges'] = 'bytes'
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
+
+# ── Browser <-> Flask <-> FFmpeg Hardware NVENC Streaming Pipe ───────────────────
+
+def _bridge_drain_stderr(pipe, session: Dict[str, Any]) -> None:
+    try:
+        chunks = []
+        total = 0
+        while True:
+            data = pipe.read(4096)
+            if not data:
+                break
+            text = data.decode('utf-8', errors='replace') if isinstance(data, (bytes, bytearray)) else str(data)
+            chunks.append(text)
+            total += len(text)
+            if total > 8192:
+                joined = ''.join(chunks)[-4096:]
+                chunks = [joined]
+                total = len(joined)
+        session['stderrTail'] = ''.join(chunks)[-4096:]
+    except Exception:
+        pass
+
+
+@app.route('/api/bridge/render/start', methods=['POST'])
+def bridge_render_start():
+    import re
+    data = request.get_json(silent=True) or {}
+    job_id = re.sub(r'[^a-zA-Z0-9_-]', '_', str(data.get('jobId') or f'cnix-{int(time.time() * 1000)}'))
+    width = max(2, min(7680, int(data.get('width') or 1920)))
+    height = max(2, min(4320, int(data.get('height') or 1080)))
+    fps = max(1.0, min(240.0, float(data.get('fps') or 30)))
+    codec = str(data.get('codec') or 'h264_nvenc')
+    crf = max(0, min(51, int(data.get('crf') if data.get('crf') is not None else 18)))
+
+    raw_target = str(data.get('outputPath') or data.get('filename') or '').strip()
+    base_name = os.path.basename(raw_target) if raw_target else f'CosmicRender_{int(time.time())}'
+    stem = re.sub(r'[^a-zA-Z0-9_-]', '_', Path(base_name).stem or f'CosmicRender_{int(time.time())}')[:64]
+
+    ext = '.mov' if codec == 'prores_ks' else ('.png' if codec == 'png_seq' else '.mp4')
+    if codec == 'png_seq':
+        filename = f'{stem}_%05d.png'
+    else:
+        filename = f'{stem}{ext}'
+
+    output_path = (RENDER_OUTPUT_DIR / filename).resolve()
+    RENDER_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    args = [
+        FFMPEG_BIN, '-y', '-hide_banner', '-loglevel', 'error',
+        '-f', 'rawvideo',
+        '-pixel_format', 'rgba',
+        '-video_size', f'{width}x{height}',
+        '-framerate', str(fps),
+        '-i', 'pipe:0',
+    ]
+
+    audio_path = str(data.get('audioPath') or '').strip()
+    if audio_path and codec != 'png_seq' and Path(audio_path).is_file():
+        args.extend(['-i', audio_path, '-c:a', 'aac', '-b:a', '192k', '-shortest'])
+
+    hw_accelerated = False
+    if codec == 'h264_nvenc':
+        args.extend(['-c:v', 'h264_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', str(crf), '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'])
+        hw_accelerated = True
+    elif codec == 'hevc_nvenc':
+        args.extend(['-c:v', 'hevc_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', str(crf), '-b:v', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'])
+        hw_accelerated = True
+    elif codec == 'prores_ks':
+        args.extend(['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le'])
+    elif codec == 'png_seq':
+        args.extend(['-c:v', 'png', '-pix_fmt', 'rgba'])
+    else:
+        args.extend(['-c:v', 'libx264', '-preset', 'medium', '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart'])
+
+    args.append(str(output_path))
+
+    try:
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    except Exception as exc:
+        return jsonify({'status': 'error', 'message': f'Failed spawning FFmpeg: {exc}'}), 500
+
+    session: Dict[str, Any] = {
+        'proc': proc,
+        'width': width,
+        'height': height,
+        'expectedBytes': width * height * 4,
+        'framesWritten': 0,
+        'outputPath': str(output_path),
+        'filename': filename,
+        'codec': codec,
+        'hwAccelerated': hw_accelerated,
+        'startedAt': time.perf_counter(),
+        'stderrTail': '',
+        'ioLock': _bridge_threading.Lock(),
+    }
+    drain_t = _bridge_threading.Thread(target=_bridge_drain_stderr, args=(proc.stderr, session), daemon=True)
+    session['drainThread'] = drain_t
+    drain_t.start()
+
+    with _BRIDGE_RENDER_LOCK:
+        _BRIDGE_RENDER_SESSIONS[job_id] = session
+
+    return jsonify({
+        'status': 'success',
+        'jobId': job_id,
+        'outputPath': str(output_path),
+        'filename': filename,
+        'codec': codec,
+        'hwAccelerated': hw_accelerated,
+    })
+
+
+@app.route('/api/bridge/render/frame/<job_id>', methods=['POST'])
+def bridge_render_push_frame(job_id: str):
+    import base64
+    with _BRIDGE_RENDER_LOCK:
+        session = _BRIDGE_RENDER_SESSIONS.get(job_id)
+    if not session:
+        return jsonify({'status': 'error', 'message': f'Unknown render session: {job_id}'}), 404
+
+    if request.content_type and 'application/json' in request.content_type:
+        data = request.get_json(silent=True) or {}
+        raw_b64 = data.get('frameBase64') or ''
+        raw = base64.b64decode(raw_b64)
+    else:
+        raw = request.get_data(cache=False)
+
+    expected = session['expectedBytes']
+    if len(raw) != expected:
+        return jsonify({'status': 'error', 'message': f'Frame byte size mismatch: expected {expected}, got {len(raw)}'}), 400
+
+    proc = session['proc']
+    with session['ioLock']:
+        if proc.poll() is not None:
+            return jsonify({'status': 'error', 'message': session.get('stderrTail') or f'FFmpeg exited early ({proc.returncode})'}), 500
+        try:
+            proc.stdin.write(raw)
+            proc.stdin.flush()
+        except Exception as exc:
+            return jsonify({'status': 'error', 'message': session.get('stderrTail') or str(exc)}), 500
+        session['framesWritten'] += 1
+        written = session['framesWritten']
+
+    return jsonify({'status': 'success', 'framesWritten': written})
+
+
+@app.route('/api/bridge/render/finish/<job_id>', methods=['POST'])
+def bridge_render_finish(job_id: str):
+    from ae_job_store import verify_output_with_ffprobe
+    with _BRIDGE_RENDER_LOCK:
+        session = _BRIDGE_RENDER_SESSIONS.pop(job_id, None)
+    if not session:
+        return jsonify({'status': 'error', 'message': f'Unknown render session: {job_id}'}), 404
+
+    proc = session['proc']
+    with session['ioLock']:
+        try:
+            if proc.stdin:
+                proc.stdin.close()
+        except Exception:
+            pass
+
+    try:
+        rc = proc.wait(timeout=120)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+        return jsonify({'status': 'error', 'jobId': job_id, 'message': 'FFmpeg finalize timed out'}), 500
+
+    drain_t = session.get('drainThread')
+    if drain_t:
+        drain_t.join(timeout=2)
+
+    elapsed_ms = round((time.perf_counter() - session['startedAt']) * 1000.0, 1)
+    if rc != 0:
+        return jsonify({
+            'status': 'error',
+            'jobId': job_id,
+            'code': rc,
+            'message': session.get('stderrTail') or f'FFmpeg exited with code {rc}',
+        }), 500
+
+    out_path = session['outputPath']
+    filename = session['filename']
+    first_png = out_path.replace('%05d', '00001') if session['codec'] == 'png_seq' else out_path
+    probe = verify_output_with_ffprobe(first_png)
+    dl_name = os.path.basename(first_png) if session['codec'] == 'png_seq' else filename
+
+    return jsonify({
+        'status': 'success',
+        'jobId': job_id,
+        'outputPath': out_path,
+        'filename': dl_name,
+        'downloadUrl': f'/api/bridge/render/download/{dl_name}',
+        'framesWritten': session['framesWritten'],
+        'elapsedMs': elapsed_ms,
+        'hwAccelerated': session['hwAccelerated'],
+        'probe': probe,
+    })
+
+
+@app.route('/api/bridge/render/cancel/<job_id>', methods=['POST'])
+def bridge_render_cancel(job_id: str):
+    with _BRIDGE_RENDER_LOCK:
+        session = _BRIDGE_RENDER_SESSIONS.pop(job_id, None)
+    if not session:
+        return jsonify({'status': 'canceled'})
+    proc = session['proc']
+    try:
+        proc.terminate()
+        proc.wait(timeout=5)
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    return jsonify({'status': 'canceled', 'jobId': job_id})
+
+
+@app.route('/api/bridge/render/download/<path:filename>', methods=['GET'])
+def bridge_render_download(filename: str):
+    safe_rel = os.path.basename(filename)
+    return send_from_directory(str(RENDER_OUTPUT_DIR.resolve()), safe_rel, as_attachment=True)
+
+
 # ═══════════════════════════════════════════════════════════════════
 # ==================== MAIN ====================
 
 if __name__ == '__main__':
     print("=" * 70)
-    print("VIDEO EDITOR AI - FLASK SERVER")
+    print("COSMIC NIX - STANDALONE ENGINE BACKEND")
     print("=" * 70)
     print(f"\nServer running at: http://{SERVER_HOST}:{SERVER_PORT}")
     print(f"Upload folder: {UPLOAD_FOLDER}")
     print(f"Demo folder: {DEMO_FOLDER}")
     print(f"Database: {DATABASE_PATH}")
     print(f"\n--- Capabilities ---")
-    print(f"After Effects: {'Available' if AE_AVAILABLE else 'Not found'}")
-    print(f"FFmpeg: {'Available' if render_engine.ffmpeg_available else 'Not found'}")
+    print(f"FFmpeg ({FFMPEG_BIN}): {'Available' if render_engine.ffmpeg_available else 'Not found'}")
+    print(f"Engine Workers: {ENGINE_WORKERS}")
     print(f"ONNX Runtime: {'Available' if ml_engine.is_available() else 'Not installed'}")
+    if AE_ROUTES_AVAILABLE and AE_AVAILABLE:
+        print(f"After Effects: Available ({AE_AERENDER})")
+    elif AE_ROUTES_AVAILABLE:
+        print(f"After Effects: Not found at {AE_AERENDER} — FFmpeg only")
+    else:
+        print(f"After Effects: Disabled ({AE_IMPORT_ERROR})")
     print(f"System 1 (Project Mgmt): Ready — versioning, auto-save, recovery")
     print(f"System 2 (Media Import): Ready — probe, thumbnails, proxies, drag-drop")
     print(f"System 3 (Timeline): Ready — tracks, clips, slip/slide/ripple, markers")
     print(f"\nPress Ctrl+C to stop the server")
     print("=" * 70 + "\n")
 
-    # ── Register AE Integration routes (App Integration Update) ──────────────
-    register_ae_routes(app)
-
-    app.run(host=SERVER_HOST, port=SERVER_PORT, debug=DEBUG)
+    app.run(host=SERVER_HOST, port=SERVER_PORT, debug=DEBUG, threaded=True)

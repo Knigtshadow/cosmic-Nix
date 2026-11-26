@@ -15,8 +15,54 @@ namespace cosmic {
 constexpr int kMaxDimension = 16384;  // per-axis limit for a frame
 constexpr int kMaxBlurRadius = 64;    // Gaussian taps on each side of the centre
 constexpr int kMaxBlurTaps = 2 * kMaxBlurRadius + 1;
+constexpr int kMaxEffectParams = 16;
 
-// Per-frame processing parameters. Plain-old-data: it is passed by value to
+enum class PixelFormat : uint32_t {
+  RGBA8_UNORM = 0,
+  RGBA32F_LINEAR = 1
+};
+
+enum class EffectOpType : uint32_t {
+  ExposureContrastSat = 1,
+  ColorMatrix3x3 = 2,
+  Lut3DTetrahedral = 3,
+  SeparableGaussianBlur = 4,
+  DirectionalBlur = 5,
+  GlowBloom = 6,
+  ChromaKeyDespill = 7,
+  VignetteGrain = 8,
+  ToneMapACES = 9
+};
+
+enum class BlendMode : uint32_t {
+  Normal = 0,
+  Multiply = 1,
+  Screen = 2,
+  Add = 3,
+  Overlay = 4
+};
+
+struct CompositeLayerCmd {
+  const uint8_t* rgba8 = nullptr;
+  float opacity = 1.0f;
+  BlendMode blendMode = BlendMode::Normal;
+};
+
+// Bit flags for EffectNodeCmd::flags
+constexpr uint32_t kEffectFlagEnabled = 1u << 0;
+constexpr uint32_t kEffectFlagClamp01 = 1u << 1;
+
+// Per-effect POD command descriptor. Passed across MSVC / nvcc boundary by pointer.
+struct EffectNodeCmd {
+  EffectOpType op = EffectOpType::ExposureContrastSat;
+  uint32_t flags = kEffectFlagEnabled;
+  float params[kMaxEffectParams] = {0};
+  const float* lutData = nullptr;  // host pointer to RGB float triples (3 * N^3)
+  uint32_t lutSize = 0;            // lattice dimension N (e.g. 17, 33, 65)
+  uint32_t lutCount = 0;           // float count = 3 * N^3
+};
+
+// Legacy single-pass processing parameters. Plain-old-data: passed by value to
 // CUDA kernels.
 struct FrameParams {
   int32_t width = 0;
@@ -87,16 +133,34 @@ inline bool isGradeIdentity(const FrameParams& p) {
 // Copies `msg` into the caller supplied error buffer (always NUL terminated).
 void setError(char* err, size_t errCap, const char* msg);
 
-// Reference CPU implementation - identical maths to the CUDA kernels.
-// `rgba` holds width*height*4 bytes, processed in place.
-bool cpuProcessFrame(uint8_t* rgba, const FrameParams& params, char* err,
-                     size_t errCap);
+// Reference CPU implementations - identical maths to CUDA kernels.
+bool cpuProcessFrame(uint8_t* rgba, const FrameParams& params, char* err, size_t errCap);
+bool cpuProcessEffectGraphRGBA8(uint8_t* rgba8, int32_t width, int32_t height,
+                                int32_t frameNumber, const EffectNodeCmd* nodes,
+                                size_t nodeCount, char* err, size_t errCap);
+bool cpuProcessEffectGraphRGBA32F(float* rgba32f, int32_t width, int32_t height,
+                                  int32_t frameNumber, const EffectNodeCmd* nodes,
+                                  size_t nodeCount, char* err, size_t errCap);
+bool cpuComputeVideoScopes(const uint8_t* rgba8, const float* rgba32f, int32_t width,
+                           int32_t height, int32_t bins, uint32_t* outWaveform,
+                           uint32_t* outParadeRgb, uint32_t* outVectorscope);
+bool cpuCompositeLayersRGBA8(uint8_t* dstRgba8, int32_t width, int32_t height,
+                             const CompositeLayerCmd* layers, size_t layerCount,
+                             char* err, size_t errCap);
 
 #ifdef COSMIC_HAS_CUDA
 // CUDA backend (src/cuda_pipeline.cu). All entry points are thread-safe.
 bool gpuInit(int deviceOrdinal, char* err, size_t errCap);
 bool gpuProcessFrame(uint8_t* rgba, size_t byteLength, const FrameParams& params,
                      char* err, size_t errCap);
+bool gpuProcessEffectGraphRGBA8(uint8_t* rgba8, size_t byteLength, int32_t width,
+                                int32_t height, int32_t frameNumber,
+                                const EffectNodeCmd* nodes, size_t nodeCount,
+                                char* err, size_t errCap);
+bool gpuProcessEffectGraphRGBA32F(float* rgba32f, size_t floatCount, int32_t width,
+                                  int32_t height, int32_t frameNumber,
+                                  const EffectNodeCmd* nodes, size_t nodeCount,
+                                  char* err, size_t errCap);
 bool gpuQueryDevice(DeviceInfo* out, char* err, size_t errCap);
 void gpuShutdown();
 #endif

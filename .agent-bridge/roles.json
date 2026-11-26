@@ -1,0 +1,24 @@
+{
+  "updated": "2026-11-19",
+  "mode": "opencode-audits-antigravity-built",
+  "planner": {
+    "agent": "opencode",
+    "model": "NOS Portal / Hy4 flash (default)",
+    "scope": ["research intake", "AE plan review", "build verification", "audit + sign-off"]
+  },
+  "builder": {
+    "agent": "antigravity",
+    "model": "Gemini / Orchestrator Neon + Turbo",
+    "scope": ["frontend/src implementation", "7-zone timeline modules", "build + browser verification"]
+  },
+  "model_switching": {
+    "provider": "nos-portal",
+    "available_models_in_session": [],
+    "note": "opencode.models returned zero providers in this session; auditor stays on default. Run orchestrate.sh models to re-check."
+  },
+  "handoff": {
+    "last_plan": "docs/ANTIGRAVITY_AE_TIMELINE_RESEARCH.md",
+    "last_build_report": "antigravity CDP conversation — 14 files, +3464/-908, build passed",
+    "awaiting": "opencode audit of the built 7-zone timeline (TL-10)"
+  }
+}

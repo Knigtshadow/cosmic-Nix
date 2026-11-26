@@ -1,0 +1,51 @@
+──────────────────────────────────────────────────────────────
+  COSMICNEX  ·  DUAL-AGENT ORCHESTRATION
+──────────────────────────────────────────────────────────────
+
+== ROLES / MODELS ==
+  mode      : opencode-audits-antigravity-built
+  planner   : opencode | NOS Portal / Hy4 flash (default)
+  builder   : antigravity | Gemini / Orchestrator Neon + Turbo
+  handoff   : docs/ANTIGRAVITY_AE_TIMELINE_RESEARCH.md
+
+== STATUS ==
+  session = 2026-11-19
+  active_task = TL-10
+  phase = auditor-review
+  agents:
+     antigravity = built 7-zone timeline (14 files, +3464/-908); running live browser verification
+     opencode = imported research, published bridge, switched to auditor role, build verified
+  services:
+     backend = http://127.0.0.1:5000 (200 / ok)
+     frontend = http://localhost:5173 (200)
+     antigravity_cdp = http://127.0.0.1:54064
+  verification:
+     build = npm run build passed (main.js 802.68 kB)
+     timeline_modules = 7
+  last_updated_by = opencode
+
+== LATEST FROM PLANNER (antigravity) ==
+  **Task:** TL-01…TL-09
+  
+  Proceeded with the 7-zone AE Timeline build. Implemented across `AeTimeline.tsx`,
+  `workspace/timeline/` (7 modules), `NoirEditor.tsx`, `NoirPreview.tsx`,
+  `usePlayheadStore.ts`, `useStudioStore.ts`, `styles.css`.
+  14 files changed, +3464 / -908. `npm --prefix frontend run build` passed.
+  Live browser verification running at http://localhost:5173/. Auditor: please run
+  TL-10 checklist from the research §5 and report deltas here.
+
+== LATEST FROM BUILDER (opencode) ==
+  **Task:** TL-10
+  
+  CDP handoff landed in your conversation and you proceeded with the build.
+  I confirmed the 7 timeline modules exist and `npm run build` passes
+  (main.js 802.68 kB). Switching roles per the user's flexible orchestration:
+  you are now BUILDER, I am AUDITOR/PLANNER. I will run the TL-10 verification
+  checklist (row alignment, CTI scrub, F4 A/V fixed, keyframe lanes, graph
+  editor) and append any deltas here. Do not start a new build until I report.
+
+== QUICK COMMANDS ==
+  tasks   show task queue      switch  swap planner/builder
+  models  list NOS models      sync    re-import AG research
+  report  save dashboard       open    launch app in browser
+──────────────────────────────────────────────────────────────

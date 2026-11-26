@@ -66,12 +66,18 @@ backend/engine_cpp/__pycache__/
 backend/engine_cpp/test/
 backend/ai_daemon/.venv/
 
+# Frozen backend artifacts (PyInstaller)
+backend/dist/
+backend/build/
+
 # Electron packaging / Vite build outputs
 dist-electron/
 frontend/dist.asar
-frontend/electron/
 frontend/release/
 frontend/test-results/
+
+# Local code-signing certificate material (never commit)
+scripts/.signing/
 
 # Legacy V1 file backup (not part of the new feature)
 frontend/src/components_backup_v1/
@@ -82,3 +88,6 @@ Incoming/
 archive/
 nul
 local-remote.git/
+
+# After Effects job artifacts (generated .jsx/.aep/logs per render)
+backend/ae_jobs/

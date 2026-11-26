@@ -7,7 +7,8 @@
   "types": "index.d.ts",
   "gypfile": false,
   "scripts": {
-    "build": "node-gyp rebuild",
+    "build": "node scripts/build-addon.js",
+    "build:electron": "node scripts/build-addon.js --electron",
     "configure": "node-gyp configure",
     "clean": "node-gyp clean",
     "test": "node --test \"test/*.test.js\""

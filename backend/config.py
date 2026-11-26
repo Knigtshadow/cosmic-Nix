@@ -5,15 +5,34 @@ All settings centralized in one file.
 """
 
 import os
+import sys
 from pathlib import Path
 
 # ==================== PATHS ====================
 
-# Base directory (Cosmic Nix/)
-BASE_DIR = Path(__file__).parent.parent  # Points to Cosmic Nix/
+# When frozen by PyInstaller, `__file__` lives inside a temporary extraction
+# directory and disappears on exit. BUNDLE_DIR is where read-only assets
+# (static/, models/, system*.py) live; BASE_DIR is where user data is written.
 
-# Backend directory
-BACKEND_DIR = Path(__file__).parent
+IS_FROZEN = bool(getattr(sys, 'frozen', False))
+BUNDLE_DIR = Path(getattr(sys, '_MEIPASS', Path(__file__).parent))
+
+# Writable data root. The Electron supervisor sets COSMIC_ROOT to a stable
+# per-user directory so uploads, projects and renders survive app updates.
+_env_root = os.environ.get('COSMIC_ROOT')
+if _env_root:
+    BASE_DIR = Path(_env_root).expanduser().resolve()
+elif IS_FROZEN:
+    _appdata = os.environ.get('APPDATA') or os.environ.get('LOCALAPPDATA')
+    BASE_DIR = Path(_appdata) / 'Cosmic Nix' if _appdata else Path.home() / '.cosmic-nix'
+else:
+    BASE_DIR = Path(__file__).parent.parent  # Points to Cosmic Nix/
+
+# Backend directory (read-only bundled Python modules + static assets)
+BACKEND_DIR = BUNDLE_DIR
+
+# Writable data directory (backend/ in dev, %APPDATA%\Cosmic Nix when frozen)
+DATA_DIR = BASE_DIR if (IS_FROZEN or _env_root) else Path(__file__).parent
 
 # Upload folder (videos)
 UPLOAD_FOLDER = BASE_DIR / 'uploads'
@@ -22,13 +41,13 @@ UPLOAD_FOLDER = BASE_DIR / 'uploads'
 DEMO_FOLDER = BASE_DIR / 'demo_test'
 
 # Database path
-DATABASE_PATH = BACKEND_DIR / 'projects.db'
+DATABASE_PATH = DATA_DIR / 'projects.db'
 
 # Models directory (for ONNX ML models)
 MODELS_DIR = BACKEND_DIR / 'models'
 
 # Thumbnails cache
-THUMBNAILS_DIR = BACKEND_DIR / 'thumbnails'
+THUMBNAILS_DIR = DATA_DIR / 'thumbnails'
 
 # Render output directory
 RENDER_OUTPUT_DIR = BASE_DIR / 'renders'
@@ -66,17 +85,28 @@ ALLOWED_AUDIO_EXTENSIONS = {
     '.mp3', '.wav', '.aac', '.ogg', '.flac', '.m4a', '.wma'
 }
 
-# ==================== AFTER EFFECTS INTEGRATION ====================
+# ==================== STANDALONE NATIVE RENDERER SETTINGS ====================
 
-# After Effects 2026 installation path (from AE2026_KNOWLEDGE.md)
-AE_INSTALL_PATH = Path(r"E:/Adobe Apps/Adobe After Effects 2026")
+FFMPEG_BIN = os.environ.get('FFMPEG_BIN', 'ffmpeg')
+FFPROBE_BIN = os.environ.get('FFPROBE_BIN', 'ffprobe')
+ENGINE_WORKERS = int(os.environ.get('COSMIC_ENGINE_WORKERS', os.cpu_count() or 4))
 
-# AE executables
-AE_AERENDER = AE_INSTALL_PATH / "Support Files" / "aerender.exe"
-AE_AFTERFX = AE_INSTALL_PATH / "Support Files" / "AfterFX.exe"
+# ==================== ADOBE AFTER EFFECTS BACKEND (optional) ====================
+# AE is an *optional* export backend. Everything degrades to FFmpeg when the
+# install is missing, so config must never raise on import.
 
-# Check if AE is installed
-AE_AVAILABLE = AE_AERENDER.exists()
+AE_INSTALL_PATH = Path(os.environ.get(
+    'COSMIC_AE_PATH',
+    r'E:\Adobe Apps\Adobe After Effects 2026',
+))
+AE_SUPPORT_DIR = AE_INSTALL_PATH / 'Support Files'
+AE_AERENDER = AE_SUPPORT_DIR / 'aerender.exe'
+AE_AFTERFX = AE_SUPPORT_DIR / 'AfterFX.exe'
+AE_AVAILABLE = AE_AERENDER.exists() and AE_AFTERFX.exists()
+
+# Where generated .jsx/.aep/.log job artifacts go. Kept inside the writable
+# data dir so a frozen install does not litter the bundle.
+AE_JOBS_DIR = DATA_DIR / 'ae_jobs'
 
 # ==================== RENDER SETTINGS ====================
 
@@ -104,11 +134,9 @@ MFR_SETTINGS = {
 # ==================== GPU SETTINGS (RTX 5050) ====================
 
 GPU_CONFIG = {
-    'cuda_available': True,  # RTX 5050 has CUDA
-    'cuda_version': '12.8',  # CUDA version for AE 2026
-    'gpu_memory_mb': 8192,  # 8GB VRAM
-    'gpu_name': 'NVIDIA RTX 5050',
-    'preferred_gpu_effects': True,  # Use GPU shaders (.csod)
+    'cuda_available': True,
+    'gpu_memory_mb': 8192,
+    'preferred_gpu_effects': True,
 }
 
 # ==================== ML MODEL SETTINGS ====================

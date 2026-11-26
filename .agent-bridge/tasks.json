@@ -1,0 +1,14 @@
+{
+  "tasks": [
+    {"id":"TL-01","title":"Fix CTI scrub (clientX) + attach scrubTo to ruler/grab","owner":"builder","status":"pending","source":"AG research defect #1"},
+    {"id":"TL-02","title":"Left/right 1:1 row alignment (remove stacked headers offset)","owner":"builder","status":"pending","source":"AG research defect #2"},
+    {"id":"TL-03","title":"Ruler tick label collision (0s/0f overlap)","owner":"builder","status":"pending","source":"AG research defect #3"},
+    {"id":"TL-04","title":"Real Transform/Effects/Masks/Audio rows with stopwatch + keyframe lanes","owner":"builder","status":"pending","source":"AG research defect #4 + Zone 4"},
+    {"id":"TL-05","title":"F4 keeps A/V fixed; draggable trim handles, work area, keyframes","owner":"builder","status":"pending","source":"AG research defect #5 + Zone 3/5"},
+    {"id":"TL-06","title":"Graph Editor Bezier V(t)/dV/dt via TimeDatabaseEngine + F9 easy ease","owner":"builder","status":"pending","source":"AG research defect #6 + Zone 6"},
+    {"id":"TL-07","title":"Fix hydrateFromBackend status.online + mojibake strings","owner":"builder","status":"in-progress","source":"AG research defect #7"},
+    {"id":"TL-08","title":"Zone 1/2 header: timecode jump, search, master switches, snap","owner":"builder","status":"pending","source":"AG research Zones 1-2"},
+    {"id":"TL-09","title":"Zone 7 footer: pane toggles, telemetry, zoom mountain slider","owner":"builder","status":"pending","source":"AG research Zone 7"},
+    {"id":"TL-10","title":"Planner audit of built timeline via live CDP + sign-off","owner":"planner","status":"pending","source":"protocol"}
+  ]
+}

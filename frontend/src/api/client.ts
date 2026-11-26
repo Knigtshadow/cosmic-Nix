@@ -1,10 +1,18 @@
 /**
  * API Client — typed fetch wrappers for the Flask backend.
- * All endpoints hit http://localhost:5000/api/*.
- * Every call throws on non-2xx so callers can handle errors uniformly.
+ *
+ * The renderer is served by the Flask sidecar, so relative `/api` paths are
+ * same-origin in production. The Vite dev server proxies `/api` to the backend
+ * as well. `window.__COSMIC_API_BASE__` is an optional escape hatch for tests
+ * or for loading the UI from `file://`.
  */
 
-const BASE = 'http://localhost:5000/api';
+const injectedBase =
+  typeof window !== 'undefined' && typeof window.__COSMIC_API_BASE__ === 'string'
+    ? window.__COSMIC_API_BASE__.replace(/\/$/, '')
+    : '';
+
+const BASE = `${injectedBase}/api`;
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {

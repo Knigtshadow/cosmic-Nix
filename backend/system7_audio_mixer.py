@@ -142,6 +142,63 @@ class System7AudioEngine:
         self.clip_fades: Dict[int, Dict] = {}          # clip_id → {"in":s, "out":s}
         self.loudness_target: float = -23.0             # LUFS target
 
+        # -- track registry (backing /api/audio/mixer/*) --------------------
+        self.mixer_id: str = f"mixer_{id(self):x}"
+        self.tracks: Dict[int, Dict] = {}
+        self._next_track_id: int = 1
+
+    # -- track management / meter bridge ---------------------------------
+
+    def add_track(self, name: str = "Audio Track") -> int:
+        """Register a track and return its id."""
+        track_id = self._next_track_id
+        self._next_track_id += 1
+        self.tracks[track_id] = {
+            "id": track_id, "name": name, "volume_db": 0.0, "pan": 0.0,
+            "muted": False, "solo": False,
+        }
+        self.track_counters.setdefault(track_id, 0)
+        return track_id
+
+    def get_track_summary(self) -> List[Dict]:
+        return [dict(self.tracks[t]) for t in sorted(self.tracks)]
+
+    def update_track(self, track_id: int, **kwargs) -> None:
+        """Update a track's name/volume/pan/mute/solo. Unknown id raises KeyError."""
+        if track_id not in self.tracks:
+            raise KeyError(f"Unknown track id {track_id}")
+        t = self.tracks[track_id]
+        if "name" in kwargs:
+            t["name"] = kwargs["name"]
+        if "volume_db" in kwargs:
+            self.set_volume(track_id, float(kwargs["volume_db"]))
+        elif "volume" in kwargs:
+            self.set_volume(track_id, float(kwargs["volume"]))
+        if "pan" in kwargs:
+            self.set_pan(track_id, float(kwargs["pan"]))
+        if "muted" in kwargs:
+            self.set_mute(track_id, bool(kwargs["muted"]))
+        elif "mute" in kwargs:
+            self.set_mute(track_id, bool(kwargs["mute"]))
+        if "solo" in kwargs:
+            self.set_solo(track_id, bool(kwargs["solo"]))
+        # keep the summary snapshot in sync with the scalar stores
+        t["volume_db"] = self.get_volume(track_id)
+        t["pan"] = self.get_pan(track_id)
+        t["muted"] = self.get_mute(track_id)
+        t["solo"] = self.get_solo(track_id)
+
+    def get_meters(self) -> Dict[int, Dict[str, float]]:
+        """Per-track level/peak in 0..1, derived from volume (muted → 0)."""
+        meters: Dict[int, Dict[str, float]] = {}
+        for tid, t in self.tracks.items():
+            muted = t["muted"] and not t["solo"]
+            db = 0.0 if muted else self.get_volume(tid)
+            level = 0.0 if muted else max(0.0, min(1.0, (db + 60.0) / 66.0))
+            meters[tid] = {"level": round(level, 4), "peak": round(level, 4),
+                           "muted": muted}
+        return meters
+
     # -- volume / pan / mute / solo --------------------------------------
 
     def set_volume(self, track_id: int, volume_db: float) -> None:
@@ -604,7 +661,8 @@ class System7AudioEngine:
         rms = np.sqrt(np.mean(mono ** 2))
         lufs = 20 * np.log10(rms + 1e-9)
 
-        return {"lufs": round(lufs, 2), "peak": round(peak_db, 2)}
+        # float() — numpy scalars are not JSON serializable
+        return {"lufs": round(float(lufs), 2), "peak": round(float(peak_db), 2)}
 
     def normalize_loudness(self, audio: np.ndarray, target_lufs: float = -23.0,
                           sample_rate: int = 48000) -> np.ndarray:
@@ -614,6 +672,72 @@ class System7AudioEngine:
         gain_db = target_lufs - current_lufs
         gain_lin = 10 ** (gain_db / 20.0)
         return (audio * gain_lin).clip(-1, 1)
+
+    def load_audio(self, audio_path) -> Tuple[np.ndarray, int]:
+        """
+        Decode a WAV file into float32 samples in [-1, 1] plus its sample rate.
+        scipy is the fast path (wide int/float support); stdlib wave is the fallback.
+        Raises ValueError for unsupported formats or unreadable files.
+        """
+        path = Path(audio_path)
+
+        try:
+            from scipy.io import wavfile
+            sample_rate, raw = wavfile.read(path)
+            if raw.dtype.kind in 'iu':
+                info = np.iinfo(raw.dtype)
+                audio = raw.astype(np.float32) / max(abs(info.min), info.max)
+            else:
+                audio = raw.astype(np.float32)
+            return audio, int(sample_rate)
+        except Exception:
+            pass
+
+        import wave
+        with wave.open(str(path), 'rb') as wf:
+            sample_rate = int(wf.getframerate())
+            channels = int(wf.getnchannels())
+            sampwidth = int(wf.getsampwidth())
+            frames = wf.readframes(wf.getnframes())
+
+        dtype = {1: np.uint8, 2: np.int16, 4: np.int32}.get(sampwidth)
+        if dtype is None:
+            raise ValueError(f"Unsupported WAV sample width: {sampwidth} bytes")
+
+        raw = np.frombuffer(frames, dtype=dtype)
+        if channels > 1:
+            raw = raw.reshape(-1, channels)
+
+        if dtype == np.uint8:
+            audio = (raw.astype(np.float32) - 128.0) / 128.0
+        else:
+            info = np.iinfo(dtype)
+            audio = raw.astype(np.float32) / max(abs(info.min), info.max)
+
+        return audio, sample_rate
+
+    def analyze_loudness(self, audio_path, target_lufs: float = -14.0) -> Dict[str, Any]:
+        """
+        Decode a WAV file and report its loudness and the gain needed to reach
+        target_lufs. Raises ValueError if the file is missing or undecodable.
+        """
+        path = Path(audio_path)
+        if not path.exists():
+            raise ValueError(f"Audio file not found: {audio_path}")
+
+        audio, sample_rate = self.load_audio(path)
+        meas = self.measure_loudness(audio, sample_rate)
+
+        return {
+            "lufs": meas["lufs"],
+            "peak": meas["peak"],
+            "target_lufs": float(target_lufs),
+            "gain_db": round(float(target_lufs) - meas["lufs"], 2),
+            "duration_s": round(float(audio.shape[0]) / float(sample_rate), 3),
+            "sample_rate": sample_rate,
+            "channels": 1 if audio.ndim == 1 else int(audio.shape[1]),
+            "path": str(path),
+        }
 
 
 # ===========================================================================

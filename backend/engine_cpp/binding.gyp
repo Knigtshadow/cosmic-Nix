@@ -46,7 +46,8 @@
       "target_name": "cosmic_engine",
       "sources": [
         "src/engine_main.cpp",
-        "src/cpu_pipeline.cpp"
+        "src/cpu_pipeline.cpp",
+        "src/shared_texture_win.cpp"
       ],
       "include_dirs": [
         "<!@(node -p \"require('node-addon-api').include\")",

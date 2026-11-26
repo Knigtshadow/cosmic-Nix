@@ -1,5 +1,23 @@
 import { Clip, Keyframe, KeyframeEasing } from '@/types/core';
 
+/** Rational 64-bit timebase: 705,600,000 ticks/sec (exact divisor of 24/25/30/48/50/60/120fps & 44.1/48/96kHz). */
+export const FLICKS_PER_SECOND = 705_600_000n;
+
+export interface SpatialPoint {
+  x: number;
+  y: number;
+  z?: number;
+}
+
+export interface ArcLengthLut {
+  p0: SpatialPoint;
+  cp1: SpatialPoint;
+  cp2: SpatialPoint;
+  p1: SpatialPoint;
+  samples: Float64Array;
+  totalLength: number;
+}
+
 export interface ExpressionContext {
   frame: number;
   fps: number;
@@ -145,7 +163,119 @@ function solveBezierUForTime(
   return u;
 }
 
+function interpolateRange(
+  t: number,
+  tMin: number,
+  tMax: number,
+  v1: number,
+  v2: number,
+  mode: 'linear' | 'ease' | 'easeIn' | 'easeOut'
+): number {
+  if (tMax === tMin) return v1;
+  const u = clamp((t - tMin) / (tMax - tMin), 0, 1);
+  let shaped = u;
+  if (mode === 'ease') shaped = u * u * (3 - 2 * u);
+  else if (mode === 'easeIn') shaped = u * u * u;
+  else if (mode === 'easeOut') shaped = 1 - (1 - u) * (1 - u) * (1 - u);
+  return v1 + (v2 - v1) * shaped;
+}
+
+function evalSpatialCubic(
+  p0: SpatialPoint,
+  cp1: SpatialPoint,
+  cp2: SpatialPoint,
+  p1: SpatialPoint,
+  t: number
+): SpatialPoint {
+  const m = 1 - t;
+  const m2 = m * m;
+  const t2 = t * t;
+  const w0 = m2 * m;
+  const w1 = 3 * m2 * t;
+  const w2 = 3 * m * t2;
+  const w3 = t2 * t;
+  return {
+    x: w0 * p0.x + w1 * cp1.x + w2 * cp2.x + w3 * p1.x,
+    y: w0 * p0.y + w1 * cp1.y + w2 * cp2.y + w3 * p1.y,
+    z: w0 * (p0.z ?? 0) + w1 * (cp1.z ?? 0) + w2 * (cp2.z ?? 0) + w3 * (p1.z ?? 0),
+  };
+}
+
 export class TimeDatabaseEngine {
+  /** Converts frame number at integer/fractional fps to exact integer flicks. */
+  public static framesToFlicks(frame: number, fps = 30): bigint {
+    const safeFps = Math.max(1e-3, fps);
+    return BigInt(Math.round((frame / safeFps) * Number(FLICKS_PER_SECOND)));
+  }
+
+  public static secondsToFlicks(seconds: number): bigint {
+    return BigInt(Math.round(seconds * Number(FLICKS_PER_SECOND)));
+  }
+
+  public static flicksToSeconds(flicks: bigint): number {
+    return Number(flicks) / Number(FLICKS_PER_SECOND);
+  }
+
+  public static flicksToFrames(flicks: bigint, fps = 30): number {
+    return this.flicksToSeconds(flicks) * Math.max(1e-3, fps);
+  }
+
+  /**
+   * Precomputes cumulative chord arc-length LUT for Roving Spatial Bezier paths.
+   */
+  public static buildArcLengthLut(
+    p0: SpatialPoint,
+    cp1: SpatialPoint,
+    cp2: SpatialPoint,
+    p1: SpatialPoint,
+    steps = 64
+  ): ArcLengthLut {
+    const n = Math.max(8, steps);
+    const samples = new Float64Array(n + 1);
+    let prev = p0;
+    let totalLength = 0;
+    for (let i = 1; i <= n; i++) {
+      const cur = evalSpatialCubic(p0, cp1, cp2, p1, i / n);
+      totalLength += Math.hypot(
+        cur.x - prev.x,
+        cur.y - prev.y,
+        (cur.z ?? 0) - (prev.z ?? 0)
+      );
+      samples[i] = totalLength;
+      prev = cur;
+    }
+    return { p0, cp1, cp2, p1, samples, totalLength };
+  }
+
+  /**
+   * Samples a 2D/3D cubic Bezier curve by constant normalized arc length uNorm in [0, 1].
+   */
+  public static sampleSpatialCurveByArcLength(
+    p0: SpatialPoint,
+    cp1: SpatialPoint,
+    cp2: SpatialPoint,
+    p1: SpatialPoint,
+    uNorm: number,
+    existingLut?: ArcLengthLut
+  ): SpatialPoint {
+    const u = clamp(uNorm, 0, 1);
+    const lut = existingLut ?? this.buildArcLengthLut(p0, cp1, cp2, p1);
+    if (lut.totalLength <= 1e-6) return p0;
+
+    const targetDist = u * lut.totalLength;
+    const n = lut.samples.length - 1;
+    let lo = 0;
+    let hi = n;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      if (lut.samples[mid] <= targetDist) lo = mid;
+      else hi = mid;
+    }
+    const span = Math.max(1e-9, lut.samples[hi] - lut.samples[lo]);
+    const frac = (targetDist - lut.samples[lo]) / span;
+    const t = (lo + frac) / n;
+    return evalSpatialCubic(p0, cp1, cp2, p1, t);
+  }
   /**
    * Evaluates sorted or unsorted temporal keyframes at a fractional/integer frame.
    */
@@ -284,7 +414,50 @@ export class TimeDatabaseEngine {
   ): number {
     if (!expression || !expression.trim()) return ctx.value;
     const safeFps = Math.max(1, ctx.fps);
-    const time = ctx.frame / safeFps;
+    let activeTime = ctx.frame / safeFps;
+
+    // Optional posterizeTime(targetFps) pre-quantizer before evaluating main body
+    const posterizeMatch = expression.match(/posterizeTime\(\s*([0-9.]+)\s*\)\s*;?/);
+    if (posterizeMatch) {
+      const pFps = Math.max(0.1, Number(posterizeMatch[1]) || safeFps);
+      activeTime = Math.floor(activeTime * pFps) / pFps;
+    }
+    const effectiveFrame = activeTime * safeFps;
+
+    let rngState = (ctx.index + 1) * 1664525 + Math.round(effectiveFrame * 1013904223);
+    const seedRandom = (seed: number, timeless = false): void => {
+      const s = Math.round(Number(seed) || 0);
+      rngState = timeless ? s * 1664525 + 1013904223 : s * 1664525 + Math.round(ctx.frame * 2654435761);
+    };
+    const random = (minOrMax = 1, maxOpt?: number): number => {
+      const r = hash1D(rngState++);
+      if (maxOpt !== undefined) return minOrMax + (maxOpt - minOrMax) * r;
+      return r * minOrMax;
+    };
+
+    const valueAtTime = (tSec: number): number => {
+      const kfs = ctx.keyframes;
+      if (!kfs || kfs.length === 0) return ctx.value;
+      return this.evaluateKeyframes(kfs, tSec * safeFps, ctx.value, safeFps);
+    };
+
+    const velocityAtTime = (tSec: number): number => {
+      const kfs = ctx.keyframes;
+      if (!kfs || kfs.length < 2) return 0;
+      const dt = 0.005;
+      return (valueAtTime(tSec + dt) - valueAtTime(tSec - dt)) / (2 * dt);
+    };
+
+    const smooth = (widthSec = 0.2, samples = 5): number => {
+      const n = Math.max(3, Math.min(15, Math.round(samples) | 1));
+      const half = Math.max(0.01, widthSec) * 0.5;
+      let acc = 0;
+      for (let i = 0; i < n; i++) {
+        const offset = ((i / (n - 1)) * 2 - 1) * half;
+        acc += valueAtTime(activeTime + offset);
+      }
+      return acc / n;
+    };
 
     const wiggle = (freq = 2, amp = 15, octaves = 1): number => {
       const f = Math.max(0.01, Number(freq) || 0);
@@ -295,34 +468,35 @@ export class TimeDatabaseEngine {
       for (let o = 0; o < oct; o++) {
         const scale = Math.pow(2, o);
         const weight = 1 / scale;
-        sum += smoothNoise1D(time * f * scale + o * 17.3 + ctx.index * 5.7) * weight;
+        sum += smoothNoise1D(activeTime * f * scale + o * 17.3 + ctx.index * 5.7) * weight;
         norm += weight;
       }
       return ctx.value + (sum / Math.max(1e-6, norm)) * a;
     };
 
-    const linear = (t: number, tMin: number, tMax: number, v1: number, v2: number): number => {
-      if (tMax === tMin) return v1;
-      const u = clamp((t - tMin) / (tMax - tMin), 0, 1);
-      return v1 + (v2 - v1) * u;
-    };
+    const linear = (t: number, tMin: number, tMax: number, v1: number, v2: number): number =>
+      interpolateRange(t, tMin, tMax, v1, v2, 'linear');
+    const ease = (t: number, tMin: number, tMax: number, v1: number, v2: number): number =>
+      interpolateRange(t, tMin, tMax, v1, v2, 'ease');
+    const easeIn = (t: number, tMin: number, tMax: number, v1: number, v2: number): number =>
+      interpolateRange(t, tMin, tMax, v1, v2, 'easeIn');
+    const easeOut = (t: number, tMin: number, tMax: number, v1: number, v2: number): number =>
+      interpolateRange(t, tMin, tMax, v1, v2, 'easeOut');
 
-    const ease = (t: number, tMin: number, tMax: number, v1: number, v2: number): number => {
-      if (tMax === tMin) return v1;
-      const u = clamp((t - tMin) / (tMax - tMin), 0, 1);
-      const s = u * u * (3 - 2 * u);
-      return v1 + (v2 - v1) * s;
-    };
-
-    const loopOut = (type: 'cycle' | 'pingpong' | 'offset' = 'cycle'): number => {
+    const loopOut = (type: 'cycle' | 'pingpong' | 'offset' | 'continue' = 'cycle'): number => {
       const kfs = ctx.keyframes;
       if (!kfs || kfs.length < 2) return ctx.value;
       const sorted = [...kfs].sort((a, b) => a.frame - b.frame);
       const first = sorted[0];
       const last = sorted[sorted.length - 1];
-      if (ctx.frame <= last.frame) return ctx.value;
+      if (effectiveFrame <= last.frame) return ctx.value;
+      if (type === 'continue') {
+        const prev = sorted[sorted.length - 2];
+        const slopePerFrame = (last.value - prev.value) / Math.max(1, last.frame - prev.frame);
+        return last.value + slopePerFrame * (effectiveFrame - last.frame);
+      }
       const span = Math.max(1, last.frame - first.frame);
-      const over = ctx.frame - last.frame;
+      const over = effectiveFrame - last.frame;
       const cycles = Math.floor(over / span);
       const mod = over % span;
       if (type === 'pingpong') {
@@ -337,15 +511,20 @@ export class TimeDatabaseEngine {
       return this.evaluateKeyframes(sorted, first.frame + mod, ctx.value, safeFps);
     };
 
-    const loopIn = (type: 'cycle' | 'pingpong' = 'cycle'): number => {
+    const loopIn = (type: 'cycle' | 'pingpong' | 'continue' = 'cycle'): number => {
       const kfs = ctx.keyframes;
       if (!kfs || kfs.length < 2) return ctx.value;
       const sorted = [...kfs].sort((a, b) => a.frame - b.frame);
       const first = sorted[0];
       const last = sorted[sorted.length - 1];
-      if (ctx.frame >= first.frame) return ctx.value;
+      if (effectiveFrame >= first.frame) return ctx.value;
+      if (type === 'continue') {
+        const next = sorted[1];
+        const slopePerFrame = (next.value - first.value) / Math.max(1, next.frame - first.frame);
+        return first.value - slopePerFrame * (first.frame - effectiveFrame);
+      }
       const span = Math.max(1, last.frame - first.frame);
-      const before = first.frame - ctx.frame;
+      const before = first.frame - effectiveFrame;
       const cycles = Math.floor(before / span);
       const mod = before % span;
       if (type === 'pingpong') {
@@ -376,7 +555,19 @@ export class TimeDatabaseEngine {
       },
     };
 
+    const posterizeTime = (_targetFps: number) => {};
+    const timeToFrames = (t = activeTime, fps = safeFps) => Math.round(t * fps);
+    const framesToTime = (f = effectiveFrame, fps = safeFps) => f / Math.max(1, fps);
+
     try {
+      const trimmed = expression.trim();
+      const isBlock = trimmed.includes(';') || /\b(const|let|var|return)\b/.test(trimmed);
+      const body = isBlock
+        ? /\breturn\b/.test(trimmed)
+          ? `"use strict"; ${trimmed}`
+          : `"use strict"; const __lines = undefined; ${trimmed}`
+        : `"use strict"; return (${trimmed});`;
+
       const fn = new Function(
         'time',
         'value',
@@ -384,23 +575,43 @@ export class TimeDatabaseEngine {
         'wiggle',
         'linear',
         'ease',
+        'easeIn',
+        'easeOut',
         'loopOut',
         'loopIn',
         'clamp',
+        'valueAtTime',
+        'velocityAtTime',
+        'smooth',
+        'seedRandom',
+        'random',
+        'posterizeTime',
+        'timeToFrames',
+        'framesToTime',
         'thisComp',
         'Math',
-        `"use strict"; return (${expression});`
+        body
       ) as (...args: unknown[]) => unknown;
       const out = fn(
-        time,
+        activeTime,
         ctx.value,
         ctx.index,
         wiggle,
         linear,
         ease,
+        easeIn,
+        easeOut,
         loopOut,
         loopIn,
         clamp,
+        valueAtTime,
+        velocityAtTime,
+        smooth,
+        seedRandom,
+        random,
+        posterizeTime,
+        timeToFrames,
+        framesToTime,
         thisComp,
         Math
       );

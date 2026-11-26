@@ -6,3 +6,4 @@ ffmpeg-python>=0.2.0
 Werkzeug>=3.0.0
 numpy>=1.24.0
 onnxruntime>=1.16.0
+opencv-python-headless>=4.8.0,<5  # OpenCV 5 removed cv2.CascadeClassifier (ml_engine.detect_faces)

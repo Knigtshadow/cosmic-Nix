@@ -9,5 +9,5 @@
 #   .venv\Scripts\pip install torch --index-url https://download.pytorch.org/whl/cu128
 pyzmq>=25.1.0
 numpy>=1.24.0
-opencv-python-headless>=4.8.0
+opencv-python-headless>=4.8.0,<5  # OpenCV 5 removed cv2.CascadeClassifier (ml_engine.detect_faces)
 torch>=2.1.0

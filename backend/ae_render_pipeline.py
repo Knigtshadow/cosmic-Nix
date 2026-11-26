@@ -66,6 +66,363 @@ AE_AFTERFX  = AE_INSTALL / "Support Files" / "AfterFX.exe"
 # -continueOnMissingFootage : Don't stop on missing footage
 # -doSavePrefsOnQuit : Save preferences on exit
 
+# ══════════════════════════════════════════════════════════════════════════════
+# TEMPLATE NAMES — single source of truth
+# ══════════════════════════════════════════════════════════════════════════════
+# aerender matches these names against the templates in AE's preferences, so
+# they are machine-dependent. The lists below are AE 26.5 defaults, used as a
+# fallback only; `probe_templates()` asks AE itself and caches the answer.
+
+RS_TEMPLATES = [
+    "Best Settings",
+    "Current Settings",
+    "DV Settings",
+    "Draft Settings",
+    "Multi-Machine Settings",
+]
+OM_TEMPLATES = [
+    "AIFF 48kHz",
+    "Alpha Only",
+    # AE really spells this one with a double space before "5 Mbps".
+    "H.264 - Match Render Settings -  5 Mbps",
+    "H.264 - Match Render Settings - 15 Mbps",
+    "H.264 - Match Render Settings - 40 Mbps",
+    "High Quality",
+    "High Quality with Alpha",
+    "Lossless",
+    "Lossless with Alpha",
+    "Multi-Machine Sequence",
+    "Photoshop",
+    "TIFF Sequence with Alpha",
+]
+DEFAULT_RS = "Best Settings"
+DEFAULT_OM = "H.264 - Match Render Settings - 15 Mbps"
+
+# Old (wrong) names that callers may still send. Map them onto real templates
+# instead of failing the render with "template not found".
+RS_ALIASES = {
+    "best render settings": DEFAULT_RS,
+    "main render queue": DEFAULT_RS,
+    "main queue": DEFAULT_RS,
+    "medium resolution": "Current Settings",
+    "draft quality": "Draft Settings",
+    "lossless": DEFAULT_RS,
+}
+OM_ALIASES = {
+    "main render queue": DEFAULT_OM,
+    "main queue": DEFAULT_OM,
+    "h.264": DEFAULT_OM,
+    "quicktime": "Lossless",
+    "png sequence": "Multi-Machine Sequence",
+    "jpeg sequence": "Multi-Machine Sequence",
+}
+
+_PROBE_JSX = r"""
+// Cosmic Nix - ask After Effects for its real template inventory.
+// Rules learned the hard way on AE 26.5x89:
+//   * app.newProject() terminates AE under -noui, so we reuse the startup
+//     project and create only a throwaway comp.
+//   * every marker is flushed to disk immediately; a buffered File loses
+//     everything if AE exits early.
+(function () {
+    var outPath = "%PROBE_OUT%";
+
+    function mark(s) {
+        var f = new File(outPath);
+        f.encoding = "UTF-8";
+        if (f.open("a")) { f.writeln(s); f.close(); }
+    }
+
+    try { app.beginSuppressDialogs(); } catch (e) {}
+
+    var comp, item, i;
+    try {
+        comp = app.project.items.addComp("Probe", 64, 64, 1.0, 1.0, 24);
+        item = app.project.renderQueue.items.add(comp);
+    } catch (e) {
+        mark("ERR\tQUEUE\t" + e.message);
+        mark("DONE");
+        app.quit();
+        return;
+    }
+
+    // Render settings: RenderQueueItem.templates
+    try {
+        var rs = item.templates;
+        for (i = 0; i < rs.length; i++) {
+            if (String(rs[i]).indexOf("_HIDDEN") !== 0) { mark("RS\t" + rs[i]); }
+        }
+    } catch (e) { mark("ERR\tRS\t" + e.message); }
+
+    // Output modules: OutputModule.templates
+    try {
+        var om = item.outputModule(1);
+        var oms = om.templates;
+        for (i = 0; i < oms.length; i++) {
+            if (String(oms[i]).indexOf("_HIDDEN") !== 0) { mark("OM\t" + oms[i]); }
+        }
+    } catch (e) { mark("ERR\tOM\t" + e.message); }
+
+    try { app.endSuppressDialogs(); } catch (e) {}
+    mark("DONE");
+    app.quit();
+})();
+"""
+
+
+def _templates_cache_path() -> Path:
+    """Where a successful probe is cached (survives backend restarts)."""
+    try:
+        from config import AE_JOBS_DIR  # noqa: WPS433 (local import avoids cycles)
+        return Path(AE_JOBS_DIR) / "templates.json"
+    except Exception:
+        return Path(__file__).parent / "ae_jobs" / "templates.json"
+
+
+def _afterfx_startupinfo():
+    """Startup info that makes ``AfterFX.exe -noui -r`` actually run.
+
+    AE 26.5 exits immediately without executing the script when the child
+    inherits a hidden startup state (``SW_HIDE``), which is exactly what happens
+    when this backend runs detached from a hidden console. Forcing
+    ``SW_SHOWNORMAL`` makes the headless run deterministic. ``-noui`` still
+    keeps the window off screen.
+    """
+    if os.name != "nt":
+        return None
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 1  # SW_SHOWNORMAL
+    return si
+
+
+def _afterfx_command(jsx_path: Path) -> str:
+    """Command line for a headless AE script run.
+
+    This must be handed to subprocess as a *string*, not a list. AE 26.5's
+    ``-r`` parser does not unwrap a quoted argument, so a quoted
+    ``"C:\\some path\\build.jsx"`` is taken literally and the script silently
+    never runs. Passed unquoted, AE consumes the rest of the line as the path.
+    """
+    return f'"{AE_AFTERFX}" -noui -r {Path(jsx_path)}'
+
+
+def _afterfx_pids() -> set:
+    """PIDs of running AfterFX.exe processes (empty set if it cannot be read)."""
+    try:
+        proc = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq AfterFX.exe", "/FO", "CSV", "/NH"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        return set()
+    pids = set()
+    for line in (proc.stdout or "").splitlines():
+        parts = [p.strip().strip('"') for p in line.split('","')]
+        if len(parts) >= 2 and parts[0].lower().startswith("afterfx"):
+            try:
+                pids.add(int(parts[1]))
+            except ValueError:
+                pass
+    return pids
+
+
+def _kill_afterfx(pids) -> None:
+    """Terminate only the AfterFX processes we started.
+
+    A hung AE keeps its single instance alive and every later `-r` launch
+    becomes a silent no-op, so leaving one behind breaks all future renders.
+    """
+    for pid in pids or ():
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/F"],
+                capture_output=True,
+                timeout=15,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except Exception:
+            pass
+
+
+def _wait_for_file(path: Path, timeout_sec: float, settle_sec: float = 1.0) -> bool:
+    """Wait until `path` exists, is non-empty and has stopped growing.
+
+    ``AfterFX.exe`` is a launcher that detaches, so the calling process returns
+    long before the real render app has written anything.
+    """
+    deadline = time.time() + timeout_sec
+    last_size = -1
+    stable_since = None
+    while time.time() < deadline:
+        if path.exists():
+            size = path.stat().st_size
+            if size > 0:
+                if size == last_size:
+                    if stable_since and time.time() - stable_since >= settle_sec:
+                        return True
+                else:
+                    stable_since = time.time()
+                last_size = size
+        time.sleep(0.5)
+    return path.exists() and path.stat().st_size > 0
+
+
+def _read_templates_cache() -> Optional[Dict[str, Any]]:
+    try:
+        data = json.loads(_templates_cache_path().read_text(encoding="utf-8"))
+        if data.get("render_settings") and data.get("output_modules"):
+            return data
+    except Exception:
+        pass
+    return None
+
+
+def cached_templates() -> Optional[Dict[str, Any]]:
+    """Cached probe result, if AE has been probed on this machine before."""
+    return _read_templates_cache()
+
+
+def probe_templates(force: bool = False, timeout_sec: int = 120) -> Dict[str, Any]:
+    """Return AE's real render/output-module template names.
+
+    Order of truth: fresh probe → cached probe → built-in fallback. Every result
+    carries a `source` field so the UI can label fallback data honestly.
+    """
+    if not force:
+        cached = _read_templates_cache()
+        if cached:
+            cached.setdefault("source", "cache")
+            return cached
+
+    fallback = {
+        "render_settings": list(RS_TEMPLATES),
+        "output_modules": list(OM_TEMPLATES),
+        "source": "fallback",
+        "reason": None,
+    }
+
+    if not AE_AFTERFX.exists():
+        fallback["reason"] = f"AfterFX.exe not found at {AE_AFTERFX}"
+        return fallback
+
+    try:
+        job_dir = _templates_cache_path().parent
+        job_dir.mkdir(parents=True, exist_ok=True)
+        out_path = job_dir / "templates_probe.txt"
+        jsx_path = job_dir / "probe_templates.jsx"
+        if out_path.exists():
+            out_path.unlink()
+        jsx_path.write_text(
+            _PROBE_JSX.replace("%PROBE_OUT%", _esc(str(out_path))),
+            encoding="utf-8-sig",
+        )
+        preexisting = _afterfx_pids()
+        # Redirect to a file, never to pipes: AfterFX detaches, and once Python
+        # closes the pipe reads the orphaned render app dies mid-script.
+        log_path = job_dir / "probe_templates.log"
+        with open(log_path, "w", encoding="utf-8", errors="replace") as log_fh:
+            subprocess.run(
+                _afterfx_command(jsx_path),
+                stdout=log_fh,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=timeout_sec,
+                startupinfo=_afterfx_startupinfo(),
+            )
+        # The launcher returns before AE has written anything: poll for output.
+        if not _wait_for_file(out_path, timeout_sec=min(timeout_sec, 180)):
+            detail = []
+            try:
+                detail = log_path.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+            except Exception:
+                pass
+            fallback["reason"] = "AE probe produced no output" + (
+                f": {detail[-1]}" if detail else ""
+            )
+            # Never leave a hung AE behind: it makes every later launch a no-op.
+            _kill_afterfx(_afterfx_pids() - preexisting)
+            return fallback
+
+        rs: List[str] = []
+        om: List[str] = []
+        for line in out_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("RS\t"):
+                rs.append(line[3:].strip())
+            elif line.startswith("OM\t"):
+                om.append(line[3:].strip())
+        if not rs or not om:
+            fallback["reason"] = "AE probe returned an empty template list"
+            return fallback
+
+        data = {
+            "render_settings": rs,
+            "output_modules": om,
+            "source": "probe",
+            "probed_at": datetime.now().isoformat(),
+        }
+        _templates_cache_path().write_text(json.dumps(data, indent=2), encoding="utf-8")
+        return data
+    except subprocess.TimeoutExpired:
+        fallback["reason"] = f"AE probe timed out after {timeout_sec}s"
+    except Exception as exc:  # noqa: BLE001
+        fallback["reason"] = str(exc)
+    return fallback
+
+
+def resolve_templates(
+    render_settings: Optional[str] = None,
+    output_module: Optional[str] = None,
+    probe: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Normalise caller-supplied template names onto templates AE actually has.
+
+    Returns {render_settings, output_modules, unknown: [...], source}.
+    """
+    inv = probe or _read_templates_cache() or {
+        "render_settings": RS_TEMPLATES,
+        "output_modules": OM_TEMPLATES,
+        "source": "fallback",
+    }
+    rs_list = list(inv.get("render_settings") or RS_TEMPLATES)
+    om_list = list(inv.get("output_modules") or OM_TEMPLATES)
+    unknown: List[str] = []
+
+    def _norm(name: str) -> str:
+        """Collapse whitespace and case so AE's odd double spaces still match."""
+        return " ".join(str(name).split()).lower()
+
+    def _fix(value: Optional[str], available: List[str], aliases: Dict[str, str], default: str) -> str:
+        if not value:
+            return default if default in available else available[0]
+        if value in available:
+            return value
+        # Exact name missed — try a whitespace/case-insensitive match against
+        # the names AE actually reports (e.g. "-  5 Mbps" has two spaces).
+        wanted = _norm(value)
+        for name in available:
+            if _norm(name) == wanted:
+                return name
+        mapped = aliases.get(wanted) or aliases.get(str(value).strip().lower())
+        if mapped:
+            for name in available:
+                if _norm(name) == _norm(mapped):
+                    return name
+        unknown.append(value)
+        return default if default in available else available[0]
+
+    return {
+        "render_settings": _fix(render_settings, rs_list, RS_ALIASES, DEFAULT_RS),
+        "output_modules": _fix(output_module, om_list, OM_ALIASES, DEFAULT_OM),
+        "unknown": unknown,
+        "source": inv.get("source", "fallback"),
+        "available": {"render_settings": rs_list, "output_modules": om_list},
+    }
+
+
 # Map our effect names to AE's built-in matchnames (ADBE_...)
 # These are the internal IDs ExtendScript uses — display names vary by locale
 AE_EFFECT_MAP = {
@@ -157,15 +514,18 @@ def build_jsx_from_timeline(
     bg_color: List[int],
     tracks: List[Dict],
     project_id: int = 0,
-    output_module_template: str = "Best Render Settings",
-    render_template: str = "Main Render Queue",
+    output_module_template: str = DEFAULT_OM,
+    render_template: str = DEFAULT_RS,
+    aep_path: Optional[str] = None,
+    output_path: Optional[str] = None,
+    render: bool = True,
 ) -> str:
     """
     Build a complete ExtendScript (.jsx) that creates an After Effects project
     from our timeline data.
 
     The JSX does everything:
-      1. app.newProject()
+      1. (reuses the empty startup project — app.newProject() is fatal headless)
       2. app.project.items.addComp(...)
       3. For each track → for each clip:
          - Import footage (or create solid for generated content)
@@ -191,9 +551,11 @@ def build_jsx_from_timeline(
 (function() {{
     "use strict";
 
-    // ── 1. New project ──────────────────────────────────────────────────────
-    app.newProject();
-    app.endSuppressDialogs();
+    // ── 1. Project ──────────────────────────────────────────────────────────
+    // NEVER call app.newProject() here. On AE 26.5 (26.5x89) it terminates the
+    // process when AE was launched with -noui: no exception, no output, the
+    // script just stops. AfterFX already gives us an empty untitled project.
+    app.beginSuppressDialogs();
 
     // ── 2. Create composition ───────────────────────────────────────────────
     var comp = app.project.items.addComp(
@@ -241,18 +603,37 @@ def build_jsx_from_timeline(
             if muted:
                 continue
 
-            if not source_path:
-                # No source → create a solid
-                solid_color = clip.get("solid_color", [50, 50, 50])
+            clip_type = str(clip.get("type", "")).lower()
+            text_content = clip.get("text")
+            if clip_type == "text" or (isinstance(text_content, str) and text_content.strip()):
+                safe_text = _esc(str(text_content or clip_name))
                 jsx += f"""
-    // Solid layer for clip "{clip_name}" (no source file)
+    // Text layer for clip "{clip_name}"
+    var layer_{layer_idx} = comp.layers.addText("{safe_text}");
+    layer_{layer_idx}.name = "{clip_name}";
+    layer_{layer_idx}.inPoint = {in_point};
+    layer_{layer_idx}.outPoint = {out_point};
+    layer_{layer_idx}.startTime = {start_time};
+    layer_{layer_idx}.opacity.setValue({opacity});
+"""
+                layer_idx += 1
+                continue
+
+            abs_candidate = Path(source_path) if source_path else None
+            has_real_file = bool(abs_candidate and source_path and abs_candidate.exists() and abs_candidate.is_file())
+
+            if not source_path or not has_real_file:
+                # No existing media file on disk → generate AE Solid layer so AE render succeeds cleanly
+                raw_col = clip.get("solid_color", [18, 22, 36])
+                col_01 = [round((c / 255.0) if c > 1.0 else float(c), 4) for c in (list(raw_col) + [0.1, 0.1, 0.2])[:3]]
+                jsx += f"""
+    // Solid layer for clip "{clip_name}"
     var solid_{layer_idx} = comp.layers.addSolid(
-        [{solid_color[0]}, {solid_color[1]}, {solid_color[2]}],  // color
-        "{clip_name}",  // name
-        {width}, {height},  // size
-        1.0,  // pixel aspect
-        {duration_sec},  // duration
-        {fps}  // frame rate
+        [{col_01[0]}, {col_01[1]}, {col_01[2]}],
+        "{clip_name}",
+        {width}, {height},
+        1.0,
+        {duration_sec}
     );
     solid_{layer_idx}.inPoint = {in_point};
     solid_{layer_idx}.outPoint = {out_point};
@@ -262,20 +643,17 @@ def build_jsx_from_timeline(
                 layer_idx += 1
                 continue
 
-            # Deduplicate footage imports
+            # Deduplicate real footage imports
             abs_path = os.path.abspath(source_path).replace("\\", "/")
             if abs_path not in footage_files:
-                footage_files[abs_path] = layer_idx
+                f_idx = len(footage_files)
+                footage_files[abs_path] = f_idx
                 jsx += f"""
     // Import footage: "{os.path.basename(source_path)}"
-    var fp_{len(footage_files)-1} = new File("{_esc(abs_path)}");
-    var footage_{len(footage_files)-1} = app.project.importFile(
-        Footage importer 체 {{
-            file: fp_{len(footage_files)-1},
-            forceImport: false,
-            invalidatePhotosho、アニメ: false
-        }}
-    );
+    var fp_{f_idx} = new File("{_esc(abs_path)}");
+    var opts_{f_idx} = new ImportOptions(fp_{f_idx});
+    opts_{f_idx}.forceAlphabetical = false;
+    var footage_{f_idx} = app.project.importFile(opts_{f_idx});
 """
             footage_idx = footage_files[abs_path]
 
@@ -382,22 +760,46 @@ def build_jsx_from_timeline(
     rqItem.timeSpanDuration = {duration_sec};
     rqItem.skipFrames = 0;
 
-    // Output settings
-    var outputFile = new File({_esc(os.path.abspath('render_output.mp4'))});
+    // Output settings — EM templates are only applied when we render in-app.
     var outputMod = rqItem.outputModule(1);
-    outputMod.file = outputFile;
-    outputMod.applyTemplate("{_esc(output_module_template)}");
+    try {{ outputMod.applyTemplate("{_esc(output_module_template)}"); }}
+    catch (e) {{ $.writeln("OM template failed: " + e.message); }}
+    try {{ rqItem.applyTemplate("{_esc(render_template)}"); }}
+    catch (e) {{ $.writeln("RS template failed: " + e.message); }}
+"""
 
-    // Render settings (direct itemSettings — commandLineRenderer pattern)
-    var renderSettings = rqItem.itemSettings;
-    renderSettings.renderQuality = 1;   // Best
-    renderSettings.renderMode = 1;      // Straight (no alpha)
-    rqItem.applyTemplate("{_esc(render_template)}");
+    if aep_path:
+        # Engine B: build the .aep and stop. aerender (Engine A) renders it.
+        jsx += f"""
+    // ── 5. Save project for aerender ───────────────────────────────────────
+    var projectFile = new File("{_esc(os.path.abspath(str(aep_path)))}");
+    app.project.save(projectFile);
+    $.writeln("PROJECT_SAVED: " + projectFile.fsName);
+    app.endSuppressDialogs();
+    app.exitCode = 0;
+}})();
+// EOF
+"""
+        return jsx
+
+    if not render:
+        jsx += """
+    // ── 5. Build only (caller renders) ─────────────────────────────────────
+    app.endSuppressDialogs();
+    app.exitCode = 0;
+}})();
+// EOF
+"""
+        return jsx
+
+    out_file = os.path.abspath(str(output_path)) if output_path else os.path.abspath("render_output.mp4")
+    jsx += f"""
+    outputMod.file = new File("{_esc(out_file)}");
 
     // ── 5. Render ───────────────────────────────────────────────────────────
-    $.writeln("Starting render: " + comp.name + " -> " + outputFile.fsName);
+    $.writeln("Starting render: " + comp.name + " -> " + outputMod.file.fsName);
     app.project.renderQueue.render(true);
-    $.writeln("Render complete. Exit code: " + app.exitCode);
+    $.writeln("Render complete.");
 
     // Clean up
     app.beginSuppressDialogs();
@@ -409,10 +811,14 @@ def build_jsx_from_timeline(
 
 
 def save_jsx(jsx: str, jsx_path: Path) -> Path:
-    """Write JSX to disk. Creates parent dirs."""
+    """Write JSX to disk. Creates parent dirs.
+
+    ExtendScript decodes files as UTF-8 only when a BOM is present; the
+    generated scripts contain non-ASCII box-drawing comments.
+    """
     jsx_path = Path(jsx_path)
     jsx_path.parent.mkdir(parents=True, exist_ok=True)
-    jsx_path.write_text(jsx, encoding="utf-8")
+    jsx_path.write_text(jsx, encoding="utf-8-sig")
     return jsx_path
 
 
@@ -427,55 +833,137 @@ class AERenderResult:
         self.returncode: int = -1
         self.stdout: str = ""
         self.stderr: str = ""
+        self.build_log: str = ""
+        self.command: List[str] = []
+        self.templates: Dict[str, Any] = {}
+        self.warnings: List[str] = []
         self.log_path: Optional[str] = None
-        self.progress: List[Dict] = []   # socket progress events
+        self.progress: List[Dict] = []   # parsed stdout progress events
         self.elapsed_sec: float = 0
         self.output_path: Optional[str] = None
         self.error: Optional[str] = None
 
 
 def _parse_progress_line(line: str) -> Optional[Dict]:
-    """Try to extract progress info from an aerender log line."""
+    """Try to extract progress info from an aerender stdout line.
+
+    Real AE 26.5 shapes (see AE_BACKEND_RESEARCH_REPORT §2.4):
+        ``PROGRESS:  0:00:00:01 (1): 1 Seconds``
+        ``PROGRESS:  11/12/2026 1:17:22 PM: Finished composition "Comp".``
+        ``aerender ERROR: No render settings template was found ...``
+    """
     line = line.strip()
     if not line:
         return None
     result: Dict = {"raw": line}
-    # Common patterns:
-    # "Rendering frame 15 of 100..."
+
     if "Rendering frame" in line:
         import re
         m = re.search(r"frame\s+(\d+)\s+of\s+(\d+)", line)
         if m:
             result["frame"] = int(m.group(1))
             result["total_frames"] = int(m.group(2))
-    # "PROGRESS: 45.2%"
-    if "PROGRESS" in line or "%" in line:
+            result["percent"] = round(100.0 * result["frame"] / max(result["total_frames"], 1), 2)
+            return result
+
+    if "PROGRESS:" in line:
         import re
-        m = re.search(r"(\d+\.?\d*)\s*%", line)
-        if m:
-            result["percent"] = float(m.group(1))
+        frame_m = re.search(r"\((\d+)\)", line)
+        if frame_m:
+            result["frame"] = int(frame_m.group(1))
+        time_m = re.search(r"PROGRESS:\s+(\d+):(\d+):(\d+):(\d+)", line)
+        if time_m:
+            h, mnt, sec, fr = (int(g) for g in time_m.groups())
+            result["elapsed_seconds"] = h * 3600 + mnt * 60 + sec + fr / 30.0
+        if "Finished composition" in line:
+            result["done"] = True
+            result["percent"] = 100.0
+            comp_m = re.search(r'Finished composition "([^"]+)"', line)
+            if comp_m:
+                result["comp"] = comp_m.group(1)
+            return result
+        if "Total Time Elapsed" in line:
+            result["finished"] = True
+            return result
+        if "frame" in result or "elapsed_seconds" in result:
+            return result
+
+    if "ERROR" in line.upper():
+        result["error"] = line
+        return result
+
     return result if len(result) > 1 else None
 
 
-def _socket_progress_reader(sock: socket.socket, results: AERenderResult, stop_event: threading.Event):
-    """Read progress lines from aerender's -port socket in a background thread."""
-    buffer = ""
-    while not stop_event.is_set():
-        try:
-            sock.settimeout(1.0)
-            data = sock.recv(4096)
-            if not data:
-                break
-            buffer += data.decode("utf-8", errors="replace")
-            while "\n" in buffer:
-                line, buffer = buffer.split("\n", 1)
-                parsed = _parse_progress_line(line)
-                if parsed:
-                    results.progress.append(parsed)
-        except socket.timeout:
-            continue
-        except Exception:
-            break
+
+def _build_project_with_afterfx(
+    jsx_path: Path,
+    aep_path: Path,
+    timeout_sec: int = 900,
+) -> Tuple[bool, str, str]:
+    """Engine B — run a build script headlessly so it writes a real `.aep`.
+
+    `aerender.exe` cannot execute JSX (verified on AE 26.5); only
+    `AfterFX.exe -noui -r <script>` can. The wrapper evals the generated build
+    script and guarantees a saved project even if the script did not save one.
+    """
+    if not AE_AFTERFX.exists():
+        return False, "", f"AfterFX.exe not found at {AE_AFTERFX}"
+
+    aep_path.parent.mkdir(parents=True, exist_ok=True)
+    if aep_path.exists():
+        aep_path.unlink()
+
+    wrapper = aep_path.parent / f"{aep_path.stem}_build.jsx"
+    wrapper.write_text(
+        "// Cosmic Nix - generated build wrapper\n"
+        "(function () {\n"
+        "  app.beginSuppressDialogs();\n"
+        f'  $.evalFile(new File("{_esc(str(jsx_path))}"));\n'
+        "  try {\n"
+        f'    var out = new File("{_esc(str(aep_path))}");\n'
+        "    app.project.save(out);\n"
+        '    $.writeln("PROJECT_SAVED: " + out.fsName);\n'
+        "  } catch (e) {\n"
+        '    $.writeln("PROJECT_SAVE_FAILED: " + e.message);\n'
+        "  }\n"
+        "  app.endSuppressDialogs();\n"
+        "  app.quit();\n"
+        "})();\n",
+        encoding="utf-8-sig",
+    )
+
+    build_log_path = aep_path.parent / f"{aep_path.stem}_build.log"
+    try:
+        preexisting = _afterfx_pids()
+        # File redirection, not pipes — see probe_templates().
+        with open(build_log_path, "w", encoding="utf-8", errors="replace") as log_fh:
+            subprocess.run(
+                _afterfx_command(wrapper),
+                stdout=log_fh,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=timeout_sec,
+                cwd=str(aep_path.parent),
+                startupinfo=_afterfx_startupinfo(),
+            )
+    except subprocess.TimeoutExpired:
+        return False, "", f"AE project build timed out after {timeout_sec}s"
+    except Exception as exc:  # noqa: BLE001
+        return False, "", str(exc)
+
+    # AfterFX detaches, so the launcher returns before the .aep is written.
+    ok = _wait_for_file(aep_path, timeout_sec=timeout_sec)
+    if not ok:
+        _kill_afterfx(_afterfx_pids() - preexisting)
+    try:
+        stdout = build_log_path.read_text(encoding="utf-8", errors="replace").strip()
+    except Exception:
+        stdout = ""
+    stderr = ""
+    if ok:
+        return True, stdout, stderr
+    return False, stdout, stderr or stdout or "AfterFX did not write a project file"
 
 
 def render_with_ae(
@@ -485,168 +973,141 @@ def render_with_ae(
     comp_name: Optional[str] = None,
     start_frame: int = 0,
     end_frame: Optional[int] = None,
-    output_module_template: str = "Best Render Settings",
-    render_template: str = "Main Render Queue",
+    output_module_template: str = DEFAULT_OM,
+    render_template: str = DEFAULT_RS,
     mfr: bool = True,
     mfr_cpu_percent: int = 80,
     mem_disk_cache: int = 60,
     mem_max_usage: int = 85,
     timeout_sec: int = 3600,
     on_progress: Optional[callable] = None,
+    aep_path: Optional[str] = None,
+    continue_on_missing: bool = False,
+    frame_increment: Optional[int] = None,
+    templates: Optional[Dict[str, Any]] = None,
 ) -> AERenderResult:
-    """
-    Execute an AE render via aerender.exe.
+    """Render an After Effects project to media.
 
-    Steps:
-      1. Write JSX to .jsx file (already done by caller — jsx_path)
-      2. Build aerender.exe CLI args
-      3. Launch aerender.exe as subprocess
-      4. Read progress via -port socket (background thread)
-      5. Wait for completion or timeout
-      6. Return AERenderResult
+    Two phases, and the split is load-bearing (AE_BACKEND_RESEARCH_REPORT §2.1):
+
+      1. `.jsx` → ``AfterFX.exe -noui -r`` → `.aep`   (aerender cannot run JSX)
+      2. `.aep` → ``aerender.exe`` → media            (never pass ``-port``)
 
     Args:
-        jsx_path: Path to the .jsx script to run.
-        output_path: Where to write the rendered video. Required.
-        comp_name: Composition name inside the JSX (used for -comp arg).
-        start_frame / end_frame: 0-based frame range. AE uses 1-based.
-        mfr: Enable Multi-Frame Rendering (RTX 5050 optimization).
-        mfr_cpu_percent: CPU usage cap for MFR.
-        timeout_sec: Max render time.
-
-    Returns:
-        AERenderResult with success, output_path, progress list, etc.
+        jsx_path: A generated build script (`.jsx`) or an existing project
+            (`.aep`). Scripts are converted to a project first.
+        output_path: Destination media file. Required.
+        comp_name: Composition inside the project to render.
+        start_frame / end_frame: 0-based, inclusive. Converted to aerender's
+            1-based numbering here.
+        output_module_template / render_template: AE template names. Invalid or
+            legacy names are mapped onto real ones via `resolve_templates()`.
+        aep_path: Where a generated `.jsx` should save its project.
+        templates: A template inventory from `probe_templates()`, if the caller
+            already has one (avoids re-reading the cache).
     """
     result = AERenderResult()
-    jsx_path = Path(jsx_path)
+    project_file = Path(jsx_path)
 
-    if not jsx_path.exists():
-        result.error = f"JSX file not found: {jsx_path}"
-        return result
-
-    if not AE_AERENDER.exists():
-        result.error = f"aerender.exe not found at {AE_AERENDER}"
+    if not project_file.exists():
+        result.error = f"Project or script not found: {project_file}"
         return result
 
     if not output_path:
         result.error = "output_path is required"
         return result
 
-    # Make sure output parent exists
+    if not AE_AERENDER.exists():
+        result.error = f"aerender.exe not found at {AE_AERENDER}"
+        return result
+
     output_parent = Path(output_path).parent
     output_parent.mkdir(parents=True, exist_ok=True)
     output_path = str(output_parent / Path(output_path).name)
     result.output_path = output_path
 
-    # ── Build command ────────────────────────────────────────────────────────
-    cmd = [str(AE_AERENDER)]
+    # ── Phase 1: JSX → .aep ──────────────────────────────────────────────────
+    if project_file.suffix.lower() == ".jsx":
+        target_aep = Path(aep_path) if aep_path else project_file.parent / f"{project_file.stem}.aep"
+        ok, build_out, build_err = _build_project_with_afterfx(
+            project_file,
+            target_aep,
+            timeout_sec=min(timeout_sec, 900),
+        )
+        result.build_log = build_out
+        if not ok:
+            result.error = f"AE project build failed: {build_err}"
+            return result
+        project_file = target_aep
 
-    # Core args
-    cmd += ["-project", str(jsx_path)]   # aerender treats .jsx as a script
+    # ── Templates ────────────────────────────────────────────────────────────
+    resolved = resolve_templates(render_template, output_module_template, templates)
+    result.templates = resolved
+    if resolved["unknown"]:
+        result.warnings.append(
+            "Unknown AE template(s) replaced: " + ", ".join(resolved["unknown"])
+        )
+
+    # ── Phase 2: aerender ────────────────────────────────────────────────────
+    cmd = [str(AE_AERENDER)]
+    cmd += ["-project", str(project_file)]
     if comp_name:
         cmd += ["-comp", comp_name]
     cmd += ["-output", output_path]
-
-    # Frame range (1-based for AE)
     if start_frame is not None:
         cmd += ["-s", str(start_frame + 1)]
     if end_frame is not None:
         cmd += ["-e", str(end_frame + 1)]
-
-    # Templates
-    cmd += ["-RStemplate", output_module_template]
-    cmd += ["-OMtemplate", render_template]
-
-    # MFR (Multi-Frame Rendering)
+    if frame_increment and frame_increment > 1:
+        cmd += ["-i", str(frame_increment)]
+    cmd += ["-RStemplate", resolved["render_settings"]]
+    cmd += ["-OMtemplate", resolved["output_modules"]]
     if mfr:
         cmd += ["-mfr", "ON", str(mfr_cpu_percent)]
-
-    # Memory
     cmd += ["-mem_usage", str(mem_disk_cache), str(mem_max_usage)]
-
-    # Logging
-    log_path = jsx_path.parent / f"render_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
-    cmd += ["-log", str(log_path)]
+    log_path = project_file.parent / f"render_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+    cmd += ["-log", str(log_path.resolve())]
     result.log_path = str(log_path)
-
-    # Close behaviour
-    cmd += ["-close", "SAVE_CHANGES"]
-
-    # Missing footage handling
-    if data.get("continue_on_missing_footage", False):
+    # Generated projects must never be written back to.
+    cmd += ["-close", "DO_NOT_SAVE_CHANGES"]
+    if continue_on_missing:
         cmd += ["-continueOnMissingFootage"]
 
-    # Socket port for progress (optional — pick a free port)
-    port = 0
-    server_sock = None
-    client_sock = None
-    progress_thread = None
-    stop_event = threading.Event()
+    result.command = cmd
+
+    start_time = time.time()
+    stdout_chunks: List[str] = []
+    stderr_chunks: List[str] = []
+
+    def _read(stream, sink, feed_progress: bool) -> None:
+        if not stream:
+            return
+        for line in stream:
+            sink.append(line)
+            if feed_progress:
+                parsed = _parse_progress_line(line)
+                if parsed and on_progress:
+                    on_progress(parsed)
 
     try:
-        # Bind a temporary server socket to find a free port
-        server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server_sock.bind(("127.0.0.1", 0))
-        port = server_sock.getsockname()[1]
-        server_sock.listen(1)
-        server_sock.settimeout(5.0)
-
-        cmd += ["-port", f"localhost:{port}"]
-
-        # Launch aerender
-        start_time = time.time()
         process = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
-            cwd=str(jsx_path.parent),
+            cwd=str(project_file.parent),
+            startupinfo=_afterfx_startupinfo(),
         )
-
-        # Accept the socket connection from aerender
-        try:
-            client_sock, _ = server_sock.accept()
-            client_sock.settimeout(1.0)
-        except socket.timeout:
-            client_sock = None  # aerender may not support -port on all versions
-
-        if client_sock:
-            stop_event.clear()
-            progress_thread = threading.Thread(
-                target=_socket_progress_reader,
-                args=(client_sock, result, stop_event),
-                daemon=True,
-            )
-            progress_thread.start()
-
-        # Read stdout/stderr while process runs
-        stdout_chunks: List[str] = []
-        stderr_chunks: List[str] = []
-
-        def read_stdout():
-            if process.stdout:
-                for line in process.stdout:
-                    stdout_chunks.append(line)
-                    parsed = _parse_progress_line(line)
-                    if parsed and on_progress:
-                        on_progress(parsed)
-
-        def read_stderr():
-            if process.stderr:
-                for line in process.stderr:
-                    stderr_chunks.append(line)
-
-        t_out = threading.Thread(target=read_stdout, daemon=True)
-        t_err = threading.Thread(target=read_stderr, daemon=True)
+        t_out = threading.Thread(target=_read, args=(process.stdout, stdout_chunks, True), daemon=True)
+        t_err = threading.Thread(target=_read, args=(process.stderr, stderr_chunks, False), daemon=True)
         t_out.start()
         t_err.start()
 
-        # Wait for process
         try:
             process.wait(timeout=timeout_sec)
         except subprocess.TimeoutExpired:
             process.kill()
+            process.wait(timeout=10)
             result.error = f"Render timed out after {timeout_sec}s"
             result.returncode = -1
 
@@ -654,42 +1115,30 @@ def render_with_ae(
         t_err.join(timeout=5)
         result.stdout = "".join(stdout_chunks)
         result.stderr = "".join(stderr_chunks)
-
-        # Stop progress reader
-        if client_sock:
-            stop_event.set()
-            if progress_thread:
-                progress_thread.join(timeout=2)
-            try:
-                client_sock.close()
-            except Exception:
-                pass
-
         result.elapsed_sec = time.time() - start_time
         result.returncode = process.returncode
-        result.success = (process.returncode == 0)
 
-        if not result.success:
-            err = result.stderr.strip() or result.stdout.strip() or "Unknown error"
-            result.error = err[:1000]
+        media = Path(output_path)
+        # aerender may hand the actual encode to a child process and return
+        # first; give the media file a bounded window to appear and settle.
+        if process.returncode == 0 and not (media.exists() and media.stat().st_size > 0):
+            _wait_for_file(media, timeout_sec=max(30, min(timeout_sec, 600)))
 
-    except Exception as e:
-        result.error = str(e)
+        produced = media.exists() and media.stat().st_size > 0
+        result.success = process.returncode == 0 and produced
+        result.elapsed_sec = time.time() - start_time
+
+        if not result.success and not result.error:
+            detail = (result.stderr.strip() or result.stdout.strip() or "Unknown error")
+            if process.returncode == 0 and not produced:
+                detail = f"aerender exited 0 but wrote no media to {output_path}"
+            result.error = detail[-2000:]
+
+    except Exception as exc:  # noqa: BLE001
+        result.error = str(exc)
         result.success = False
-    finally:
-        if server_sock:
-            try:
-                server_sock.close()
-            except Exception:
-                pass
-        if client_sock:
-            try:
-                client_sock.close()
-            except Exception:
-                pass
 
     return result
-
 
 # ══════════════════════════════════════════════════════════════════════════════
 # FRAME.IO-STYLE ANNOTATION SYSTEM (from AfterEffects.jsx lines 128-352)
@@ -723,50 +1172,52 @@ def render_timeline(
     **render_kwargs,
 ) -> AERenderResult:
     """
-    One-shot: take a timeline dict (as returned by the frontend), generate
-    JSX, save it, run aerender, return results.
+    One-shot: take a timeline dict (as returned by the frontend), generate the
+    project, build it with AfterFX, render it with aerender, return results.
 
     timeline_data keys:
         project_name, width, height, fps, duration,
         background_color, tracks[{type, name, clips[{...}]}]
     """
-    jsx_output_dir = jsx_output_dir or str(Path(output_path).parent / "ae_temp")
-    jsx_path = Path(jsx_output_dir) / f"render_{int(time.time())}.jsx"
+    job_dir = Path(jsx_output_dir or (Path(output_path).parent / "ae_jobs" / f"job_{int(time.time())}"))
+    job_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    jsx_path = job_dir / f"build_{stamp}.jsx"
+    aep_path = job_dir / f"project_{stamp}.aep"
+
+    width = timeline_data.get("width", 1920)
+    height = timeline_data.get("height", 1080)
+    fps = timeline_data.get("fps", 30)
+    duration = timeline_data.get("duration", timeline_data.get("duration_sec", 10))
+    # Callers (e.g. /api/render) may pass None for templates; fall back cleanly.
+    om_template = render_kwargs.pop("output_module_template", None) or DEFAULT_OM
+    rs_template = render_kwargs.pop("render_template", None) or DEFAULT_RS
 
     jsx = build_jsx_from_timeline(
         project_name=timeline_data.get("project_name", "Timeline"),
-        width=timeline_data.get("width", 1920),
-        height=timeline_data.get("height", 1080),
-        fps=timeline_data.get("fps", 30),
-        duration_sec=timeline_data.get("duration", 10),
-        bg_color=timeline_data.get("background_color", [0, 0, 0]),
-        tracks=timeline_data.get("tracks", []),
+        width=width,
+        height=height,
+        fps=fps,
+        duration_sec=duration,
+        bg_color=timeline_data.get("background_color", [0, 0, 0]) or [0, 0, 0],
+        tracks=timeline_data.get("tracks", timeline_data.get("layers", [])),
+        output_module_template=om_template,
+        render_template=rs_template,
+        aep_path=str(aep_path),
     )
 
     save_jsx(jsx, jsx_path)
 
+    frames = int(round(float(duration) * float(fps)))
     result = render_with_ae(
         jsx_path=str(jsx_path),
         output_path=output_path,
         comp_name=timeline_data.get("project_name", "MainTimeline"),
         start_frame=0,
-        end_frame=int(timeline_data.get("duration", 10) * timeline_data.get("fps", 30)) - 1,
+        end_frame=max(frames - 1, 0),
+        aep_path=str(aep_path),
         **render_kwargs,
     )
-
-    # Clean up JSX after render
-    try:
-        jsx_path.unlink()
-    except Exception:
-        pass
-
-    # Also clean up any orphan .aep files aerender may have created
-    for f in Path(jsx_output_dir).glob("*.aep"):
-        try:
-            f.unlink()
-        except Exception:
-            pass
-
     return result
 
 

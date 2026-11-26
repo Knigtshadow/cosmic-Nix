@@ -39,9 +39,20 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    watch: { ignored: ['**/release/**', '**/electron/**'] },
+    // Same-origin /api calls in the Vite dev server, proxied to the Flask backend
+    // (the built app is served by Flask itself, so this only affects `vite`).
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+    },
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp',
+      // credentialless keeps cross-origin isolation (SharedArrayBuffer works) but
+      // allows the embedded cross-origin Alpha UI + its CDN scripts to load.
+      'Cross-Origin-Embedder-Policy': 'credentialless',
     },
   },
 });

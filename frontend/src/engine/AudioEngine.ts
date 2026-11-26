@@ -37,6 +37,12 @@ export class AudioEngine {
   private static instance: AudioEngine | null = null;
 
   private context: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private splitter: ChannelSplitterNode | null = null;
+  private analyserL: AnalyserNode | null = null;
+  private analyserR: AnalyserNode | null = null;
+  private readonly meterBufL = new Float32Array(256);
+  private readonly meterBufR = new Float32Array(256);
   private readonly bufferPool = new Map<string, AudioBuffer>();
   private readonly inflight = new Map<string, Promise<AudioBuffer | null>>();
   private readonly failedUrls = new Set<string>();
@@ -82,7 +88,50 @@ export class AudioEngine {
     const Ctor = window.AudioContext || (window as WebkitWindow).webkitAudioContext;
     if (!Ctor) return null;
     this.context = new Ctor();
+    this.masterGain = this.context.createGain();
+    this.splitter = this.context.createChannelSplitter(2);
+    this.analyserL = this.context.createAnalyser();
+    this.analyserR = this.context.createAnalyser();
+    this.analyserL.fftSize = 256;
+    this.analyserR.fftSize = 256;
+    this.masterGain.connect(this.context.destination);
+    this.masterGain.connect(this.splitter);
+    this.splitter.connect(this.analyserL, 0);
+    this.splitter.connect(this.analyserR, 1);
     return this.context;
+  }
+
+  public getLevels(): { leftDb: number; rightDb: number; peakDb: number; active: boolean } {
+    const masterDb = useStudioStore.getState().audioMix?.master ?? 0;
+    if (this.masterGain && this.context) {
+      const lin = Math.max(0, Math.min(2, Math.pow(10, masterDb / 20)));
+      this.masterGain.gain.setTargetAtTime(lin, this.context.currentTime, 0.02);
+    }
+    if (!this.analyserL || !this.analyserR || (this.voices.length === 0 && !this.scrubVoice)) {
+      return { leftDb: -60, rightDb: -60, peakDb: -60, active: false };
+    }
+    this.analyserL.getFloatTimeDomainData(this.meterBufL);
+    this.analyserR.getFloatTimeDomainData(this.meterBufR);
+    let sumL = 0;
+    let sumR = 0;
+    let peak = 0;
+    for (let i = 0; i < this.meterBufL.length; i++) {
+      const l = this.meterBufL[i];
+      const r = this.meterBufR[i];
+      sumL += l * l;
+      sumR += r * r;
+      const p = Math.max(Math.abs(l), Math.abs(r));
+      if (p > peak) peak = p;
+    }
+    const rmsL = Math.sqrt(sumL / this.meterBufL.length);
+    const rmsR = Math.sqrt(sumR / this.meterBufR.length);
+    const toDb = (amp: number) => (amp <= 1e-4 ? -60 : Math.max(-60, Math.min(6, 20 * Math.log10(amp))));
+    return {
+      leftDb: toDb(rmsL),
+      rightDb: toDb(rmsR),
+      peakDb: toDb(peak),
+      active: peak > 1e-4,
+    };
   }
 
   private async ensureRunning(ctx: AudioContext): Promise<void> {
@@ -97,18 +146,21 @@ export class AudioEngine {
 
   private static toFetchUrl(rawPath: string): string {
     const trimmed = rawPath.trim();
-    if (/^[a-zA-Z]:[\\/]/.test(trimmed)) {
-      const forward = trimmed.replace(/\\/g, '/');
-      const encoded = forward
-        .split('/')
-        .map((segment, idx) => (idx === 0 ? segment : encodeURIComponent(segment)))
-        .join('/');
-      return `file:///${encoded}`;
+    if (/^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('\\\\')) {
+      return `/api/bridge/media-file?path=${encodeURIComponent(trimmed)}`;
+    }
+    if (trimmed.startsWith('/') && !trimmed.startsWith('/api/')) {
+      return `/api/bridge/media-file?path=${encodeURIComponent(trimmed)}`;
     }
     return trimmed;
   }
 
   private async readAudioBytes(url: string): Promise<ArrayBuffer | null> {
+    if (url.startsWith('blob:') || url.startsWith('data:')) {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      return res.arrayBuffer();
+    }
     const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
     if (api && typeof api.readAudioFile === 'function') {
       const response = await api.readAudioFile(url);
@@ -289,7 +341,7 @@ export class AudioEngine {
   private audioClips(): Clip[] {
     return useStudioStore
       .getState()
-      .clips.filter((c) => c.type === 'audio' && Boolean(c.sourceUrl));
+      .clips.filter((c) => (c.type === 'audio' || c.type === 'video') && Boolean(c.sourceUrl));
   }
 
   /** Schedules every unmuted audio clip that is active now or begins later, aligned to the playhead. */
@@ -360,7 +412,7 @@ export class AudioEngine {
     const gain = ctx.createGain();
     gain.gain.value = Math.max(0, Math.min(4, clip.gain ?? 1));
     source.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.masterGain ?? ctx.destination);
     return { clipId: clip.id, trackId: clip.trackId, source, gain };
   }
 
