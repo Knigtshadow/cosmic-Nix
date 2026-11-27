@@ -99,6 +99,7 @@ $dataDirs = @(
 
 $optionalDataDirs = @(
     @{ Source = 'models';           Target = 'models' },
+    @{ Source = 'ai_daemon\client.py'; Target = 'ai_daemon' },
     @{ Source = 'custom_presets';   Target = 'custom_presets' },
     @{ Source = 'custom_templates'; Target = 'custom_templates' },
     @{ Source = 'effect_presets';   Target = 'effect_presets' }
@@ -147,7 +148,7 @@ foreach ($module in $hiddenImports) {
     }
 }
 
-foreach ($pkg in @('httpx', 'PIL', 'psutil', 'cv2', 'zmq')) {
+foreach ($pkg in @('httpx', 'PIL', 'psutil', 'cv2', 'zmq', 'waitress')) {
     $args += @('--hidden-import', $pkg)
 }
 

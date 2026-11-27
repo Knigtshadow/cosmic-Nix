@@ -1850,7 +1850,7 @@ eventObj.dispatch();""",
 
         res = scan_ae_plugins(force=force)
         filtered = res["plugins"]
-        if kind in ("aex", "ffx", "csod"):
+        if kind in ("aex", "ffx", "csod", "cep", "jsx", "jsxbin"):
             filtered = [p for p in filtered if p["kind"] == kind]
         if cat and cat.lower() != "all":
             filtered = [p for p in filtered if p["category"].lower() == cat.lower()]
@@ -1893,6 +1893,87 @@ eventObj.dispatch();""",
             return jsonify({"status": "error", "message": "Provide plugin id"}), 400
         out = uninstall_plugin_by_id(pid)
         return jsonify({"status": "success", **out})
+
+    @app.route("/api/ae/apply-plugin", methods=["POST"])
+    def ae_apply_plugin():
+        """Headlessly apply an AE effect matchName or .ffx preset to an image/video via AE 2026."""
+        data = request.get_json(silent=True) or {}
+        input_path = str(data.get("inputPath") or "").strip()
+        if not input_path or not Path(input_path).is_file():
+            return jsonify({"ok": False, "error": f"Missing or invalid inputPath: {input_path}"}), 400
+
+        ffx_path = str(data.get("ffxPath") or "").strip()
+        plugin_name = str(data.get("pluginName") or "").strip()
+        match_name = str(data.get("matchName") or "").strip()
+        params = data.get("params") if isinstance(data.get("params"), dict) else {}
+        if not ffx_path and not match_name and not plugin_name:
+            return jsonify({"ok": False, "error": "Provide matchName, pluginName, or ffxPath"}), 400
+
+        ae_info = check_ae_installation()
+        if not ae_info.get("ae_installed"):
+            return jsonify({"ok": False, "error": "After Effects 2026 not installed"}), 503
+
+        t0 = time.time()
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        job_dir = RENDER_OUTPUT_DIR / "ae_jobs" / f"plugin_{stamp}"
+        job_dir.mkdir(parents=True, exist_ok=True)
+        out_path = str(Path(data.get("outputPath") or (job_dir / "frame_[#####].png")).resolve())
+        jsx_path = job_dir / "apply_plugin.jsx"
+        aep_path = str((job_dir / "temp_plugin.aep").resolve())
+
+        width = int(data.get("width") or 1920)
+        height = int(data.get("height") or 1080)
+        fps = float(data.get("fps") or 30.0)
+        duration = float(data.get("duration") or 1.0)
+
+        apply_lines = []
+        if ffx_path and Path(ffx_path).is_file():
+            apply_lines.append(f'  layer.applyPreset(new File({json.dumps(str(Path(ffx_path).resolve()))}));')
+        else:
+            candidates = [x for x in (match_name, plugin_name, AE_EFFECT_MAP.get(plugin_name, "")) if x]
+            apply_lines.append(f'  var fx = null; var cands = {json.dumps(candidates)};')
+            apply_lines.append('  var parade = layer.property("ADBE Effect Parade");')
+            apply_lines.append('  for (var i = 0; i < cands.length && !fx; i++) { try { if (parade.canAddProperty(cands[i])) fx = parade.addProperty(cands[i]); } catch (e) {} }')
+            if params:
+                apply_lines.append('  if (fx) {')
+                for k, v in params.items():
+                    apply_lines.append(f'    try {{ fx.property({json.dumps(str(k))}).setValue({json.dumps(v)}); }} catch (e) {{}}')
+                apply_lines.append('  }')
+
+        jsx_src = "\n".join([
+            f'var inp = new File({json.dumps(str(Path(input_path).resolve()))});',
+            'var io = new ImportOptions(inp);',
+            'var item = app.project.importFile(io);',
+            f'var comp = app.project.items.addComp("NixPluginRender", {width}, {height}, 1.0, {duration}, {fps});',
+            'var layer = comp.layers.add(item);',
+            'if (layer) {',
+            *apply_lines,
+            '}',
+            f'app.project.save(new File({json.dumps(aep_path)}));',
+        ])
+        save_jsx(jsx_src, jsx_path)
+
+        with _ae_job_store.exec_lock:
+            result = render_with_ae(
+                jsx_path=str(jsx_path),
+                output_path=out_path,
+                comp_name="NixPluginRender",
+                start_frame=0,
+                end_frame=0,
+                aep_path=aep_path,
+                output_module_template=str(data.get("output_module_template") or "PNG Sequence"),
+                render_template=str(data.get("render_template") or DEFAULT_RS),
+                mfr=bool(data.get("mfr", True)),
+                timeout_sec=int(data.get("timeout_sec") or 180),
+            )
+        elapsed_ms = int((time.time() - t0) * 1000)
+        return jsonify({
+            "ok": result.success,
+            "outputPath": result.output_path,
+            "jsxPath": str(jsx_path),
+            "elapsedMs": elapsed_ms,
+            "error": result.error,
+        }), (200 if result.success else 500)
 
     @app.route("/api/ae/plugins/import-path", methods=["POST"])
     def ae_plugins_import_path():

@@ -213,4 +213,25 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('app:diagnostics'),
   openExternal: (url) =>
     ipcRenderer.invoke('shell:open-external', url),
+  minimize: () => ipcRenderer.invoke('window:minimize'),
+  maximize: () => ipcRenderer.invoke('window:maximize'),
+  close: () => ipcRenderer.invoke('window:close'),
+});
+
+contextBridge.exposeInMainWorld('nix', {
+  status: () => ipcRenderer.invoke('nix:status'),
+  startEngine: () => ipcRenderer.invoke('nix:startEngine'),
+  openNativeStudio: () => ipcRenderer.invoke('nix:openNativeStudio'),
+  exec: (command, params = {}) => ipcRenderer.invoke('nix:exec', command, params),
+  renderFrame: (opts = {}) => ipcRenderer.invoke('nix:renderFrame', opts),
+  detectEncoders: () => ipcRenderer.invoke('nix:detectEncoders'),
+  exportVideo: (opts) => ipcRenderer.invoke('nix:export', opts),
+  stopRender: () => ipcRenderer.invoke('nix:stopRender'),
+  watchStart: (dirPath) => ipcRenderer.invoke('nix:watchStart', dirPath),
+  watchStop: () => ipcRenderer.invoke('nix:watchStop'),
+  relinkProject: (payload = {}) => ipcRenderer.invoke('nix:relinkProject', payload),
+  collectProject: (payload) => ipcRenderer.invoke('nix:collectProject', payload),
+  getMcpConfig: () => ipcRenderer.invoke('nix:getMcpConfig'),
+  checkUpdates: () => ipcRenderer.invoke('nix:checkUpdates'),
+  listTextPresets: () => ipcRenderer.invoke('nix:listTextPresets'),
 });

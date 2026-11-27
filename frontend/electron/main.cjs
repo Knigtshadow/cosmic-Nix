@@ -9,6 +9,14 @@ const {
   MessageChannelMain,
   sharedTexture,
 } = require('electron');
+const { NixEngineManager } = require('./nix/nix-engine.cjs');
+const { NixFrameStreamer } = require('./nix/frame-stream.cjs');
+const { NixExportPipeline } = require('./nix/hw-encoder.cjs');
+const { NixWatchFolder } = require('./nix/watch-folder.cjs');
+const { relinkProject, collectProject } = require('./nix/project-relinker.cjs');
+const { NixMcpManager } = require('./nix/mcp-manager.cjs');
+const { checkForUpdates } = require('./nix/updater.cjs');
+const { assertTrustedSender, assertSafeCommand } = require('./nix/security.cjs');
 const { performance } = require('perf_hooks');
 const startupTimer = { start: performance.now() };
 
@@ -2123,3 +2131,95 @@ app.on('will-quit', () => {
   stopBackendSidecar();
   stopEngineUtilityProcess();
 });
+
+// Window control IPCs for custom frameless/titlebar actions
+ipcMain.handle('window:minimize', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow();
+  if (win && !win.isDestroyed()) win.minimize();
+  return { status: 'success' };
+});
+
+ipcMain.handle('window:maximize', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow();
+  if (win && !win.isDestroyed()) {
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  }
+  return { status: 'success' };
+});
+
+ipcMain.handle('window:close', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender) || BrowserWindow.getFocusedWindow();
+  if (win && !win.isDestroyed()) win.close();
+  return { status: 'success' };
+});
+
+// --- Nix Pipeline Extensions (Native Bridge, HW Encoder, Watch Folder, Relinker, MCP, Presets) ---
+(function registerNixPipelineExtensions() {
+  const NIX_ROOT = path.resolve(__dirname, '..');
+  const nixEngine = new NixEngineManager(NIX_ROOT, {
+    resourcesPath: process.resourcesPath || '',
+    userDataPath: app.getPath('userData'),
+  });
+  const nixStreamer = new NixFrameStreamer(nixEngine, 240);
+  const nixExporter = new NixExportPipeline(nixEngine);
+  const nixWatcher = new NixWatchFolder(nixExporter);
+  const nixMcp = new NixMcpManager(nixEngine);
+
+  const resolveTextPresetsPath = () => {
+    const candidates = [
+      path.join(process.resourcesPath || '', 'presets', 'nix_text_animators.json'),
+      path.resolve(__dirname, '../presets/nix_text_animators.json'),
+    ];
+    return candidates.find((p) => p && fs.existsSync(p)) || null;
+  };
+
+  const secure = (ch, fn) => ipcMain.handle(ch, (ev, ...args) => {
+    assertTrustedSender(ev);
+    return fn(ev, ...args);
+  });
+
+  secure('nix:status', () => nixEngine.getStatus());
+  secure('nix:startEngine', () => nixEngine.start());
+  secure('nix:openNativeStudio', () => nixEngine.openNativeStudio());
+  secure('nix:exec', async (_ev, cmd, params = {}) => {
+    const safe = assertSafeCommand(cmd);
+    const r = await nixEngine.client.execute(safe, params);
+    nixStreamer.invalidateCache();
+    return r;
+  });
+  secure('nix:renderFrame', (_ev, opts = {}) => nixStreamer.requestFrame(opts));
+  secure('nix:detectEncoders', () => nixExporter.detectHardwareEncoders());
+  secure('nix:export', (_ev, opts) => nixExporter.exportProject(opts, () => {}));
+  secure('nix:stopRender', () => nixExporter.stop());
+  secure('nix:watchStart', (_ev, dir) => nixWatcher.start(dir, () => {}));
+  secure('nix:watchStop', () => nixWatcher.stop());
+  secure('nix:relinkProject', (_ev, payload = {}) => {
+    const { projectPath, searchDirs } = payload || {};
+    return relinkProject(projectPath, searchDirs || []);
+  });
+  secure('nix:collectProject', (_ev, payload = {}) => {
+    const { projectPath, targetDir } = payload || {};
+    return collectProject(projectPath, targetDir);
+  });
+  secure('nix:getMcpConfig', () => nixMcp.getClientConfig());
+  secure('nix:checkUpdates', () => checkForUpdates(resolveAppVersion()));
+  secure('nix:listTextPresets', async () => {
+    const presetsPath = resolveTextPresetsPath();
+    if (!presetsPath) {
+      return { format: 'nix.textAnimatorPresets/1', presets: [] };
+    }
+    try {
+      const raw = await fs.promises.readFile(presetsPath, 'utf8');
+      return JSON.parse(raw);
+    } catch (err) {
+      return { format: 'nix.textAnimatorPresets/1', presets: [], error: err.message };
+    }
+  });
+
+  app.on('before-quit', () => {
+    nixWatcher.stop();
+    nixExporter.stop();
+    nixEngine.shutdown();
+  });
+})();

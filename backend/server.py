@@ -6858,7 +6858,7 @@ def bridge_render_download(filename: str):
 
 if __name__ == '__main__':
     print("=" * 70)
-    print("COSMIC NIX - STANDALONE ENGINE BACKEND")
+    print("NIX - STANDALONE ENGINE BACKEND")
     print("=" * 70)
     print(f"\nServer running at: http://{SERVER_HOST}:{SERVER_PORT}")
     print(f"Upload folder: {UPLOAD_FOLDER}")
@@ -6880,4 +6880,13 @@ if __name__ == '__main__':
     print(f"\nPress Ctrl+C to stop the server")
     print("=" * 70 + "\n")
 
-    app.run(host=SERVER_HOST, port=SERVER_PORT, debug=DEBUG, threaded=True)
+    if not DEBUG:
+        try:
+            from waitress import serve
+            wsgi_threads = max(8, int(ENGINE_WORKERS) if isinstance(ENGINE_WORKERS, int) else 8)
+            print(f"[WSGI] Serving Nix backend via Waitress ({wsgi_threads} threads) on http://{SERVER_HOST}:{SERVER_PORT}")
+            serve(app, host=SERVER_HOST, port=SERVER_PORT, threads=wsgi_threads, ident="Nix-Backend")
+        except ImportError:
+            app.run(host=SERVER_HOST, port=SERVER_PORT, debug=DEBUG, threaded=True)
+    else:
+        app.run(host=SERVER_HOST, port=SERVER_PORT, debug=DEBUG, threaded=True)

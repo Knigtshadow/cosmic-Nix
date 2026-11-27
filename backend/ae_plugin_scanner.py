@@ -12,11 +12,23 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 DEFAULT_AE_SUPPORT = Path(os.environ.get("AE_SUPPORT_DIR", r"E:\Adobe Apps\Adobe After Effects 2026\Support Files"))
-STATE_FILE = Path(__file__).resolve().parent / "installed_plugins.json"
+MEDIACORE_DIR = Path(os.environ.get("AE_MEDIACORE_DIR", r"C:\Program Files\Adobe\Common\Plug-ins\7.0\MediaCore"))
+CEP_EXTENSION_DIRS = [
+    Path(os.environ.get("APPDATA", "")) / "Adobe" / "CEP" / "extensions",
+    Path(r"C:\Program Files\Common Files\Adobe\CEP\extensions"),
+    Path(r"C:\Program Files (x86)\Common Files\Adobe\CEP\extensions"),
+]
+_COSMIC_ROOT = os.environ.get("COSMIC_ROOT", "").strip()
+STATE_FILE = (
+    (Path(_COSMIC_ROOT) / "installed_plugins.json")
+    if _COSMIC_ROOT
+    else (Path(__file__).resolve().parent / "installed_plugins.json")
+)
 
 _CACHE: Optional[Dict[str, Any]] = None
 
@@ -56,12 +68,18 @@ def _infer_category_and_engine(stem: str, rel_parts: tuple[str, ...], kind: str)
         folder_cat = rel_parts[1] if len(rel_parts) > 2 else "Core AE Effects"
 
     vendor = "Adobe After Effects"
-    if "videocopilot" in lower or "optical" in lower or "saber" in lower or "element" in lower:
+    if "flex" in lower:
+        vendor = "Flex Studio"
+    elif "videocopilot" in lower or "optical" in lower or "saber" in lower or "element" in lower:
         vendor = "VideoCopilot"
     elif "topaz" in lower:
         vendor = "Topaz Labs"
     elif "cineware" in lower or "maxon" in lower:
         vendor = "Maxon"
+    elif "aejuice" in lower:
+        vendor = "AEJuice"
+    elif "misterhorse" in lower or "animationcomposer" in lower:
+        vendor = "Mister Horse"
     elif any(k in lower for k in ("deepglow", "shadow studio", "autofill", "plugin everything")):
         vendor = "Plugin Everything"
 
@@ -69,8 +87,24 @@ def _infer_category_and_engine(stem: str, rel_parts: tuple[str, ...], kind: str)
     engine = "ae-mfr"
     gpu_accelerated = kind == "csod"
     category = folder_cat
+    nix_effect_id: Optional[str] = None
 
-    if any(k in lower for k in ("keylight", "ultra", "key", "matte", "extract", "unmult", "despill", "spill")):
+    if "liquidglass" in lower or "liquid glass" in lower or "ae glass" in lower:
+        category = "Stylize"
+        engine = "nix-helper"
+        gpu_accelerated = True
+        nix_effect_id = "nix.flex.liquidglass"
+    elif "flexglow" in lower or "deepglow" in lower or "deep glow" in lower:
+        category = "Stylize"
+        engine = "nix-helper"
+        gpu_accelerated = True
+        nix_effect_id = "nix.flex.glow"
+    elif "shadow studio" in lower:
+        category = "Perspective"
+        engine = "nix-helper"
+        gpu_accelerated = True
+        nix_effect_id = "nix.ae.shadowstudio"
+    elif any(k in lower for k in ("keylight", "ultra", "key", "matte", "extract", "unmult", "despill", "spill")):
         category = "Keying"
         engine = "webgl2"
         gpu_accelerated = True
@@ -103,6 +137,12 @@ def _infer_category_and_engine(stem: str, rel_parts: tuple[str, ...], kind: str)
         category = rel_parts[0] if len(rel_parts) > 1 else "Animation Presets"
         engine = "webgl2"
         gpu_accelerated = True
+    elif kind == "cep":
+        category = "CEP Extensions"
+        engine = "ae-cep"
+    elif kind in ("jsx", "jsxbin"):
+        category = "Scripts"
+        engine = "nix-script" if kind == "jsx" else "ae-jsxbin"
 
     match_name = f"ADBE {stem}"
     if "keylight" in lower:
@@ -111,7 +151,7 @@ def _infer_category_and_engine(stem: str, rel_parts: tuple[str, ...], kind: str)
         match_name = "ADBE Lumetri"
     elif "gaussian blur" in lower:
         match_name = "ADBE Gaussian Blur 2"
-    elif "glow" in lower:
+    elif "glow" in lower and "flex" not in lower and "deep" not in lower:
         match_name = "ADBE Glo2"
 
     return {
@@ -120,6 +160,7 @@ def _infer_category_and_engine(stem: str, rel_parts: tuple[str, ...], kind: str)
         "cosmicEngine": engine,
         "gpuAccelerated": gpu_accelerated,
         "matchName": match_name,
+        "nixEffectId": nix_effect_id,
     }
 
 
@@ -156,12 +197,17 @@ def scan_ae_plugins(ae_root: Optional[str] = None, force: bool = False) -> Dict[
     plugins: List[Dict[str, Any]] = []
     seen_ids = set()
 
-    counts = {"aex": 0, "ffx": 0, "csod": 0, "total": 0, "installed": len(installed_map)}
+    counts = {"aex": 0, "ffx": 0, "csod": 0, "cep": 0, "jsx": 0, "jsxbin": 0, "total": 0, "installed": len(installed_map)}
     scan_specs = [
         ("aex", root / "Plug-ins", "*.aex"),
+        ("ffx", root / "Plug-ins", "*.ffx"),
         ("ffx", root / "Presets", "*.ffx"),
         ("csod", root / "PTX", "*.csod"),
         ("csod", root / "HLSL", "*.csod"),
+        ("aex", MEDIACORE_DIR, "*.aex"),
+        ("ffx", MEDIACORE_DIR, "*.ffx"),
+        ("jsx", root / "Scripts", "*.jsx"),
+        ("jsxbin", root / "Scripts", "*.jsxbin"),
     ]
 
     for kind, base_dir, pattern in scan_specs:
@@ -173,7 +219,7 @@ def scan_ae_plugins(ae_root: Optional[str] = None, force: bool = False) -> Dict[
                 stat = fpath.stat()
             except OSError:
                 continue
-            pid = _slug_id(kind, str(rel))
+            pid = _slug_id(kind, str(fpath))
             if pid in seen_ids:
                 continue
             seen_ids.add(pid)
@@ -189,8 +235,76 @@ def scan_ae_plugins(ae_root: Optional[str] = None, force: bool = False) -> Dict[
                 "installed": pid in installed_map,
                 **meta,
             }
+            if kind == "jsx":
+                item["nixCompatible"] = True
+            elif kind == "jsxbin":
+                item["nixCompatible"] = False
+                item["aeOnly"] = True
             plugins.append(item)
             counts[kind] = counts.get(kind, 0) + 1
+
+    # Scan Adobe CEP extensions (e.g., Flex GUI Pro) + any bundled .ffx presets
+    for cep_root in CEP_EXTENSION_DIRS:
+        if not cep_root.is_dir():
+            continue
+        for ext_dir in sorted(cep_root.iterdir()):
+            if not ext_dir.is_dir():
+                continue
+            manifest_path = ext_dir / "CSXS" / "manifest.xml"
+            bundle_id = ext_dir.name
+            bundle_name = ext_dir.name
+            version = ""
+            if manifest_path.is_file():
+                try:
+                    tree = ET.parse(str(manifest_path))
+                    root_el = tree.getroot()
+                    bundle_id = root_el.attrib.get("ExtensionBundleId", bundle_id)
+                    bundle_name = root_el.attrib.get("ExtensionBundleName", bundle_name)
+                    version = root_el.attrib.get("ExtensionBundleVersion", "")
+                except Exception:
+                    pass
+            pid = _slug_id("cep", str(ext_dir))
+            if pid not in seen_ids:
+                seen_ids.add(pid)
+                meta = _infer_category_and_engine(bundle_name, ("CEP", ext_dir.name), "cep")
+                plugins.append({
+                    "id": pid,
+                    "name": f"{bundle_name} v{version}".strip() if version else bundle_name,
+                    "filename": ext_dir.name,
+                    "bundleId": bundle_id,
+                    "version": version,
+                    "kind": "cep",
+                    "path": str(ext_dir),
+                    "relativePath": ext_dir.name,
+                    "sizeKB": 0.0,
+                    "installed": pid in installed_map or "flex" in bundle_id.lower(),
+                    "nixCompatible": False,
+                    "aeOnly": True,
+                    **meta,
+                })
+                counts["cep"] += 1
+            for ffx in sorted(ext_dir.rglob("*.ffx")):
+                try:
+                    fstat = ffx.stat()
+                except OSError:
+                    continue
+                fpid = _slug_id("ffx", str(ffx))
+                if fpid in seen_ids:
+                    continue
+                seen_ids.add(fpid)
+                fmeta = _infer_category_and_engine(ffx.stem, (bundle_name, ffx.name), "ffx")
+                plugins.append({
+                    "id": fpid,
+                    "name": _clean_display_name(ffx.stem),
+                    "filename": ffx.name,
+                    "kind": "ffx",
+                    "path": str(ffx),
+                    "relativePath": str(ffx.relative_to(ext_dir)).replace("\\", "/"),
+                    "sizeKB": round(fstat.st_size / 1024.0, 1),
+                    "installed": True,
+                    **fmeta,
+                })
+                counts["ffx"] += 1
 
     # Include any custom-imported plugins not already under default AE root
     for pid, custom in installed_map.items():

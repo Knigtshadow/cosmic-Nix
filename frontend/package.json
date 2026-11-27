@@ -57,6 +57,10 @@
       {
         "from": "../backend/ai_daemon/cosmic_ai_daemon.py",
         "to": "ai_daemon/cosmic_ai_daemon.py"
+      },
+      {
+        "from": "presets",
+        "to": "presets"
       }
     ],
     "win": {
