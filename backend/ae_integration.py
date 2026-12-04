@@ -1850,7 +1850,7 @@ eventObj.dispatch();""",
 
         res = scan_ae_plugins(force=force)
         filtered = res["plugins"]
-        if kind in ("aex", "ffx", "csod", "cep", "jsx", "jsxbin"):
+        if kind in ("aex", "ffx", "csod", "cep", "jsx", "jsxbin", "zxp"):
             filtered = [p for p in filtered if p["kind"] == kind]
         if cat and cat.lower() != "all":
             filtered = [p for p in filtered if p["category"].lower() == cat.lower()]
@@ -1981,7 +1981,7 @@ eventObj.dispatch();""",
         data = request.get_json(silent=True) or {}
         raw_path = str(data.get("path") or "").strip()
         if not raw_path:
-            return jsonify({"status": "error", "message": "Provide path to .aex, .ffx, or folder"}), 400
+            return jsonify({"status": "error", "message": "Provide path to .aex, .ffx, .csod, .jsx, .jsxbin, .zxp or folder"}), 400
         try:
             out = import_custom_plugin_path(raw_path)
             return jsonify({"status": "success", **out})
@@ -1991,3 +1991,120 @@ eventObj.dispatch();""",
             return jsonify({"status": "error", "message": str(exc)}), 400
         except Exception as exc:
             return jsonify({"status": "error", "message": str(exc)}), 500
+
+    @app.route("/api/ae/plugins/install-zxp", methods=["POST"])
+    def ae_plugins_install_zxp():
+        """Install a .zxp package built for After Effects.
+
+        Accepts either a multipart upload (`file` field) or JSON `{"path": "C:\\...\\pkg.zxp"}`.
+        A ZXP is a signed ZIP; its .aex/.ffx/.csod/.jsx assets and CEP bundles are
+        copied to the AE folders that load them and registered in Cosmic Nix.
+        """
+        import tempfile
+
+        from ae_plugin_scanner import install_zxp_package
+
+        upload = request.files.get("file")
+        tmp_path = None
+        try:
+            if upload is not None and upload.filename:
+                if not upload.filename.lower().endswith(".zxp"):
+                    return jsonify({"status": "error", "message": "Uploaded file must be a .zxp package"}), 400
+                fd, tmp_name = tempfile.mkstemp(prefix="cx_upload_", suffix=".zxp")
+                os.close(fd)
+                upload.save(tmp_name)
+                tmp_path = tmp_name
+                out = install_zxp_package(tmp_path, display_name=Path(upload.filename).stem)
+                out["path"] = upload.filename
+            else:
+                data = request.get_json(silent=True) or {}
+                raw_path = str(data.get("path") or "").strip()
+                if not raw_path:
+                    return jsonify({"status": "error", "message": "Provide a .zxp path or upload a file"}), 400
+                out = install_zxp_package(raw_path)
+            return jsonify({"status": "success", **out})
+        except FileNotFoundError as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 404
+        except ValueError as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 400
+        except PermissionError as exc:
+            return jsonify({
+                "status": "error",
+                "message": f"Permission denied writing to the After Effects folder: {exc}. Run the backend as administrator.",
+            }), 403
+        except Exception as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 500
+        finally:
+            if tmp_path:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # FLEX PRODUCT MANAGER <-> COSMIC NIX BRIDGE
+    # ══════════════════════════════════════════════════════════════════════════
+
+    @app.route("/api/ae/flex/status", methods=["GET"])
+    def ae_flex_status():
+        from flex_integration import get_flex_status
+        try:
+            return jsonify({"status": "success", **get_flex_status()})
+        except Exception as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 500
+
+    @app.route("/api/ae/flex/sync", methods=["POST"])
+    def ae_flex_sync():
+        """Re-read every Flex install and register it in Cosmic Nix."""
+        from ae_plugin_scanner import scan_ae_plugins
+        from flex_integration import sync_flex_products
+        try:
+            out = sync_flex_products(force=True, clear_ignored=True)
+            scan_ae_plugins(force=True)
+            return jsonify({"status": "success", **out})
+        except Exception as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 500
+
+    @app.route("/api/ae/flex/bridge-event", methods=["POST"])
+    def ae_flex_bridge_event():
+        """Install/remove event pushed by the patched Flex Product Manager."""
+        from ae_plugin_scanner import scan_ae_plugins
+        from flex_integration import apply_bridge_event
+        payload = request.get_json(silent=True) or {}
+        try:
+            out = apply_bridge_event(payload)
+            scan_ae_plugins(force=True)
+            return jsonify({"status": "success", **out})
+        except Exception as exc:
+            return jsonify({"status": "error", "message": str(exc)}), 500
+
+    @app.route("/api/ae/flex/bridge", methods=["GET"])
+    def ae_flex_bridge_ping():
+        """Small, cheap endpoint the Flex side polls to prove Cosmic Nix is alive."""
+        from flex_integration import get_flex_status, record_bridge_ping
+        try:
+            st = get_flex_status()
+            record_bridge_ping()
+            return jsonify({
+                "status": "success",
+                "service": "cosmic-nix",
+                "reachable": True,
+                "syncedCount": st.get("syncedCount", 0),
+                "counts": st.get("counts", {}),
+                "lastSync": st.get("lastSync", 0),
+            })
+        except Exception as exc:
+            return jsonify({"status": "error", "reachable": False, "message": str(exc)}), 500
+
+    # Anything Flex installed while the backend was offline is pulled in once on start.
+    def _flex_startup_sync():
+        try:
+            from flex_integration import sync_flex_products
+            sync_flex_products(force=True)
+        except Exception:
+            pass
+
+    try:
+        threading.Thread(target=_flex_startup_sync, name="flex-startup-sync", daemon=True).start()
+    except Exception:
+        pass

@@ -82,7 +82,19 @@ app = Flask(
 _orig_send_static_file = app.send_static_file
 
 
+_NIX_STUDIO_WEB_DIST = Path(r'E:\Nix\engine-src\target\web\dist')
+
+
+def _with_coop_coep(resp):
+    resp.headers['Cross-Origin-Opener-Policy'] = 'same-origin'
+    resp.headers['Cross-Origin-Embedder-Policy'] = 'require-corp'
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
 def _send_static_with_vite_fallback(filename: str):
+    if (_NIX_STUDIO_WEB_DIST / filename).is_file():
+        return _with_coop_coep(send_from_directory(str(_NIX_STUDIO_WEB_DIST), filename))
     static_root = Path(app.static_folder)
     direct = static_root / filename
     if direct.is_file():
@@ -322,10 +334,23 @@ def generate_thumbnail(video_path: str, output_path: str = None, time_offset: fl
 # ==================== ROUTES ====================
 
 @app.route('/')
+@app.route('/studio')
+@app.route('/studio/')
+def index():
+    """Serve the merged Cosmic Nix Studio Web/WASM application (with Vite fallback)."""
+    if (_NIX_STUDIO_WEB_DIST / 'index.html').is_file():
+        return _with_coop_coep(send_from_directory(str(_NIX_STUDIO_WEB_DIST), 'index.html'))
+    base_static = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+    vite_dir = os.path.join(base_static, 'vite')
+    if os.path.isfile(os.path.join(vite_dir, 'index.html')):
+        return send_from_directory(vite_dir, 'index.html')
+    return send_from_directory(base_static, 'index.html')
+
+
 @app.route('/vite/')
 @app.route('/vite/index.html')
-def index():
-    """Serve the Vite-built React Noir Workstation frontend from backend/static/vite/."""
+def legacy_vite_index():
+    """Serve the legacy Vite React frontend snapshot."""
     base_static = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
     vite_dir = os.path.join(base_static, 'vite')
     if os.path.isfile(os.path.join(vite_dir, 'index.html')):

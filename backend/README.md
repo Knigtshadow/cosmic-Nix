@@ -49,6 +49,33 @@ python server.py
 - Upload folder: `D:/AI video audit/Cosmic Nix/uploads/`
 - Demo videos: `D:/AI video audit/Cosmic Nix/demo_test/`
 
+## Flex Product Manager Integration
+
+Cosmic Nix and Flex Product Manager share the same plugins in both directions.
+
+**Flex → Cosmic Nix.** Every Flex panel (CEP), effect (`.aex`), preset (`.ffx`),
+shader (`.csod`) and script (`.jsx` / `.jsxbin`) found on disk is registered in
+`backend/installed_plugins.json` with `source: "flex-product-manager"` and
+`flexAutoImported: true`. This happens on every plugin scan, on backend start,
+and from the **Flex ↻** button in the plugin manager. Removing an auto-imported
+item suppresses it (recorded in `flex_state.json`) until the explicit sync runs.
+
+**Cosmic Nix ← Flex.** `scripts/install-flex-bridge.ps1` builds a portable copy
+of Flex Product Manager at `%LOCALAPPDATA%\CosmicNix\FlexProductManager` whose
+`app.asar` is extracted and patched, so install/remove actions are reported to
+Cosmic Nix. The official install in `Program Files` is never modified. Re-run
+the script with `-Refresh` after Flex Product Manager updates.
+
+Endpoints:
+
+- `GET /api/ae/flex/status` — Flex install, discovered counts, synced count, last bridge contact.
+- `POST /api/ae/flex/sync` — force a full re-read and re-register (clears uninstall suppressions).
+- `POST /api/ae/flex/bridge-event` — install/remove event from the patched Flex app.
+- `GET /api/ae/flex/bridge` — cheap liveness/status probe used by the Flex top bar.
+
+Installs made while Cosmic Nix is offline are queued as JSON in
+`%LOCALAPPDATA%\CosmicNix\flex_bridge\events` and applied on the next sync.
+
 ## API Endpoints
 
 ### GET /

@@ -91,3 +91,10 @@ local-remote.git/
 
 # After Effects job artifacts (generated .jsx/.aep/logs per render)
 backend/ae_jobs/
+
+# Android / Gradle local build state
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+

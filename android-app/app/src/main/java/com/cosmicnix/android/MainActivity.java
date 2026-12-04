@@ -1,4 +1,4 @@
-﻿package com.cosmicnix.android;
+package com.cosmicnix.android;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -78,6 +78,9 @@ public class MainActivity extends Activity {
     }
 
     private class ServerLauncher extends AsyncTask<Void, Void, Boolean> {
+
+        private String mLastError = "unknown error";
+
         @Override
         protected Boolean doInBackground(Void... params) {
             return startServer();

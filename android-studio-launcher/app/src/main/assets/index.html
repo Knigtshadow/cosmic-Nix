@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Cosmic Nix — Studio Phoenix</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif;user-select:none}
+body{background:#0b0d14;color:#e6edf7;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{height:48px;background:#111522;border-bottom:1px solid #222a3f;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.4px}
+.dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,#ff3b6b,#8b5cf6);box-shadow:0 0 12px #ff3b6b}
+.tabs{display:flex;gap:8px}
+.tab{padding:6px 14px;border-radius:8px;border:1px solid #26314a;background:#161c2e;color:#9fb0cf;font-size:13px;font-weight:600;cursor:pointer}
+.tab.active{background:linear-gradient(135deg,#dc2626,#9333ea);color:#fff;border-color:transparent}
+.meta{font-size:12px;color:#8ea0c0;display:flex;gap:12px;align-items:center}
+.pill{padding:3px 9px;border-radius:99px;background:#192338;color:#6ee7b7;border:1px solid #22443c;font-size:11px}
+main{flex:1;display:grid;grid-template-columns:250px 1fr 270px;min-height:0}
+.panel{background:#0f1320;border-right:1px solid #1e263b;display:flex;flex-direction:column;overflow:hidden}
+.panel.right{border-right:none;border-left:1px solid #1e263b}
+.ptitle{padding:10px 12px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#7f92b5;border-bottom:1px solid #1b2235;font-weight:700}
+.list{padding:8px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.item{padding:9px 10px;border-radius:8px;background:#151b2c;border:1px solid #222c44;font-size:12px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.item.sel{border-color:#a855f7;background:#1d1b36}
+.center{display:flex;flex-direction:column;min-height:0;background:#080a10}
+.stage-wrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative;padding:12px;min-height:0}
+canvas{background:#05060a;border:1px solid #232c44;border-radius:10px;max-width:100%;max-height:100%;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+.transport{height:44px;background:#111624;border-top:1px solid #1e263b;border-bottom:1px solid #1e263b;display:flex;align-items:center;justify-content:center;gap:14px}
+.btn{padding:6px 14px;border-radius:7px;border:1px solid #2c3754;background:#1a2238;color:#eef3ff;font-size:12px;font-weight:600;cursor:pointer}
+.btn.play{background:#e11d48;border-color:#e11d48}
+.tc{font-family:ui-monospace,monospace;font-size:13px;color:#38bdf8;min-width:96px;text-align:center}
+.timeline{height:185px;background:#0d111d;overflow:auto;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+.track{display:grid;grid-template-columns:150px 1fr;align-items:center;height:30px;background:#141a2b;border-radius:6px;overflow:hidden;border:1px solid #1f2840}
+.tname{padding:0 10px;font-size:11px;color:#b8c7e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #232d47}
+.tbar{position:relative;height:100%;background:repeating-linear-gradient(90deg,transparent,transparent 39px,#1a2238 40px)}
+.clip{position:absolute;top:4px;bottom:4px;border-radius:4px;padding:0 8px;font-size:10px;display:flex;align-items:center;font-weight:600}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:#f43f5e;box-shadow:0 0 8px #f43f5e;pointer-events:none}
+.ctrl{padding:10px 12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.row{display:flex;flex-direction:column;gap:4px}
+.row label{font-size:11px;color:#8fa3c7;display:flex;justify-content:space-between}
+input[type=range]{width:100%;accent-color:#a855f7}
+.nodes{display:none;flex:1;position:relative;background:radial-gradient(#1d2640 1px,transparent 1px);background-size:20px 20px}
+.node{position:absolute;width:160px;background:#151c2f;border:1px solid #35446b;border-radius:10px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.node h4{font-size:12px;color:#f8fafc;margin-bottom:4px}
+.node p{font-size:11px;color:#93a6c8}
+</style></head><body>
+<header>
+  <div class="brand"><span class="dot"></span><span>Cosmic Nix — Phoenix v5.0</span></div>
+  <div class="tabs">
+    <button class="tab active" id="tabCrimson" onclick="setMode('crimson')">Crimson Timeline</button>
+    <button class="tab" id="tabCosmos" onclick="setMode('cosmos')">Cosmos Node DAG</button>
+  </div>
+  <div class="meta"><span class="pill" id="devBadge">Tablet Ready</span><span id="resBadge">1920x1080 · 30fps</span></div>
+</header>
+<main>
+  <section class="panel">
+    <div class="ptitle">Project &amp; Presets (Cosmic Nix)</div>
+    <div class="list" id="assetList">
+      <div class="item sel" onclick="selectLayer(0)"><span>Title: COSMIC NIX</span><span>TXT</span></div>
+      <div class="item" onclick="selectLayer(1)"><span>Nebula Shader BG</span><span>GL</span></div>
+      <div class="item" onclick="selectLayer(2)"><span>Deep Glow Pass</span><span>FX</span></div>
+      <div class="item" onclick="selectLayer(3)"><span>Audio Master Bus</span><span>SND</span></div>
+    </div>
+  </section>
+  <section class="center">
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="cv" width="960" height="540"></canvas>
+      <div class="nodes" id="nodeView">
+        <div class="node" style="left:40px;top:70px;border-color:#38bdf8"><h4>1. Media / Text Input</h4><p>TXT + Vector + 4K Comp</p></div>
+        <div class="node" style="left:260px;top:40px;border-color:#a855f7"><h4>2. Deep Glow FX</h4><p>Radius + Exposure Pass</p></div>
+        <div class="node" style="left:260px;top:170px;border-color:#ec4899"><h4>3. Transform &amp; Keyframes</h4><p>Bezier Value/Speed Graph</p></div>
+        <div class="node" style="left:490px;top:105px;border-color:#10b981"><h4>4. Render Output (.cnix)</h4><p>Hardware H.264 / Tablet</p></div>
+      </div>
+    </div>
+    <div class="transport">
+      <button class="btn" onclick="seek(0)">|&lt;</button>
+      <button class="btn play" id="playBtn" onclick="togglePlay()">Play</button>
+      <span class="tc" id="tc">00:00:00:00</span>
+      <button class="btn" onclick="addKeyframe()">+ Keyframe</button>
+    </div>
+    <div class="timeline" id="tl">
+      <div class="track"><div class="tname">TXT · Title Layer</div><div class="tbar"><div class="clip" style="left:5%;width:72%;background:linear-gradient(90deg,#e11d48,#9333ea)">Cosmic Nix Title</div><div class="playhead" id="ph0"></div></div></div>
+      <div class="track"><div class="tname">FX · Deep Glow</div><div class="tbar"><div class="clip" style="left:12%;width:65%;background:#2563eb">Glow Intensity</div><div class="playhead" id="ph1"></div></div></div>
+      <div class="track"><div class="tname">GL · Nebula BG</div><div class="tbar"><div class="clip" style="left:0%;width:92%;background:#0f766e">Procedural Canvas</div><div class="playhead" id="ph2"></div></div></div>
+      <div class="track"><div class="tname">SND · Master Audio</div><div class="tbar"><div class="clip" style="left:0%;width:88%;background:#4338ca">48kHz Stereo</div><div class="playhead" id="ph3"></div></div></div>
+    </div>
+  </section>
+  <section class="panel right">
+    <div class="ptitle">Inspector · Transform &amp; FX</div>
+    <div class="ctrl">
+      <div class="row"><label><span>Scale</span><span id="vScale">100%</span></label><input type="range" min="40" max="200" value="100" oninput="st.scale=+this.value;vScale.textContent=this.value+'%'"></div>
+      <div class="row"><label><span>Rotation</span><span id="vRot">0 deg</span></label><input type="range" min="-180" max="180" value="0" oninput="st.rot=+this.value;vRot.textContent=this.value+' deg'"></div>
+      <div class="row"><label><span>Glow Radius</span><span id="vGlow">24 px</span></label><input type="range" min="0" max="60" value="24" oninput="st.glow=+this.value;vGlow.textContent=this.value+' px'"></div>
+      <div class="row"><label><span>Opacity</span><span id="vOp">100%</span></label><input type="range" min="10" max="100" value="100" oninput="st.op=+this.value;vOp.textContent=this.value+'%'"></div>
+      <div class="row"><label><span>Title Text</span></label><input id="txtIn" value="COSMIC NIX" style="padding:7px;border-radius:6px;border:1px solid #2b3550;background:#141a2b;color:#fff" oninput="st.text=this.value"></div>
+      <div class="row" style="margin-top:8px;font-size:11px;color:#7f92b5" id="bridgeInfo">Checking tablet storage...</div>
+    </div>
+  </section>
+</main>
+<script>
+const st={t:0,playing:true,scale:100,rot:0,glow:24,op:100,text:'COSMIC NIX'};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+function setMode(m){
+  const c=m==='crimson';
+  cv.style.display=c?'block':'none';
+  document.getElementById('nodeView').style.display=c?'none':'block';
+  document.getElementById('tabCrimson').classList.toggle('active',c);
+  document.getElementById('tabCosmos').classList.toggle('active',!c);
+}
+function togglePlay(){st.playing=!st.playing;document.getElementById('playBtn').textContent=st.playing?'Pause':'Play';}
+function seek(v){st.t=v;}
+function selectLayer(i){document.querySelectorAll('#assetList .item').forEach((el,idx)=>el.classList.toggle('sel',idx===i));}
+function addKeyframe(){st.scale=Math.min(180,st.scale+10);document.getElementById('vScale').textContent=st.scale+'%';}
+function draw(){
+  if(st.playing) st.t=(st.t+1/30)%10;
+  const w=cv.width,h=cv.height;
+  const g=ctx.createRadialGradient(w*.5+Math.sin(st.t)*120,h*.5+Math.cos(st.t*.7)*70,40,w*.5,h*.5,520);
+  g.addColorStop(0,'#3b0764');g.addColorStop(.5,'#111827');g.addColorStop(1,'#05060a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.translate(w/2,h/2);ctx.rotate((st.rot+Math.sin(st.t)*6)*Math.PI/180);
+  const sc=(st.scale/100)*(1+Math.sin(st.t*2)*.03);ctx.scale(sc,sc);ctx.globalAlpha=st.op/100;
+  ctx.shadowColor='#ec4899';ctx.shadowBlur=st.glow;
+  ctx.font='800 72px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#f8fafc';ctx.fillText(st.text,0,0);ctx.restore();
+  const f=Math.floor(st.t*30),sec=Math.floor(st.t),fr=f%30;
+  document.getElementById('tc').textContent='00:00:'+String(sec).padStart(2,'0')+':'+String(fr).padStart(2,'0');
+  const pct=(st.t/10)*100+'%';
+  for(let i=0;i<4;i++){const el=document.getElementById('ph'+i);if(el)el.style.left=pct;}
+  requestAnimationFrame(draw);
+}
+draw();
+try{
+  if(window.CosmicBridge){
+    const info=JSON.parse(window.CosmicBridge.getDeviceInfo());
+    document.getElementById('devBadge').textContent=info.model+' · SDK '+info.sdk;
+    document.getElementById('bridgeInfo').textContent='Synced AI Projects/Cosmic_Nix ('+info.nixItems+' items)';
+  }
+}catch(e){}
+</script></body></html>

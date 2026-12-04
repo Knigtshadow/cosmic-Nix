@@ -14,6 +14,472 @@
       "cosmicEngine": "webgl2",
       "gpuAccelerated": true,
       "matchName": "ADBE Glo2"
+    },
+    "cep_3320183fb9ec": {
+      "id": "cep_3320183fb9ec",
+      "name": "Flex GUI Pro v9.6.2",
+      "filename": "com.flexguipro.ext",
+      "kind": "cep",
+      "bundleId": "com.flexguipro.ext",
+      "version": "9.6.2",
+      "hosts": [
+        {
+          "name": "AEFT",
+          "version": "[15.0,99.9]"
+        }
+      ],
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Adobe\\CEP\\extensions\\com.flexguipro.ext",
+      "relativePath": "com.flexguipro.ext",
+      "sizeKB": 0.0,
+      "installed": true,
+      "nixCompatible": false,
+      "aeOnly": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "bundleId": "com.flexguipro.ext",
+        "name": "Flex GUI Pro",
+        "version": "9.6.2"
+      },
+      "category": "CEP Extensions",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-cep",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Flex GUI Pro",
+      "nixEffectId": null
+    },
+    "cep_61f93a5b6b6b": {
+      "id": "cep_61f93a5b6b6b",
+      "name": "Flex ULTIMATE v3.1.0",
+      "filename": "com.flexultimate.ext",
+      "kind": "cep",
+      "bundleId": "com.flexultimate.ext",
+      "version": "3.1.0",
+      "hosts": [
+        {
+          "name": "PPRO",
+          "version": "[14.0,99.9]"
+        }
+      ],
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Adobe\\CEP\\extensions\\com.flexultimate.ext",
+      "relativePath": "com.flexultimate.ext",
+      "sizeKB": 0.0,
+      "installed": true,
+      "nixCompatible": false,
+      "aeOnly": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "bundleId": "com.flexultimate.ext",
+        "name": "Flex ULTIMATE",
+        "version": "3.1.0"
+      },
+      "category": "CEP Extensions",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-cep",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Flex ULTIMATE",
+      "nixEffectId": null
+    },
+    "cep_c4327638725f": {
+      "id": "cep_c4327638725f",
+      "name": "Flex Wheel v1.0.0",
+      "filename": "in.captureflex.flexwheel",
+      "kind": "cep",
+      "bundleId": "in.captureflex.flexwheel",
+      "version": "1.0.0",
+      "hosts": [
+        {
+          "name": "AEFT",
+          "version": "[18.0,99.9]"
+        },
+        {
+          "name": "PPRO",
+          "version": "[15.0,99.9]"
+        }
+      ],
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Adobe\\CEP\\extensions\\in.captureflex.flexwheel",
+      "relativePath": "in.captureflex.flexwheel",
+      "sizeKB": 0.0,
+      "installed": true,
+      "nixCompatible": false,
+      "aeOnly": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "bundleId": "in.captureflex.flexwheel",
+        "name": "Flex Wheel",
+        "version": "1.0.0"
+      },
+      "category": "CEP Extensions",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-cep",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Flex Wheel",
+      "nixEffectId": null
+    },
+    "aex_7ddb44dd3b94": {
+      "id": "aex_7ddb44dd3b94",
+      "name": "Flex Glow",
+      "filename": "FlexGlow.aex",
+      "kind": "aex",
+      "path": "E:\\Adobe Apps\\Adobe After Effects 2026\\Support Files\\Plug-ins\\FlexGlow.aex",
+      "relativePath": "FlexGlow.aex",
+      "sizeKB": 478.0,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexGlow"
+      },
+      "category": "Stylize",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-helper",
+      "gpuAccelerated": true,
+      "matchName": "ADBE FlexGlow",
+      "nixEffectId": "nix.flex.glow"
+    },
+    "aex_4a3f63daf895": {
+      "id": "aex_4a3f63daf895",
+      "name": "Flex Switcher",
+      "filename": "FlexSwitcher.aex",
+      "kind": "aex",
+      "path": "E:\\Adobe Apps\\Adobe After Effects 2026\\Support Files\\Plug-ins\\FlexSwitcher.aex",
+      "relativePath": "FlexSwitcher.aex",
+      "sizeKB": 1245.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexSwitcher"
+      },
+      "category": "Plug-ins",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-mfr",
+      "gpuAccelerated": false,
+      "matchName": "ADBE FlexSwitcher",
+      "nixEffectId": null
+    },
+    "aex_faf8746c172f": {
+      "id": "aex_faf8746c172f",
+      "name": "FlexParticleSimulator",
+      "filename": "FlexParticleSimulator.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\Flex Plugins\\FlexParticleSimulator.aex",
+      "relativePath": "Flex Plugins/FlexParticleSimulator.aex",
+      "sizeKB": 272.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexParticleSimulator"
+      },
+      "category": "Flex Plugins",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-mfr",
+      "gpuAccelerated": false,
+      "matchName": "ADBE FlexParticleSimulator",
+      "nixEffectId": null
+    },
+    "aex_f03b3a9e58a9": {
+      "id": "aex_f03b3a9e58a9",
+      "name": "FlexPreview",
+      "filename": "FlexPreview.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\Flex Plugins\\FlexPreview.aex",
+      "relativePath": "Flex Plugins/FlexPreview.aex",
+      "sizeKB": 445.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexPreview"
+      },
+      "category": "Flex Plugins",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-mfr",
+      "gpuAccelerated": false,
+      "matchName": "ADBE FlexPreview",
+      "nixEffectId": null
+    },
+    "aex_a87e4a85c5fd": {
+      "id": "aex_a87e4a85c5fd",
+      "name": "FlexStudio",
+      "filename": "FlexStudio.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\Flex Plugins\\FlexStudio.aex",
+      "relativePath": "Flex Plugins/FlexStudio.aex",
+      "sizeKB": 532.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexStudio"
+      },
+      "category": "Flex Plugins",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-mfr",
+      "gpuAccelerated": false,
+      "matchName": "ADBE FlexStudio",
+      "nixEffectId": null
+    },
+    "aex_2e26ea2d7ef2": {
+      "id": "aex_2e26ea2d7ef2",
+      "name": "FlexStudioWarp",
+      "filename": "FlexStudioWarp.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\Flex Plugins\\FlexStudioWarp.aex",
+      "relativePath": "Flex Plugins/FlexStudioWarp.aex",
+      "sizeKB": 548.0,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexStudioWarp"
+      },
+      "category": "Distort",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "webgl2",
+      "gpuAccelerated": true,
+      "matchName": "ADBE FlexStudioWarp",
+      "nixEffectId": null
+    },
+    "aex_070a1e7a6779": {
+      "id": "aex_070a1e7a6779",
+      "name": "FlexBrowser",
+      "filename": "FlexBrowser.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\FlexBrowser.aex",
+      "relativePath": "FlexBrowser.aex",
+      "sizeKB": 575.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexBrowser"
+      },
+      "category": "MediaCore",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-mfr",
+      "gpuAccelerated": false,
+      "matchName": "ADBE FlexBrowser",
+      "nixEffectId": null
+    },
+    "aex_505420300e83": {
+      "id": "aex_505420300e83",
+      "name": "FlexGrid",
+      "filename": "FlexGrid.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\FlexGrid.aex",
+      "relativePath": "FlexGrid.aex",
+      "sizeKB": 374.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexGrid"
+      },
+      "category": "MediaCore",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-mfr",
+      "gpuAccelerated": false,
+      "matchName": "ADBE FlexGrid",
+      "nixEffectId": null
+    },
+    "aex_e4154d621c85": {
+      "id": "aex_e4154d621c85",
+      "name": "FlexLiquidGlass",
+      "filename": "FlexLiquidGlass.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\FlexLiquidGlass.aex",
+      "relativePath": "FlexLiquidGlass.aex",
+      "sizeKB": 511.0,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexLiquidGlass"
+      },
+      "category": "Stylize",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-helper",
+      "gpuAccelerated": true,
+      "matchName": "ADBE FlexLiquidGlass",
+      "nixEffectId": "nix.flex.liquidglass"
+    },
+    "aex_80de8ea338de": {
+      "id": "aex_80de8ea338de",
+      "name": "FlexMasker",
+      "filename": "FlexMasker.aex",
+      "kind": "aex",
+      "path": "C:\\Program Files\\Adobe\\Common\\Plug-ins\\7.0\\MediaCore\\FlexMasker.aex",
+      "relativePath": "FlexMasker.aex",
+      "sizeKB": 879.0,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "FlexMasker"
+      },
+      "category": "MediaCore",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "ae-mfr",
+      "gpuAccelerated": false,
+      "matchName": "ADBE FlexMasker",
+      "nixEffectId": null
+    },
+    "ffx_d6da1abed5a0": {
+      "id": "ffx_d6da1abed5a0",
+      "name": "Red Text",
+      "filename": "Red Text.ffx",
+      "kind": "ffx",
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Adobe\\CEP\\extensions\\com.flexguipro.ext\\assets\\Red Text.ffx",
+      "relativePath": "com.flexguipro.ext/assets/Red Text.ffx",
+      "sizeKB": 109.1,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "Red Text"
+      },
+      "category": "assets",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "webgl2",
+      "gpuAccelerated": true,
+      "matchName": "ADBE Red Text",
+      "nixEffectId": null
+    },
+    "jsx_56f3602936cc": {
+      "id": "jsx_56f3602936cc",
+      "name": "Blend In Out",
+      "filename": "Blend In Out.jsx",
+      "kind": "jsx",
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Flex\\MapRigs\\scripts\\Blend In Out.jsx",
+      "relativePath": "Blend In Out.jsx",
+      "sizeKB": 0.6,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "Blend In Out"
+      },
+      "category": "Scripts",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-script",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Blend In Out",
+      "nixEffectId": null,
+      "nixCompatible": true
+    },
+    "jsx_5249446e69e8": {
+      "id": "jsx_5249446e69e8",
+      "name": "Blink",
+      "filename": "Blink.jsx",
+      "kind": "jsx",
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Flex\\MapRigs\\scripts\\Blink.jsx",
+      "relativePath": "Blink.jsx",
+      "sizeKB": 0.7,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "Blink"
+      },
+      "category": "Scripts",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-script",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Blink",
+      "nixEffectId": null,
+      "nixCompatible": true
+    },
+    "jsx_861a2815ddcd": {
+      "id": "jsx_861a2815ddcd",
+      "name": "Line Pattern",
+      "filename": "Line Pattern.jsx",
+      "kind": "jsx",
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Flex\\MapRigs\\scripts\\Line Pattern.jsx",
+      "relativePath": "Line Pattern.jsx",
+      "sizeKB": 1.2,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "Line Pattern"
+      },
+      "category": "Scripts",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-script",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Line Pattern",
+      "nixEffectId": null,
+      "nixCompatible": true
+    },
+    "jsx_46f8b4e120ac": {
+      "id": "jsx_46f8b4e120ac",
+      "name": "Map Inset Frame",
+      "filename": "Map Inset Frame.jsx",
+      "kind": "jsx",
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Flex\\MapRigs\\scripts\\Map Inset Frame.jsx",
+      "relativePath": "Map Inset Frame.jsx",
+      "sizeKB": 1.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "Map Inset Frame"
+      },
+      "category": "Scripts",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-script",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Map Inset Frame",
+      "nixEffectId": null,
+      "nixCompatible": true
+    },
+    "jsx_583bcaecbe41": {
+      "id": "jsx_583bcaecbe41",
+      "name": "Shapes to Arrows",
+      "filename": "Shapes to Arrows.jsx",
+      "kind": "jsx",
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Flex\\MapRigs\\scripts\\Shapes to Arrows.jsx",
+      "relativePath": "Shapes to Arrows.jsx",
+      "sizeKB": 1.7,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "Shapes to Arrows"
+      },
+      "category": "Scripts",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-script",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Shapes to Arrows",
+      "nixEffectId": null,
+      "nixCompatible": true
+    },
+    "jsx_edbe0983c81f": {
+      "id": "jsx_edbe0983c81f",
+      "name": "Stagger",
+      "filename": "Stagger.jsx",
+      "kind": "jsx",
+      "path": "C:\\Users\\amr22\\AppData\\Roaming\\Flex\\MapRigs\\scripts\\Stagger.jsx",
+      "relativePath": "Stagger.jsx",
+      "sizeKB": 0.5,
+      "installed": true,
+      "source": "flex-product-manager",
+      "flexAutoImported": true,
+      "flexProduct": {
+        "name": "Stagger"
+      },
+      "category": "Scripts",
+      "vendor": "Flex Studio",
+      "cosmicEngine": "nix-script",
+      "gpuAccelerated": false,
+      "matchName": "ADBE Stagger",
+      "nixEffectId": null,
+      "nixCompatible": true
     }
   }
 }
